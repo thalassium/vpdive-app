@@ -76,7 +76,7 @@ export function NewFiche({ onCreated, onClose, onSessionLost }: { onCreated: (id
       <DialogHeader titleId={titleId} title="Nouvelle fiche" onClose={onClose} closeDisabled={busy} />
       <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-6 space-y-5">
         {done && (
-          <p role="status" className="p-3 rounded-xl bg-ok-soft text-ok">
+          <p role="status" className="p-3 rounded-2xl bg-ok-soft text-ok">
             Fiche de {done} créée.
           </p>
         )}
@@ -139,7 +139,7 @@ export function NewFiche({ onCreated, onClose, onSessionLost }: { onCreated: (id
         </div>
 
         {error && (
-          <p role="alert" className="p-3 rounded-xl bg-danger-soft text-danger">
+          <p role="alert" className="p-3 rounded-2xl bg-danger-soft text-danger">
             {error}
           </p>
         )}

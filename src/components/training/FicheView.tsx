@@ -165,7 +165,7 @@ export function FicheView({
       </header>
 
       {error && (
-        <p role="alert" className="p-3 rounded-xl bg-danger-soft text-danger">
+        <p role="alert" className="p-3 rounded-2xl bg-danger-soft text-danger">
           {error}
         </p>
       )}

@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { dayWeather, metres, type DayWeather, type Slot } from '../lib/marine';
 import { gridRange, listDaysOf } from '../lib/agenda';
-import { ChevronLeft, ChevronRight, Wind, RefreshCw, AlertCircle, Check } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Wind, RefreshCw, Check } from 'lucide-react';
+import { CountBadge } from './CountBadge';
+import { Failure } from './Feedback';
+import { Page, PageHeader } from './Page';
 import { type CalendarEvent } from '../services/vpdive';
 import { ymd, MONTHS, WEEKDAYS, longDay } from '../lib/dates';
 import { SPOTS, forecastAt } from '../services/marineWeather';
@@ -21,8 +24,6 @@ const eventDay = (ev: CalendarEvent) => ymd(new Date(ev.start));
 const timeOf = (ev: CalendarEvent) =>
   ev.allDay ? 'Journée' : new Date(ev.start).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
 const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? 's' : ''}`;
-/** Le port du club, sous le mois. */
-const HOME_PORT = 'Marseille - Port de la Pointe Rouge';
 
 /**
  * Météo de l'agenda = celle de l'onglet Météo : Pointe Rouge (le port, SPOTS[0]),
@@ -131,10 +132,8 @@ export function StandardCalendar({ month, onMonthChange, events, isLoading, erro
   // Current month: the list starts the day before (older outings are history); other months show in full.
   const isCurrentMonth = inMonth(todayStr);
   const listDays = listDaysOf(Object.keys(byDay), year, m, todayStr);
-  // Le compteur dit ce qui est affiché : la liste (depuis la veille, « Mes sorties ») ou tout le mois.
-  const counted = viewMode === 'list' ? listDays.flatMap((d) => byDay[d] ?? []) : filtered.filter((e) => inMonth(eventDay(e)));
-  const shownCount = counted.length;
-  const registeredCount = counted.filter((e) => e.registered).length;
+  // Ce qui est affiché : la liste (depuis la veille, « Mes sorties ») ou tout le mois.
+  const shownCount = (viewMode === 'list' ? listDays.flatMap((d) => byDay[d] ?? []) : filtered.filter((e) => inMonth(eventDay(e)))).length;
   /** Inscriptions sur le bouton « Mes sorties » : celles que la liste montrerait (depuis la veille pour le mois en cours). */
   const mineDays = new Set(listDaysOf(events.filter((e) => e.registered).map(eventDay), year, m, todayStr));
   const mineCount = events.filter((e) => e.registered && mineDays.has(eventDay(e))).length;
@@ -155,22 +154,22 @@ export function StandardCalendar({ month, onMonthChange, events, isLoading, erro
   );
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10">
-      {/* Le mois (titre de la page) dans sa carte, le port du club dessous ; les flèches aux bords. */}
-      <div className="card flex items-center gap-1 sm:gap-2 px-1 sm:px-4 py-4 sm:py-5">
-        <IconButton label="Mois précédent" onClick={() => onMonthChange(new Date(year, m - 1, 1))}>
-          <ChevronLeft className="w-6 h-6" />
-        </IconButton>
-        <div className="flex-1 min-w-0 text-center">
-          <h1 aria-live="polite" className="text-[1.75rem] sm:text-3xl font-bold text-brand leading-tight">
-            {MONTHS[m]} {year}
-          </h1>
-          <p className="mt-1 text-[0.9375rem] text-muted truncate">{HOME_PORT}</p>
-        </div>
-        <IconButton label="Mois suivant" onClick={nextMonth}>
-          <ChevronRight className="w-6 h-6" />
-        </IconButton>
-      </div>
+    <Page width="wide">
+      {/* Le mois est le titre de l'écran ; les flèches de part et d'autre. */}
+      <PageHeader
+        live
+        title={`${MONTHS[m]} ${year}`}
+        start={
+          <IconButton label="Mois précédent" onClick={() => onMonthChange(new Date(year, m - 1, 1))}>
+            <ChevronLeft className="w-6 h-6" />
+          </IconButton>
+        }
+        end={
+          <IconButton label="Mois suivant" onClick={nextMonth}>
+            <ChevronRight className="w-6 h-6" />
+          </IconButton>
+        }
+      />
 
       {/* Filtres : vue (pilule marine pour la vue choisie), Mes sorties (avec le nombre d'inscriptions), actualiser. */}
       <div className="mt-4 flex items-center gap-2 sm:gap-3">
@@ -189,11 +188,7 @@ export function StandardCalendar({ month, onMonthChange, events, isLoading, erro
           }`}
         >
           <span className="truncate">Mes sorties</span>
-          {mineCount > 0 && (
-            <span className={`min-w-6 h-6 px-1.5 rounded-full text-sm font-bold tabular-nums inline-flex items-center justify-center ${onlyMine ? 'bg-surface text-brand' : 'bg-tint text-brand'}`}>
-              {mineCount}
-            </span>
-          )}
+          {mineCount > 0 && <CountBadge count={mineCount} tone={onlyMine ? 'surface' : 'soft'} />}
         </button>
         <button
           onClick={onRefresh}
@@ -206,26 +201,19 @@ export function StandardCalendar({ month, onMonthChange, events, isLoading, erro
           <RefreshCw aria-hidden className={`w-5 h-5 ${isLoading ? 'animate-spin' : ''}`} />
         </button>
       </div>
-      <p className="mt-4 px-1 text-ok font-medium min-h-6">
-        {!firstLoad && !error && (
-          <>
-            {plural(shownCount, onlyMine ? 'inscription' : 'sortie')}
-            {viewMode === 'list' && isCurrentMonth && shownCount > 0 && ' à partir d’hier'}
-            {registeredCount > 0 && !onlyMine && <> • {plural(registeredCount, 'inscription')}</>}
-          </>
-        )}
-      </p>
 
       {error && (
-        <div role="alert" className="mt-5 p-4 rounded-xl bg-danger-soft text-danger text-base flex items-start gap-3">
-          <AlertCircle className="w-5 h-5 shrink-0" />
-          <div className="flex-1">
-            <strong className="block font-semibold">L’agenda n’a pas pu être chargé depuis VPDive.</strong>
-            <span>{error}</span>
-          </div>
-          <button onClick={onRefresh} className="font-semibold underline underline-offset-2">
-            Réessayer
-          </button>
+        <div className="mt-5">
+          <Failure
+            look="soft"
+            onRetry={onRefresh}
+            text={
+              <>
+                <strong className="block font-semibold">L’agenda n’a pas pu être chargé depuis VPDive.</strong>
+                {error}
+              </>
+            }
+          />
         </div>
       )}
 
@@ -333,7 +321,7 @@ export function StandardCalendar({ month, onMonthChange, events, isLoading, erro
           {firstLoad ? <Skeletons /> : shownCount === 0 ? !isLoading && !error && empty : agenda(listDays)}
         </div>
       )}
-    </div>
+    </Page>
   );
 }
 

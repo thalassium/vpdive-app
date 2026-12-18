@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { ArrowUpRight, BookOpenCheck, ClipboardList, Eye, CalendarDays, FileWarning, GraduationCap, MessageCircle, Package, RefreshCw, Settings, UserRound, Users, Wind, BarChart3 } from 'lucide-react';
+import { BookOpenCheck, ClipboardList, Eye, CalendarDays, FileWarning, GraduationCap, MessageCircle, Package, RefreshCw, Settings, UserRound, Users, Wind, BarChart3 } from 'lucide-react';
 import { Logo } from './components/Brand';
 import { LoginPage } from './components/LoginPage';
 import { StandardCalendar } from './components/StandardCalendar';
@@ -9,7 +9,7 @@ import { CaptainHat, HeaderMenu } from './components/HeaderMenu';
 import { AccountMenu } from './components/AccountMenu';
 import { ROLE_LABEL } from './lib/roleLabels';
 import { Avatar } from './components/Avatar';
-import { Cromagnon } from './components/Cromagnon';
+import { CountBadge } from './components/CountBadge';
 import { GabianLoader } from './components/Gabian';
 import { ErrorBoundary, PanelError } from './components/ErrorBoundary';
 import { ReconnectDialog } from './components/ReconnectDialog';
@@ -184,7 +184,7 @@ function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { ses
     // Fiche membre ouverte depuis n'importe quel nom : fiche complète pour un admin (rôle simulé compris).
     <MemberSheetProvider canOpen={canOpenMember(role)} onSessionLost={handleSessionLost}>
     <div className="min-h-dvh text-ink flex flex-col font-sans">
-      <SeaBackdrop />
+      <SeaBackdrop boat />
       <header className={`sticky top-0 z-30 bg-surface border-b border-line ${printPanel}`}>
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-[4.75rem] gap-3">
@@ -398,21 +398,6 @@ function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { ses
         </Suspense>
       </ErrorBoundary>
 
-      <footer className={`relative bg-band text-on-band px-4 pt-10 pb-32 sm:pb-10 mt-28 ${printPanel}`}>
-        {/* Le bandeau marine sort de l'eau par une longue houle : plus haut aux bords, creusé au milieu. */}
-        <svg aria-hidden className="absolute bottom-full inset-x-0 w-full h-8 text-band" viewBox="0 0 1440 32" preserveAspectRatio="none">
-          <path fill="currentColor" d="M0 4 C 360 4 540 22 720 22 S 1080 4 1440 4 V32 H0 Z" />
-        </svg>
-        {/* Le Cromagnon au milieu, dans le creux de la houle (10 px au-dessus du bandeau) : la coque repose sur l'eau. */}
-        <Cromagnon className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-44 sm:w-56 text-brand pointer-events-none" />
-        <div className="max-w-6xl mx-auto text-center space-y-2">
-          <p className="text-lg font-bold">Septentrion Environnement</p>
-          <p>Port de la Pointe Rouge, 13008 Marseille</p>
-          <a href="https://www.septentrion-env.com/" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:underline underline-offset-4">
-            septentrion-env.com <ArrowUpRight className="w-4 h-4" />
-          </a>
-        </div>
-      </footer>
     </div>
     </MemberSheetProvider>
   );
@@ -422,7 +407,7 @@ function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { ses
 function PanelFallback() {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-scrim">
-      <div className="bg-surface rounded-xl px-8">
+      <div className="bg-surface rounded-2xl px-8">
         <GabianLoader className="py-6" />
       </div>
     </div>
@@ -441,12 +426,13 @@ function TabIcon({ tab, picture, name, large }: { tab: Tab; picture?: string; na
 /** Compteur de non-lus : marine, ou blanc sur la pilule marine de l'onglet courant (sinon il s'y fondrait). */
 function UnreadBadge({ count, floating, onAccent }: { count: number; floating?: boolean; onAccent?: boolean }) {
   return (
-    <span
-      role="img"
-      aria-label={`${count} non lu${count > 1 ? 's' : ''}`}
-      className={`min-w-5 h-5 px-1 rounded-full ${onAccent ? 'bg-surface text-brand' : 'bg-fill text-on-fill ring-2 ring-surface'} text-xs font-bold tabular-nums inline-flex items-center justify-center ${floating ? 'absolute -top-1.5 -right-2.5' : ''}`}
-    >
-      {count > 9 ? '9+' : count}
-    </span>
+    <CountBadge
+      count={count}
+      max={9}
+      size="sm"
+      tone={onAccent ? 'surface' : 'fill'}
+      label={`${count} non lu${count > 1 ? 's' : ''}`}
+      className={floating ? 'absolute -top-1.5 -right-2.5 ring-2 ring-surface' : ''}
+    />
   );
 }

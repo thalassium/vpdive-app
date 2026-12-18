@@ -6,6 +6,7 @@ import type { Me } from '../../services/appApi';
 import { Avatar } from '../Avatar';
 import { message } from '../../lib/errors';
 import { Failure } from '../Feedback';
+import { Page, PageHeader } from '../Page';
 import { Box, DocumentList, InfoList, QualsList, Skeleton } from '../member/MemberBlocks';
 import { fromProfile, fromRoster, hasAny, type Quals } from '../member/quals';
 
@@ -147,13 +148,12 @@ export function ProfileView({
   const roleLabel = me?.role === 'superadmin' ? 'Super-admin' : me?.role === 'admin' ? 'Admin' : null;
 
   return (
-    <div className="max-w-3xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
-      <h1 className="text-xl font-semibold text-brand">Profil</h1>
-      <div aria-hidden className="isobath bg-line mt-2 mb-5" />
+    <Page>
+      <PageHeader title="Profil" />
 
       {/* Identité */}
-      <div className="flex items-center gap-4">
-        <Avatar name={name} picture={freshPicture ?? picture ?? session.picture} size="md" className="w-16! h-16! text-lg!" />
+      <div className="mt-6 flex items-center gap-4">
+        <Avatar name={name} picture={freshPicture ?? picture ?? session.picture} size="xl" />
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <p className="text-xl font-semibold text-ink">{name}</p>
@@ -232,7 +232,7 @@ export function ProfileView({
           Ouvrir mon profil sur VPDive
         </a>
       </section>
-    </div>
+    </Page>
   );
 }
 

@@ -397,7 +397,7 @@ export function EventBookingModal({ event, onClose, onChanged, onSessionLost, on
           <div className="flex-1 overflow-y-auto overscroll-contain px-5 sm:px-6 py-5 space-y-6">
             {!detail && !loadError && <GabianLoader label="Chargement de la sortie depuis VPDive…" />}
             {loadError && (
-              <div role="alert" className="p-4 rounded-xl bg-danger-soft text-danger text-base flex items-start gap-2.5">
+              <div role="alert" className="p-4 rounded-2xl bg-danger-soft text-danger text-base flex items-start gap-2.5">
                 <AlertCircle className="w-5 h-5 shrink-0" />
                 <div className="flex-1">
                   <span className="font-semibold block">Impossible de charger cette sortie</span>
@@ -438,7 +438,7 @@ export function EventBookingModal({ event, onClose, onChanged, onSessionLost, on
                 ) : (
                   <>
                     {editing && (
-                      <div className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-tint text-sm">
+                      <div className="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-tint text-sm">
                         <span className="flex items-center gap-2 font-semibold text-brand">
                           <Pencil className="w-4 h-4" /> Modification de votre inscription
                         </span>
@@ -504,13 +504,13 @@ export function EventBookingModal({ event, onClose, onChanged, onSessionLost, on
                         <SectionTitle className="mb-3" n={nextStep()} hint={pricesLoading ? 'Mise à jour des tarifs…' : undefined}>
                           Formule
                         </SectionTitle>
-                        <div className={`rounded-xl border border-line divide-y divide-line ${pricesLoading ? 'opacity-60' : ''}`}>
+                        <div className={`rounded-2xl border border-line divide-y divide-line ${pricesLoading ? 'opacity-60' : ''}`}>
                           {detail.tariffs.map((t) => {
                             const selected = tariffToken === t.token;
                             return (
                               <label
                                 key={t.token}
-                                className={`flex items-center justify-between gap-3 px-4 py-3.5 sm:py-3 cursor-pointer transition-colors first:rounded-t-xl last:rounded-b-xl ${
+                                className={`flex items-center justify-between gap-3 px-4 py-3.5 sm:py-3 cursor-pointer transition-colors first:rounded-t-2xl last:rounded-b-2xl ${
                                   selected ? 'bg-tint' : 'hover:bg-raised'
                                 }`}
                               >
@@ -813,7 +813,7 @@ function ChoiceCard({
       aria-label={label}
       aria-disabled={disabled || undefined}
       {...a11y}
-      className={`relative text-left min-h-[52px] px-3.5 py-3 rounded-xl transition-colors ${
+      className={`relative text-left min-h-[52px] px-3.5 py-3 rounded-2xl transition-colors ${
         selected
           ? 'border-2 border-brand bg-tint text-brand'
           : disabled
@@ -862,7 +862,7 @@ function RegisteredPanel({
   const canEdit = detail.canModify && !detail.requiresExtraForm && !!r && !cancelled;
   const waiting = detail.onWaitingList;
   return (
-    <div className={`p-4 rounded-xl border text-base space-y-3 ${waiting ? 'bg-warn-soft border-warn/40' : 'bg-ok-soft border-ok/40'}`}>
+    <div className={`p-4 rounded-2xl border text-base space-y-3 ${waiting ? 'bg-warn-soft border-warn/40' : 'bg-ok-soft border-ok/40'}`}>
       {waiting ? (
         <div className="text-warn">
           <p className="flex items-center gap-2 font-semibold text-base">
@@ -950,7 +950,7 @@ function Description({ text }: { text: string }) {
     return () => ro.disconnect();
   }, [text, open]);
   return (
-    <section className="rounded-xl bg-raised px-4 py-3">
+    <section className="rounded-2xl bg-raised px-4 py-3">
       <h3 className="text-base font-semibold text-brand mb-1.5">Description de la sortie</h3>
       <p ref={ref} className={`text-base leading-relaxed text-ink whitespace-pre-line ${open ? '' : 'line-clamp-3'}`}>
         {text}
@@ -984,7 +984,7 @@ function StatusBanner({ status }: { status: Status }) {
     <div
       ref={ref}
       role={ok ? 'status' : 'alert'}
-      className={`p-3.5 rounded-xl text-base flex items-start gap-2 ${ok ? 'bg-ok-soft text-ok' : 'bg-danger-soft text-danger'}`}
+      className={`p-3.5 rounded-2xl text-base flex items-start gap-2 ${ok ? 'bg-ok-soft text-ok' : 'bg-danger-soft text-danger'}`}
     >
       {ok ? <CheckCircle2 className="w-5 h-5 shrink-0" /> : <AlertCircle className="w-5 h-5 shrink-0" />}
       <span className="font-semibold">{status.text}</span>
@@ -995,7 +995,7 @@ function StatusBanner({ status }: { status: Status }) {
 function Notice({ tone, title, children }: { tone: 'info' | 'warn'; title: string; children: ReactNode }) {
   const cls = tone === 'warn' ? 'bg-warn-soft text-warn' : 'bg-tint text-brand';
   return (
-    <div className={`p-4 rounded-xl text-base flex items-start gap-2.5 ${cls}`}>
+    <div className={`p-4 rounded-2xl text-base flex items-start gap-2.5 ${cls}`}>
       <AlertCircle className="w-5 h-5 shrink-0" />
       <div>
         <span className="font-semibold block">{title}</span>

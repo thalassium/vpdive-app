@@ -68,7 +68,7 @@ export function SantaReveal({ token }: { token: string }) {
             <p className="font-semibold text-ink">Lien de {state.name}</p>
             <p className="text-muted mt-1 mb-5">Il ne s’ouvre qu’une seule fois.</p>
             {error && (
-              <p role="alert" className="mb-4 p-3 rounded-xl bg-danger-soft text-danger flex items-start gap-2 text-left">
+              <p role="alert" className="mb-4 p-3 rounded-2xl bg-danger-soft text-danger flex items-start gap-2 text-left">
                 <AlertCircle aria-hidden className="w-4 h-4 shrink-0 mt-1" />
                 <span>{error}</span>
               </p>

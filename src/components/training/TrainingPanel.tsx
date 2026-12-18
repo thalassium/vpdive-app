@@ -169,9 +169,7 @@ export function TrainingPanel({ onClose, onSessionLost }: { onClose: () => void;
         <main className={`${selected ? 'flex' : 'hidden lg:flex'} flex-1 min-w-0 flex-col overflow-y-auto overscroll-contain bg-canvas`}>
           {selected ? (
             <FicheView key={selected} id={selected} today={today} onChanged={() => void fetchList()} onGone={() => setSelected(null)} onSessionLost={onSessionLost} />
-          ) : (
-            fiches && fiches.length > 0 && <p className="m-auto p-8 text-muted">Choisissez une fiche.</p>
-          )}
+          ) : null}
         </main>
       </div>
     </Dialog>

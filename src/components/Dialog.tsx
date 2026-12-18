@@ -40,7 +40,7 @@ export function Dialog({ label, onClose, canClose, onBackdrop, titleId, classNam
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className={`relative bg-surface w-full ${className} sm:rounded-xl shadow-lift flex flex-col overflow-hidden animate-sheet sm:animate-pop`}
+        className={`relative bg-surface w-full ${className} sm:rounded-2xl shadow-lift flex flex-col overflow-hidden animate-sheet sm:animate-pop`}
       >
         {children}
       </div>
@@ -67,12 +67,11 @@ interface HeaderProps {
   /** Boutons avant la croix. */
   actions?: ReactNode;
   /**
-   * En-tête large : surtitre (« Admin », pastille marine) au-dessus du titre, sous-titre et contenu
+   * En-tête large : surtitre (« Admin », pastille marine) au-dessus du titre, et contenu
    * dessous (recherche, onglets). Sans lui, en-tête d'une ligne.
    */
   kicker?: ReactNode;
   wide?: boolean;
-  subtitle?: ReactNode;
   children?: ReactNode;
   /** Avant l'icône (retour à la liste sur téléphone), en-tête d'une ligne. */
   before?: ReactNode;
@@ -80,7 +79,7 @@ interface HeaderProps {
 }
 
 /** En-tête de fenêtre : bandeau marine, icône, titre, croix. */
-export function DialogHeader({ titleId, title, icon, onClose, closeDisabled, actions, kicker, wide, subtitle, children, before, className = '' }: HeaderProps) {
+export function DialogHeader({ titleId, title, icon, onClose, closeDisabled, actions, kicker, wide, children, before, className = '' }: HeaderProps) {
   if (!wide && kicker === undefined) {
     return (
       <header className={`border-t-[3px] border-brand border-b border-line px-5 sm:px-6 py-3.5 shrink-0 flex items-center gap-3 ${className}`}>
@@ -104,7 +103,6 @@ export function DialogHeader({ titleId, title, icon, onClose, closeDisabled, act
             {icon}
             {title}
           </h2>
-          {subtitle}
         </div>
         <div className="flex items-center gap-1 -mr-2 -mt-1 shrink-0">
           {actions}

@@ -80,10 +80,10 @@ export function Diagnostic(props: StepProps) {
             <p className="py-10 text-center text-muted">{rows.length ? 'Personne dans ce filtre.' : 'Aucune adhésion ni licence pour cette saison.'}</p>
           ) : (
             // Pas d'overflow-hidden ici : la barre de titres reste collée en haut pendant le défilement.
-            <div className="lg:rounded-xl lg:border lg:border-line lg:bg-surface">
+            <div className="lg:rounded-2xl lg:border lg:border-line lg:bg-surface">
               {/* -top-4 : la zone qui défile a 1 rem de marge interne, la barre doit coller à son bord.
                   Titres de colonne en bandeau marine (comme un titre de section), texte blanc en gras. */}
-              <div className={`hidden lg:grid ${GRID} gap-4 px-4 py-2.5 bg-accent text-on-accent lg:rounded-t-xl sticky -top-4 z-10`}>
+              <div className={`hidden lg:grid ${GRID} gap-4 px-4 py-2.5 bg-accent text-on-accent lg:rounded-t-2xl sticky -top-4 z-10`}>
                 {['Personne', 'Fiche VPDive', 'Licence FFESSM', `Adhésion ${seasonLabel(season)}`, 'Brevets'].map((h) => (
                   <span key={h} className="text-sm font-bold">
                     {h}
@@ -116,7 +116,7 @@ const EMOJI: Record<Cell['mark'], { sign: string; label: string }> = {
 function PersonRow({ row, season }: { row: Row; season: number }) {
   const { p, match, view, pending } = row;
   return (
-    <li className={`card lg:rounded-none lg:last:rounded-b-xl lg:border-0 lg:shadow-none grid gap-3 lg:gap-4 p-4 lg:px-4 lg:py-3 ${GRID} items-start`}>
+    <li className={`card lg:rounded-none lg:last:rounded-b-2xl lg:border-0 lg:shadow-none grid gap-3 lg:gap-4 p-4 lg:px-4 lg:py-3 ${GRID} items-start`}>
       <div className="min-w-0">
         <p className="font-semibold text-ink break-words">{p.name}</p>
         <p className="text-sm text-muted">

@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { Cromagnon } from './Cromagnon';
 
 /**
  * Fond « carte marine » de l'application, derrière tout le contenu.
@@ -9,12 +10,15 @@ import { useEffect } from 'react';
  *   - horizon : les îles du Frioul et le relief des calanques vus depuis la
  *     Pointe Rouge, posés sur une houle légère en bas de l'écran ;
  * plus quelques bulles qui remontent lentement (désactivées si l'appareil
- * demande moins d'animations, cf. index.css).
+ * demande moins d'animations, cf. index.css), et dans l'appli (`boat`) le
+ * Cromagnon, le bateau du club, en bas au milieu : au-dessus de la barre
+ * d'onglets sur téléphone, sur la houle au-delà. Il est sous tout le contenu
+ * (fond fixe, -z-10) et à demi effacé : une carte qui passe dessus le cache.
  *
  * Purement décoratif : aria-hidden, aucun événement, position fixe.
  * Les bulles s'arrêtent quand l'onglet est caché ou qu'une fenêtre est ouverte (index.css).
  */
-export function SeaBackdrop({ rose = 'right' }: { rose?: 'right' | 'center' | 'none' }) {
+export function SeaBackdrop({ rose = 'right', boat = false }: { rose?: 'right' | 'center' | 'none'; boat?: boolean }) {
   useEffect(() => {
     const root = document.documentElement;
     const sync = () => root.toggleAttribute('data-page-hidden', document.hidden);
@@ -90,6 +94,10 @@ export function SeaBackdrop({ rose = 'right' }: { rose?: 'right' | 'center' | 'n
           d="M0 192 C 160 184 320 200 480 192 S 800 184 960 192 S 1280 200 1440 192"
         />
       </svg>
+
+      {boat && (
+        <Cromagnon className="absolute left-1/2 -translate-x-1/2 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] sm:bottom-7 w-44 sm:w-60 text-brand opacity-30" />
+      )}
     </div>
   );
 }

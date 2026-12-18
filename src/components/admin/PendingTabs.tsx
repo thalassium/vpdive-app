@@ -65,9 +65,6 @@ export function RegistrationRequestsTab({
 
   return (
     <div className="space-y-3">
-      <p className="text-sm text-muted max-w-3xl">
-        Ces personnes ont créé leur compte et demandé à rejoindre le club. Tant que la demande n’est pas acceptée, elles ne sont pas dans la liste des membres de VPDive.
-      </p>
       {/* Une carte par personne : où commence et finit chaque demande se voit d'un coup d'œil. */}
       <ul className="space-y-2">
         {requests.map((r) => (
@@ -172,10 +169,6 @@ export function PendingDocumentsTab({
 
   return (
     <div className="space-y-3">
-      <p className="text-sm text-muted max-w-3xl">
-        Déposés par les membres eux-mêmes. Tant qu’ils ne sont pas validés, VPDive n’en tient pas compte : un membre peut paraître sans licence ou sans saison alors qu’il les a
-        renseignées.
-      </p>
       {members.map((list) => {
         const first = list[0]!;
         return (

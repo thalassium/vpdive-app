@@ -45,10 +45,6 @@ export function QuickFixes(props: StepProps) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
-        <p className="text-sm text-muted max-w-2xl">
-          Corrections sans risque : une valeur connue ajoutée à la fiche d’un membre reconnu avec certitude, sans rien retirer. Après les avoir écrites dans VPDive, relisez les
-          fiches pour mettre le diagnostic à jour.
-        </p>
         {search}
       </div>
       {errors}
