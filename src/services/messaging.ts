@@ -2,9 +2,8 @@ import { pictureUrl, vpdive } from './vpdive';
 import { wait } from '../lib/wait';
 import {
   mergeConversations,
-  nextStart,
+  nextPage,
   oldestShown,
-  pageSize,
   parseConversations,
   parseThread,
   reachesCutoff,
@@ -19,7 +18,7 @@ export type { ChatMember, ChatMessage, ChatSummary, ChatThread } from '../lib/vp
 /**
  * Messagerie de l'appli = celle de VPDive : mêmes conversations, mêmes messages,
  * de part et d'autre. Une nouvelle conversation n'existe chez VPDive qu'au premier
- * message : d'ici là, c'est un brouillon (« new:<jeton utilisateur> »).
+ * message : d'ici là, c'est un brouillon (« new:<socket utilisateur> »).
  *
  * Une seule source pour la liste et la pastille : la liste relue par l'écran
  * Messagerie sert aussi à compter les non-lus tant qu'elle est récente, la
@@ -51,21 +50,19 @@ const meMember = (me: Me): ChatMember => ({ uct: me.uct, name: me.name, picture:
 async function readPages(me: ChatMember, cutoff: string, maxPages: number): Promise<ChatSummary[][]> {
   const pages: ChatSummary[][] = [];
   const seen = new Set<string>();
-  let start = 0;
-  let received = 0;
+  let page = 0;
   for (let i = 0; i < maxPages; i++) {
-    const body = await vpdive.messageList(start);
-    const page = parseConversations(body, me, pictureUrl);
-    const fresh = page.filter((c) => !seen.has(c.id));
-    // Page déjà vue (VPDive ignore la position demandée) : on s'arrête là.
+    const body = await vpdive.messageList(page);
+    const list = parseConversations(body, me, pictureUrl);
+    const fresh = list.filter((c) => !seen.has(c.id));
+    // Page déjà vue (VPDive ignore la page demandée) : on s'arrête là.
     if (i > 0 && fresh.length === 0) break;
-    page.forEach((c) => seen.add(c.id));
-    pages.push(page);
-    received += pageSize(body);
-    if (reachesCutoff(page, cutoff)) break;
-    const next = nextStart(body, received);
-    if (next === null || next <= start) break;
-    start = next;
+    list.forEach((c) => seen.add(c.id));
+    pages.push(list);
+    if (reachesCutoff(list, cutoff)) break;
+    const next = nextPage(body);
+    if (next === null || next <= page) break;
+    page = next;
   }
   return pages;
 }
@@ -96,7 +93,7 @@ export const messaging = {
     return thread;
   },
 
-  /** Brouillon de conversation avec une personne (jeton utilisateur VPDive) ; la conversation existante si elle est connue. */
+  /** Brouillon de conversation avec une personne (socket utilisateur VPDive) ; la conversation existante si elle est connue. */
   draft(person: ChatMember, me: Me): ChatSummary {
     const existing = ownList().find((c) => c.members.some((m) => m.uct === person.uct));
     if (existing) return existing;
@@ -125,10 +122,10 @@ export const messaging = {
       await vpdive.messageReply(id, text);
       return id;
     }
-    const userToken = id.slice(NEW.length);
-    await vpdive.messageStart([userToken], text);
+    const socket = id.slice(NEW.length);
+    await vpdive.messageStart([socket], text);
     drafts.delete(id);
-    const find = (list: ChatSummary[]) => list.find((c) => c.members.some((m) => m.uct === userToken))?.id ?? null;
+    const find = (list: ChatSummary[]) => list.find((c) => c.members.some((m) => m.uct === socket))?.id ?? null;
     // La nouvelle conversation est la plus récente : la première page suffit.
     const found = find(await messaging.chats(me, { quick: true }));
     if (found) return found;
@@ -144,6 +141,11 @@ export const messaging = {
 
   /** Écrit à un membre repéré par son jeton d'adhésion (relances de la Documentation). */
   async writeTo(uct: string, text: string): Promise<void> {
-    await vpdive.messageStart([await vpdive.userTokenOf(uct)], text);
+    await vpdive.messageStart([await vpdive.socketOf(uct)], text);
+  },
+
+  /** Socket de messagerie d'un membre de l'annuaire, par son nom (nouvelle conversation). */
+  recipient(name: string): Promise<string> {
+    return vpdive.recipientSocket(name);
   },
 };

@@ -637,7 +637,9 @@ function NewChat({
     setCreateError('');
     try {
       const person = selected[0]!;
-      onCreated(messaging.draft({ uct: person.id, name: person.name, picture: person.picture }, me));
+      // La messagerie VPDive repère les personnes par leur socket, pas par l'identifiant de l'annuaire.
+      const socket = await messaging.recipient(person.name);
+      onCreated(messaging.draft({ uct: socket, name: person.name, picture: person.picture }, me));
     } catch (e) {
       if (lost(e)) return;
       setCreateError(message(e, 'La conversation n’a pas pu être créée.'));
