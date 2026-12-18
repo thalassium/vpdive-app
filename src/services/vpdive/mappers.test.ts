@@ -288,3 +288,7 @@ test('liste des inscrits : noms, rôles, niveaux, certificat, identifiant d’ad
 test('liste des inscrits absente de la réponse : erreur, pas une liste vide', () => {
   assert.throws(() => rosterFrom({ data: {} }), /Liste des inscrits introuvable/);
 });
+
+test('sortie sans inscrit : VPDive envoie user_registered: [] → liste vide, pas une erreur', () => {
+  assert.deepEqual(rosterFrom({ data: { user_registered: [] } }), []);
+});

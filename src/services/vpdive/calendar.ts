@@ -362,7 +362,9 @@ export async function fetchRosterAndStaff(eventToken: string, opts: ReadOptions 
 
 /** Liste des inscrits d'une sortie, dans la réponse de /calendar/{jeton}/event. */
 export function rosterFrom(res: Json): RosterEntry[] {
-  const registered = obj(obj(res.data)?.user_registered);
+  // Sans inscrit, VPDive (PHP) envoie un tableau vide `[]` et non un objet : liste vide, pas une erreur.
+  const raw = obj(res.data)?.user_registered;
+  const registered = Array.isArray(raw) ? { ...raw } : obj(raw);
   if (!registered) throw new VpDiveError('Liste des inscrits introuvable dans la réponse VPDive.', 0);
   const values = (v: unknown): Json[] => (Array.isArray(v) ? v : Object.values(obj(v) ?? {})).map(obj).filter((x): x is Json => x !== null);
   return Object.entries(registered)
