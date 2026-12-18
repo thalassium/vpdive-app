@@ -144,7 +144,10 @@ function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { ses
   // Fiches de suivi de formation : un admin les voit toutes (menu Admin) ; un encadrant, celles de
   // ses élèves (menu Gestion de sortie), dès qu'il a encadré une séance de formation.
   const training = useTraining(!!me, handleSessionLost);
-  const canTrain = isAdmin || training.teaches;
+  // « Voir comme » : le serveur ne lit que les fiches du compte connecté. Sa qualité d'encadrant
+  // n'est pas prêtée au membre vu (sinon un simple membre verrait le menu et les fiches de l'admin).
+  const teaches = !viewAs && training.teaches;
+  const canTrain = isAdmin || teaches;
   const trainingItem = {
     icon: <BookOpenCheck className="w-4 h-4" />,
     label: 'Formations',
@@ -213,7 +216,7 @@ function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { ses
                 <span className="sr-only">{vpdiveStatus}</span>
               </span>
 
-              {(canDp || dpUnchecked || (!isAdmin && training.teaches)) && (
+              {(canDp || dpUnchecked || (!isAdmin && teaches)) && (
                 <HeaderMenu
                   icon={<CaptainHat className="w-5 h-5" />}
                   label="Gestion de sortie"
@@ -231,7 +234,7 @@ function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { ses
                       ? [{ icon: <Package className="w-4 h-4" />, label: 'Matériel', hint: 'Gilets, combinaisons, bouteilles', onClick: () => setPanel('material') }]
                       : []),
                     // Encadrant qui n'est pas admin : les fiches de suivi de ses élèves (un admin les a au menu Admin).
-                    ...(!isAdmin && training.teaches ? [trainingItem] : []),
+                    ...(!isAdmin && teaches ? [trainingItem] : []),
                   ]}
                 />
               )}
