@@ -149,7 +149,6 @@ export function MembersPanel({ me, onClose, onSessionLost }: Props) {
     [candidates, memberOk],
   );
 
-  const adminCount = members?.filter((m) => roleOf(m) !== 'member').length ?? 0;
 
   return (
     <Dialog label="members" onClose={onClose} titleId="members-title" className="sm:max-w-3xl h-dvh sm:h-[90vh]">
@@ -159,13 +158,6 @@ export function MembersPanel({ me, onClose, onSessionLost }: Props) {
         icon={<Users className="w-6 h-6 text-brand" />}
         title="Membres du club"
         onClose={onClose}
-        subtitle={
-          members && (
-            <p className="mt-1 text-sm text-muted">
-              {members.length} membres sur VPDive · {adminCount} admin{adminCount > 1 ? 's' : ''} de l’appli
-            </p>
-          )
-        }
       >
         <div className="relative mt-4">
           <Search className="w-4 h-4 text-muted absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -184,7 +176,7 @@ export function MembersPanel({ me, onClose, onSessionLost }: Props) {
       </DialogHeader>
 
       {roleError && (
-        <div role="alert" className="mx-4 mt-3 p-3 rounded-xl bg-danger-soft text-danger text-base flex items-start gap-2">
+        <div role="alert" className="mx-4 mt-3 p-3 rounded-2xl bg-danger-soft text-danger text-base flex items-start gap-2">
           <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" /> {roleError}
         </div>
       )}
@@ -192,7 +184,7 @@ export function MembersPanel({ me, onClose, onSessionLost }: Props) {
       <div className="flex-1 overflow-y-auto overscroll-contain px-3 sm:px-4 py-3">
         {!members && !error && <GabianLoader label="Chargement des membres depuis VPDive…" />}
         {error && (
-          <div role="alert" className="m-2 p-4 rounded-xl bg-danger-soft text-danger text-base flex items-start gap-2.5">
+          <div role="alert" className="m-2 p-4 rounded-2xl bg-danger-soft text-danger text-base flex items-start gap-2.5">
             <AlertTriangle className="w-5 h-5 shrink-0" />
             <div className="flex-1">
               <span className="font-semibold block">Liste des membres indisponible</span>
@@ -329,7 +321,7 @@ function MemberRow({
 
   return (
     <li className={busy ? 'opacity-60' : ''}>
-      <div className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-raised">
+      <div className="flex items-center gap-3 px-3 py-2.5 rounded-2xl hover:bg-raised">
         <button type="button" onClick={onOpen} aria-haspopup="dialog" title={`Fiche de ${member.name}`} className="flex-1 min-w-0 flex items-center gap-3 text-left">
           <Avatar name={member.name} picture={member.picture} />
           <span className="min-w-0">

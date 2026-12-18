@@ -33,9 +33,6 @@ export function VolunteersPanel({ roster, volunteers, onChange }: Props) {
 
   return (
     <div className="space-y-6">
-      <p className="text-sm text-muted">
-        Deux personnes au plus par poste, parmi les {people.length} inscrits de la journée. Une même personne peut tenir plusieurs postes.
-      </p>
 
       <ul className="card border-l-4 border-l-brand divide-y divide-line">
         {VOLUNTEER_POSTS.map((post) => {

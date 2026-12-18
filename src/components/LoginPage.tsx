@@ -28,7 +28,7 @@ export function LoginPage({ onLoginSuccess, notice }: LoginPageProps) {
           <Gabian title="Un gabian, le goéland de Marseille" className="block w-40 h-auto mx-auto -mb-[3px]" />
           <div className="card p-6 sm:p-8">
             <h1 className="text-xl font-semibold text-brand">Gabian</h1>
-            <p className="text-muted mt-1 mb-6">Les sorties du club. Connectez-vous avec votre compte VPDive.</p>
+            <p className="text-muted mt-1 mb-6">Connectez-vous avec votre compte VPDive.</p>
             <LoginForm onLoginSuccess={onLoginSuccess} notice={notice} />
           </div>
 
@@ -86,14 +86,14 @@ export function LoginForm({ onLoginSuccess, notice, initialEmail = '' }: LoginFo
   return (
     <>
       {notice && !error && (
-        <div className="mb-4 p-3.5 rounded-xl bg-warn-soft text-warn text-base flex items-start gap-2">
+        <div className="mb-4 p-3.5 rounded-2xl bg-warn-soft text-warn text-base flex items-start gap-2">
           <AlertCircle aria-hidden className="w-4 h-4 shrink-0 mt-0.5" />
           <span>{notice}</span>
         </div>
       )}
 
       {error && (
-        <div id={errorId} role="alert" className="mb-4 p-3.5 rounded-xl bg-danger-soft text-danger text-base flex items-start gap-2">
+        <div id={errorId} role="alert" className="mb-4 p-3.5 rounded-2xl bg-danger-soft text-danger text-base flex items-start gap-2">
           <AlertCircle aria-hidden className="w-4 h-4 shrink-0 mt-0.5" />
           <div>
             <strong className="block font-semibold">Connexion impossible</strong>

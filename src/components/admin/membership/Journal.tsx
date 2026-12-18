@@ -42,9 +42,6 @@ export function Journal({ catalog, onClose, onSessionLost }: { catalog: Capacity
         </button>
         <div className="min-w-0 flex-1 space-y-1.5">
           <SectionTitle>Journal des écritures</SectionTitle>
-          <p className="text-sm text-muted max-w-3xl">
-            Les fiches VPDive écrites par les corrections rapides, les plus récentes d’abord. La fiche d’avant est gardée : de quoi remettre une valeur à la main si besoin.
-          </p>
         </div>
       </div>
       {error ? (

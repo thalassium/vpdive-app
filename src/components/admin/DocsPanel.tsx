@@ -9,10 +9,11 @@ import { PendingDocumentsTab, RegistrationRequestsTab } from './PendingTabs';
 import { RelanceBar, RelanceSummary, RelanceTab } from './RelanceTab';
 import { ReminderSheet } from './ReminderSheet';
 import { useRelance } from './useRelance';
-import { DAYS_AHEAD, type Me } from './relance';
+import { type Me } from './relance';
 import { message } from '../../lib/errors';
 import { Dialog, DialogHeader } from '../Dialog';
 import { SectionTitle } from '../SectionTitle';
+import { CountBadge } from '../CountBadge';
 
 /**
  * Le parcours, dans l'ordre : 1 à traiter (sinon VPDive ignore la personne ou
@@ -20,12 +21,6 @@ import { SectionTitle } from '../SectionTitle';
  * 4 arbitrage. La relance des inscrits aux prochaines sorties est à part.
  */
 type Tab = 'todo' | MembershipStep | 'relance';
-const SUBTITLE: Record<Exclude<Tab, 'relance'>, string> = {
-  todo: 'À valider avant les vérifications : tant qu’elles ne sont pas traitées, VPDive ignore ces personnes et ces documents.',
-  diagnostic: 'Chaque membre vu par HelloAsso (paiements), la FFESSM (licence) et VPDive (fiche).',
-  quickfix: 'Les corrections sans risque à pousser dans VPDive, puis relire les fiches.',
-  arbitrage: 'Le cas par cas, à décider à la main.',
-};
 const STEPS: [MembershipStep | 'todo', string][] = [
   ['todo', 'À traiter'],
   ['diagnostic', 'Diagnostic'],
@@ -141,11 +136,6 @@ export function DocsPanel({ me, onClose, onSessionLost }: Props) {
           icon={<FileText className="w-6 h-6 text-brand" />}
           title="Gestion des adhésions"
           onClose={() => void requestClose()}
-          subtitle={
-            <p className="mt-1 text-sm text-muted">
-              {tab === 'relance' ? `Inscrits des ${DAYS_AHEAD} prochains jours dont le dossier VPDive n’est pas en règle à la date de la sortie.` : SUBTITLE[tab]}
-            </p>
-          }
         >
           {/* Onglets : les quatre étapes dans l'ordre, puis la relance. L'onglet choisi est la pilule marine (tab-pill) ;
               la première étape, prioritaire, se signale par sa pastille et son compteur en teinte d'alerte. */}
@@ -174,7 +164,7 @@ export function DocsPanel({ me, onClose, onSessionLost }: Props) {
                   </span>
                   {text}
                   {count !== undefined && count > 0 && (
-                    <span className={`min-w-5 h-5 px-1.5 rounded-full text-xs font-semibold tabular-nums inline-flex items-center justify-center border bg-surface ${first ? 'border-warn text-warn' : 'border-line text-ink'}`}>{count}</span>
+                    <CountBadge count={count} size="sm" tone={first ? 'warn' : 'outline'} />
                   )}
                 </TabItem>
               );

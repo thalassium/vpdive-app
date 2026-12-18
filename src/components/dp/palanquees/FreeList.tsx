@@ -8,7 +8,7 @@ import { OutingMemberAvatar } from '../../member/MemberLink';
 /** Encadrants disponibles, ou plongeurs non placés : à déplacer dans une palanquée. */
 export function FreeList({ title, items, targets, onMove, instructor }: { title: string; items: Plan['unassigned']; targets: Target[]; onMove: (d: Diver, t: string) => void; instructor?: boolean }) {
   return (
-    <div className={instructor ? 'card p-4' : 'rounded-xl border border-warn/40 bg-warn-soft p-4'}>
+    <div className={instructor ? 'card p-4' : 'rounded-2xl border border-warn/40 bg-warn-soft p-4'}>
       <p className={`font-semibold flex items-center gap-2 mb-2 ${instructor ? 'text-brand' : 'text-warn'}`}>
         {instructor ? <Star className="w-4 h-4" /> : <UserX className="w-4 h-4" />} {title} · {items.length}
       </p>

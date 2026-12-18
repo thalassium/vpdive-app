@@ -379,7 +379,7 @@ export function WeatherPanel({ onClose, onSessionLost }: { onClose: () => void; 
               </div>
 
               <div className="lg:sticky lg:top-0 space-y-1.5">
-                <Suspense fallback={<div className="h-80 sm:h-[30rem] rounded-xl bg-raised animate-pulse" />}>
+                <Suspense fallback={<div className="h-80 sm:h-[30rem] rounded-2xl bg-raised animate-pulse" />}>
                   <WeatherMap spot={spot} onPick={onPick} spots={SPOTS} time={`${day}T${hour}:00`} />
                 </Suspense>
                 <p className="text-sm text-muted">

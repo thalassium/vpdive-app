@@ -5,7 +5,7 @@ import { GabianLoader } from '../../Gabian';
 import { SectionTitle } from '../../SectionTitle';
 import { MemberSearch } from '../../dp/MemberSearch';
 import { frDate } from '../../../lib/dates';
-import { checkFor, sameName, seasonLabel, type CaseCheck, type CaseKind, type Match, type VpMember } from '../../../lib/membership';
+import { checkFor, sameName, type CaseCheck, type CaseKind, type Match, type VpMember } from '../../../lib/membership';
 import { VPDIVE_MEMBER, type StepProps } from './shared';
 import { MemberSheetButton } from '../../member/MemberLink';
 
@@ -34,10 +34,6 @@ export function Arbitrage(props: StepProps) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
-        <p className="text-sm text-muted max-w-2xl">
-          Le cas par cas : ce qui demande une décision ou une saisie à la main, dans l’appli, sur la fiche VPDive ou sur Mon Club. Un cas réglé ou sans suite se coche
-          «{' '}Validation manuelle{' '}» : il ne compte plus pour la saison {seasonLabel(season)}.
-        </p>
         {search}
       </div>
       {errors}

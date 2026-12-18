@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { ArrowLeft, Plus, SendHorizontal, Users, X } from 'lucide-react';
 import { Avatar } from '../Avatar';
-import { Cromagnon } from '../Cromagnon';
+import { EmptyCard, Failure } from '../Feedback';
+import { Page, PageHeader } from '../Page';
 import { messaging, type ChatMember, type ChatMessage, type ChatSummary, type ChatThread } from '../../services/messaging';
 import { vpdive, type MemberMatch } from '../../services/vpdive';
 import { normalizeName, rankByName } from '../../lib/fuzzy';
@@ -366,43 +367,46 @@ export function MessagesView({ me, onSessionLost, onRead }: { me: Me; onSessionL
   const failedFirst = chats === null && !listLoading && !!listError;
   const empty = chats !== null && chats.length === 0 && !open && !composing;
 
-  const newButton = (label: string, className: string) => (
-    <button type="button" onClick={startComposing} className={`btn btn-primary ${className}`} aria-label="Nouvelle conversation">
-      <Plus className="w-5 h-5" />
-      {label}
-    </button>
-  );
-
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
-      <div className={open || composing ? 'hidden md:block' : ''}>
-        <div className="flex items-center justify-between gap-3">
-          <h1 className="text-xl font-semibold text-brand">Messagerie</h1>
-          {!composing && !failedFirst && !empty && newButton('Nouvelle', 'h-10')}
-        </div>
-        <div aria-hidden className="isobath bg-line mt-2 mb-4" />
-      </div>
+    <Page width="medium">
+      {/* Téléphone : l'en-tête laisse la place à la conversation ouverte. */}
+      <PageHeader
+        title="Messagerie"
+        className={`mb-6 ${open || composing ? 'hidden md:flex' : ''}`}
+        end={
+          !composing &&
+          !failedFirst &&
+          !empty && (
+            <button type="button" onClick={startComposing} aria-label="Nouvelle conversation" title="Nouvelle conversation" className="icon-btn-ring bg-fill text-on-fill border-fill hover:bg-fill-hover">
+              <Plus className="w-5 h-5" />
+            </button>
+          )
+        }
+      />
 
       {failedFirst ? (
-        <div className="card p-4 sm:p-6 space-y-4">
-          <div>
-            <p className="text-base text-ink">La messagerie n’a pas pu être chargée.</p>
-            <p className="mt-1 text-sm text-muted break-words">{listError}</p>
-          </div>
-          <button type="button" onClick={() => void loadList()} className="btn btn-quiet">
-            Réessayer
-          </button>
-        </div>
+        <Failure
+          text={
+            <>
+              La messagerie n’a pas pu être chargée.
+              <span className="block mt-1 text-sm text-muted break-words">{listError}</span>
+            </>
+          }
+          onRetry={() => void loadList()}
+        />
       ) : empty ? (
-        <div className="card px-6 py-10 text-center max-w-lg mx-auto">
-          <Cromagnon className="w-40 mx-auto mb-5 text-field-border" />
-          <p className="text-base text-ink">Aucune conversation pour l’instant.</p>
-          <p className="mt-1 text-sm text-muted">Écrivez à un membre du club.</p>
-          <div className="mt-6 flex justify-center">{newButton('Nouvelle conversation', '')}</div>
-        </div>
+        <EmptyCard
+          title="Aucune conversation pour l’instant."
+          className="max-w-lg mx-auto"
+          action={
+            <button type="button" onClick={startComposing} className="btn btn-primary">
+              <Plus className="w-5 h-5" /> Nouvelle conversation
+            </button>
+          }
+        />
       ) : (
-        // Ordinateur : deux volets de hauteur fixe qui défilent chacun de leur côté.
-        <div className="md:flex md:items-stretch md:h-[calc(100dvh-12rem)] md:min-h-96">
+        // Ordinateur : deux volets de hauteur fixe qui défilent chacun de leur côté (sous l'en-tête en carte).
+        <div className="md:flex md:items-stretch md:h-[calc(100dvh-17rem)] md:min-h-96">
           {/* Liste des conversations, ou le choix des personnes d'une nouvelle conversation */}
           <section
             aria-label={composing ? 'Nouvelle conversation' : 'Conversations'}
@@ -468,9 +472,7 @@ export function MessagesView({ me, onSessionLost, onRead }: { me: Me; onSessionL
 
           {/* Fil de la conversation */}
           <section aria-label="Conversation" className={`flex-1 min-w-0 md:pl-6 md:min-h-0 ${open && !composing ? '' : 'hidden md:block'}`}>
-            {!open || !current ? (
-              <p className="text-sm text-muted py-2">Choisissez une conversation.</p>
-            ) : (
+            {!open || !current ? null : (
               <div className="flex flex-col md:h-full md:min-h-0">
                 <div className="flex items-center gap-2 pb-3 border-b border-line">
                   <button type="button" onClick={backToList} className="icon-btn md:hidden -ml-2" aria-label="Retour aux conversations">
@@ -547,7 +549,7 @@ export function MessagesView({ me, onSessionLost, onRead }: { me: Me; onSessionL
           </section>
         </div>
       )}
-    </div>
+    </Page>
   );
 }
 
@@ -558,7 +560,7 @@ function Bubble({ message: m, mine, author, onRetry }: { message: Shown; mine: b
       {author && <span className="text-sm text-muted mb-1 px-1">{author}</span>}
       <div
         className={`max-w-[80%] px-3 py-2 text-base whitespace-pre-wrap break-words ${
-          mine ? 'bg-fill text-on-fill rounded-xl rounded-br-md' : 'bg-raised text-ink rounded-xl rounded-bl-md'
+          mine ? 'bg-fill text-on-fill rounded-2xl rounded-br-md' : 'bg-raised text-ink rounded-2xl rounded-bl-md'
         } ${m.status ? 'opacity-60' : ''}`}
       >
         {m.text}

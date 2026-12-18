@@ -157,10 +157,6 @@ function DiveSheet({ r }: { r: RosterEntry }) {
   const hasInfo = groupes.some((g) => g.lignes.some(([, v]) => !!v));
   return (
     <>
-      <p className="text-sm text-muted flex items-start gap-1.5">
-        <Lock aria-hidden className="w-4 h-4 shrink-0 mt-0.5" />
-        Fiche complète réservée aux admins : voici ce que dit la liste des inscrits de la sortie.
-      </p>
       <Section title="Niveaux et formation" icon={<Award className="w-5 h-5" />}>
         <div className="p-4">
           <QualsList quals={fromRoster(r)} />
@@ -197,7 +193,7 @@ function Pill({ tone, children }: { tone: 'ok' | 'warn' | 'brand'; children: Rea
 
 function Notice({ icon, children }: { icon: ReactNode; children: ReactNode }) {
   return (
-    <div role="status" className="p-4 rounded-xl bg-tint text-brand flex items-start gap-3">
+    <div role="status" className="p-4 rounded-2xl bg-tint text-brand flex items-start gap-3">
       <span aria-hidden className="shrink-0">
         {icon}
       </span>

@@ -96,7 +96,7 @@ export function MembershipTab({
   );
 
   const errors = (loadError || haError) && (
-    <div role="alert" className="p-3 rounded-xl bg-danger-soft text-danger text-sm flex flex-wrap items-center gap-3">
+    <div role="alert" className="p-3 rounded-2xl bg-danger-soft text-danger text-sm flex flex-wrap items-center gap-3">
       <AlertTriangle className="w-4 h-4 shrink-0" />
       <span className="flex-1 min-w-0">{haError ? `HelloAsso : ${haError}` : loadError}</span>
       {haError && (

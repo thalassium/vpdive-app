@@ -189,7 +189,7 @@ export function DpPanel({ session, role, dpEvents, initialEvent, onClose, onSess
           <aside className={`${selected ? 'hidden lg:flex' : 'flex'} flex-col w-full lg:w-80 shrink-0 border-r border-line overflow-y-auto print:hidden`}>
             {!events && !listError && <GabianLoader label="Chargement des sorties…" />}
             {listError && (
-              <div role="alert" className="m-4 p-4 rounded-xl bg-danger-soft text-danger text-base">
+              <div role="alert" className="m-4 p-4 rounded-2xl bg-danger-soft text-danger text-base">
                 {listError}{' '}
                 <button onClick={loadList} className="font-semibold underline">
                   Réessayer
@@ -210,9 +210,7 @@ export function DpPanel({ session, role, dpEvents, initialEvent, onClose, onSess
             {selected ? (
               <OutingWorkspace key={selected.token} event={selected} session={session} isAdmin={role !== 'member'} closeRef={closeRef} onSessionLost={onSessionLost} />
 
-            ) : (
-              <p className="m-auto p-8 text-muted">Choisissez une sortie.</p>
-            )}
+            ) : null}
           </main>
         </div>
       </Dialog>
@@ -763,7 +761,7 @@ function OutingWorkspace({
 
   if (loadError) {
     return (
-      <div role="alert" className="m-5 p-4 rounded-xl bg-danger-soft text-danger text-base flex items-start gap-2.5">
+      <div role="alert" className="m-5 p-4 rounded-2xl bg-danger-soft text-danger text-base flex items-start gap-2.5">
         <AlertTriangle className="w-5 h-5 shrink-0" />
         <div className="flex-1">
           <span className="font-semibold block">Sortie indisponible</span>
@@ -800,7 +798,7 @@ function OutingWorkspace({
       </header>
 
       {other && (
-        <div role="status" className="p-4 rounded-xl bg-tint text-brand text-base flex flex-wrap items-center gap-3 print:hidden">
+        <div role="status" className="p-4 rounded-2xl bg-tint text-brand text-base flex flex-wrap items-center gap-3 print:hidden">
           <Lock className="w-5 h-5 shrink-0" />
           <span className="flex-1 min-w-0">
             <strong className="font-semibold">
@@ -826,7 +824,7 @@ function OutingWorkspace({
       )}
 
       {notice && (
-        <div role="status" className="p-4 rounded-xl bg-warn-soft text-warn text-base flex flex-wrap items-center gap-3 print:hidden">
+        <div role="status" className="p-4 rounded-2xl bg-warn-soft text-warn text-base flex flex-wrap items-center gap-3 print:hidden">
           <AlertTriangle className="w-5 h-5 shrink-0" />
           <span className="flex-1 min-w-0">{notice}</span>
           <button type="button" onClick={() => setNotice(null)} aria-label="Fermer" className="icon-btn sm:w-9 sm:h-9">
@@ -836,7 +834,7 @@ function OutingWorkspace({
       )}
 
       {draftOffer && (
-        <div role="alert" className="p-4 rounded-xl bg-warn-soft text-warn text-base flex flex-wrap items-center gap-3 print:hidden">
+        <div role="alert" className="p-4 rounded-2xl bg-warn-soft text-warn text-base flex flex-wrap items-center gap-3 print:hidden">
           <AlertTriangle className="w-5 h-5 shrink-0" />
           <span className="flex-1 min-w-0">
             Une saisie non enregistrée du {dateTime(draftOffer.at)} existe sur cet appareil : la reprendre, ou l’abandonner (modifier la fiche l’abandonne aussi).
@@ -858,7 +856,7 @@ function OutingWorkspace({
       )}
 
       {saveState === 'conflict' && (
-        <div role="alert" className="p-4 rounded-xl bg-warn-soft text-warn text-base flex flex-wrap items-center gap-3 print:hidden">
+        <div role="alert" className="p-4 rounded-2xl bg-warn-soft text-warn text-base flex flex-wrap items-center gap-3 print:hidden">
           <AlertTriangle className="w-5 h-5 shrink-0" />
           <span className="flex-1 min-w-0">
             {conflict?.updatedBy ?? 'Quelqu’un'} a enregistré cette sortie
@@ -910,7 +908,7 @@ function OutingWorkspace({
       )}
 
       {(departed.gone.length > 0 || departed.waitlisted.length > 0) && (
-        <div role="alert" className="p-4 rounded-xl bg-warn-soft text-warn text-base flex flex-wrap items-center gap-3 print:hidden">
+        <div role="alert" className="p-4 rounded-2xl bg-warn-soft text-warn text-base flex flex-wrap items-center gap-3 print:hidden">
           <AlertTriangle className="w-5 h-5 shrink-0" />
           <span className="flex-1 min-w-0">
             {departed.gone.length > 0 && `${departed.gone.length > 1 ? 'Désinscrits' : 'Désinscrit'} depuis la composition : ${departed.gone.join(', ')}. `}

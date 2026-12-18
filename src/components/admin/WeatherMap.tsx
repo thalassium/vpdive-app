@@ -134,7 +134,7 @@ export default function WeatherMap({
   }, [spot, spots]);
 
   return (
-    <div className="relative isolate h-80 sm:h-[30rem] rounded-xl overflow-hidden border border-line">
+    <div className="relative isolate h-80 sm:h-[30rem] rounded-2xl overflow-hidden border border-line">
       <div ref={box} className="absolute inset-0 z-0" />
 
       {/* Échelle : la même couleur que les lignes de la prévision */}

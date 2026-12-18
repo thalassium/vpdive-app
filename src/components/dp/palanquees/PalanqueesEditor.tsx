@@ -143,7 +143,7 @@ export function PalanqueesEditor({ title, roster, doc, dive, readOnly = false, o
     <RolesContext.Provider value={roleMap}>
     <div className="space-y-6">
       {locked && (
-        <div className="p-4 rounded-xl bg-ok-soft text-ok flex flex-wrap items-center gap-3">
+        <div className="p-4 rounded-2xl bg-ok-soft text-ok flex flex-wrap items-center gap-3">
           <ShieldCheck className="w-5 h-5 shrink-0" />
           <p className="flex-1 min-w-0 text-sm">
             <strong className="font-semibold">Palanquées validées</strong> par {dive.validated!.by} le{' '}
