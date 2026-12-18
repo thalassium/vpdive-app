@@ -7,11 +7,24 @@ export interface HeaderMenuItem {
   icon: ReactNode;
   label: string;
   hint?: string;
+  /** Section du menu : les éléments qui se suivent avec la même section sont réunis sous son intertitre. */
+  group?: string;
   onClick: () => void;
 }
 
+/** Les éléments à la suite, réunis par section. */
+function sections(items: HeaderMenuItem[]) {
+  const out: { group?: string; items: HeaderMenuItem[] }[] = [];
+  for (const it of items) {
+    const last = out.at(-1);
+    if (last && last.group === it.group) last.items.push(it);
+    else out.push({ group: it.group, items: [it] });
+  }
+  return out;
+}
+
 /**
- * Menu de l'en-tête (« Gestion de sortie », « Admin ») : une icône, le libellé à
+ * Menu de l'en-tête (« Plongée », « Admin ») : une icône, le libellé à
  * partir du grand écran (le rond devient alors une pilule), et la liste de ses
  * écrans au clic. `active` : un de ses écrans est ouvert, le bouton passe en
  * marine plein (on voit d'où vient la fenêtre).
@@ -59,26 +72,35 @@ export function HeaderMenu({ icon, label, items, active }: { icon: ReactNode; la
             {label}
           </p>
           <div ref={list} id={menuId} role="menu" aria-label={label} onKeyDown={menuKeys}>
-            {items.map((it) => (
-              <button
-                key={it.label}
-                type="button"
-                role="menuitem"
-                tabIndex={-1}
-                onClick={() => {
-                  // Le focus d'abord sur le bouton du menu : l'écran ouvert le prend comme point de retour.
-                  button.current?.focus({ preventScroll: true });
-                  setOpen(false);
-                  it.onClick();
-                }}
-                className={`${MENU_ITEM_CLS} text-ink`}
-              >
-                <span className="text-brand shrink-0">{it.icon}</span>
-                <span className="min-w-0">
-                  <span className="block">{it.label}</span>
-                  {it.hint && <span className="block text-sm text-muted">{it.hint}</span>}
-                </span>
-              </button>
+            {sections(items).map((s, i) => (
+              <div key={s.group ?? i} role={s.group ? 'group' : undefined} aria-label={s.group} className={i > 0 ? 'mt-1 border-t border-line pt-1' : undefined}>
+                {s.group && (
+                  <p aria-hidden className="label px-4 pt-1.5 pb-1">
+                    {s.group}
+                  </p>
+                )}
+                {s.items.map((it) => (
+                  <button
+                    key={it.label}
+                    type="button"
+                    role="menuitem"
+                    tabIndex={-1}
+                    onClick={() => {
+                      // Le focus d'abord sur le bouton du menu : l'écran ouvert le prend comme point de retour.
+                      button.current?.focus({ preventScroll: true });
+                      setOpen(false);
+                      it.onClick();
+                    }}
+                    className={`${MENU_ITEM_CLS} text-ink`}
+                  >
+                    <span className="text-brand shrink-0">{it.icon}</span>
+                    <span className="min-w-0">
+                      <span className="block">{it.label}</span>
+                      {it.hint && <span className="block text-sm text-muted">{it.hint}</span>}
+                    </span>
+                  </button>
+                ))}
+              </div>
             ))}
           </div>
         </div>

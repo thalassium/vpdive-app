@@ -5,24 +5,20 @@ import { useEffect, useState } from 'react';
  * d'écran pose une entrée d'historique : le bouton Retour du téléphone revient à
  * l'écran précédent au lieu de quitter l'appli.
  *
- * Quatre onglets (NAV) : Agenda, Plongée, Messagerie, Profil. L'onglet Plongée en
- * regroupe trois : Cours, Sites, Gestion de sortie (DIVE_SCREENS).
+ * Trois onglets (NAV) : Agenda, Messagerie, Profil. Cours et Sites de plongée
+ * s'ouvrent depuis le menu Plongée de l'en-tête (DIVE_SCREENS).
  */
-export const DIVE_SCREENS = ['cours', 'sites', 'gestion'] as const;
+export const DIVE_SCREENS = ['cours', 'sites'] as const;
 export type DiveScreen = (typeof DIVE_SCREENS)[number];
-export type Tab = 'agenda' | DiveScreen | 'messages' | 'profil';
-const SCREENS: readonly Tab[] = ['agenda', ...DIVE_SCREENS, 'messages', 'profil'];
-
-export type NavId = 'agenda' | 'plongee' | 'messages' | 'profil';
+export type NavId = 'agenda' | 'messages' | 'profil';
+export type Tab = NavId | DiveScreen;
 export const NAV: { id: NavId; label: string }[] = [
   { id: 'agenda', label: 'Agenda' },
-  { id: 'plongee', label: 'Plongée' },
   { id: 'messages', label: 'Messagerie' },
   { id: 'profil', label: 'Profil' },
 ];
+const SCREENS: readonly Tab[] = [...NAV.map((t) => t.id), ...DIVE_SCREENS];
 export const isDiveScreen = (t: Tab): t is DiveScreen => (DIVE_SCREENS as readonly Tab[]).includes(t);
-/** L'onglet qui porte un écran. */
-export const navOf = (t: Tab): NavId => (isDiveScreen(t) ? 'plongee' : t);
 
 const tabFromHash = (): Tab => {
   const h = window.location.hash.replace('#', '');
@@ -37,8 +33,6 @@ const tabUrl = (t: Tab) => (t === 'agenda' ? `${location.pathname}${location.sea
  * avant de quitter l'appli. Une fois par chargement de page, pas après un rechargement.
  */
 let historySeeded = false;
-/** Le dernier écran de l'onglet Plongée ouvert, pour y revenir. */
-const lastDive: { screen: DiveScreen } = { screen: 'cours' };
 function seedHistory() {
   if (historySeeded) return;
   historySeeded = true;
@@ -53,9 +47,6 @@ function seedHistory() {
 /** L'onglet affiché, qui suit l'adresse (Retour, Suivant, lien #onglet), et `goTo` pour en changer. */
 export function useTab() {
   const [tab, setTab] = useState<Tab>(tabFromHash);
-  useEffect(() => {
-    if (isDiveScreen(tab)) lastDive.screen = tab;
-  }, [tab]);
 
   // Retour / Suivant du téléphone ou du navigateur, lien #onglet : l'onglet suit l'adresse.
   useEffect(() => {
@@ -78,8 +69,5 @@ export function useTab() {
     window.scrollTo({ top: 0 });
   };
 
-  /** Un onglet de la barre : Plongée rouvre le dernier de ses écrans (Cours la première fois). */
-  const goNav = (id: NavId) => goTo(id === 'plongee' ? lastDive.screen : id);
-
-  return { tab, goTo, goNav };
+  return { tab, goTo };
 }
