@@ -13,7 +13,8 @@ import { CountBadge } from './components/CountBadge';
 import { GabianLoader } from './components/Gabian';
 import { ErrorBoundary, PanelError } from './components/ErrorBoundary';
 import { ReconnectDialog } from './components/ReconnectDialog';
-import { DiveView } from './components/views/DiveView';
+import { PlaceholderView } from './components/views/PlaceholderView';
+import { Gorgon } from './components/Gorgon';
 import { MenuSheet } from './components/MenuSheet';
 import { vpdive, type CalendarEvent, type Session } from './services/vpdive';
 import { DP_SCAN_FAILED } from './services/dpEvents';
@@ -305,7 +306,7 @@ function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { ses
                 onOpenEvent={setActiveEvent}
               />
             )}
-            {isDiveScreen(tab) && <DiveView screen={tab} />}
+            {(isDiveScreen(tab) || tab === 'environnement') && <PlaceholderView screen={tab} />}
             {tab === 'messages' &&
               (me ? (
                 <MessagesView me={{ uct: me.uct, name: displayName, picture: picture ?? '' }} onSessionLost={handleSessionLost} onRead={refreshUnread} />
@@ -338,7 +339,7 @@ function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { ses
       {/* Téléphone : la barre d'onglets en bas, à portée de pouce */}
       <nav
         aria-label="Navigation"
-        className={`sm:hidden fixed bottom-0 inset-x-0 z-30 bg-surface border-t border-line grid grid-cols-4 pb-[env(safe-area-inset-bottom)] ${printPanel}`}
+        className={`sm:hidden fixed bottom-0 inset-x-0 z-30 bg-surface border-t border-line flex pb-[env(safe-area-inset-bottom)] ${printPanel}`}
       >
         {BAR.map((t) => {
           const current = t.id === 'plongee' ? diveActive : tab === t.id;
@@ -349,7 +350,7 @@ function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { ses
             onClick={() => (t.id === 'plongee' ? setDiveSheet(true) : goTo(t.id))}
             aria-current={current ? 'page' : undefined}
             aria-haspopup={t.id === 'plongee' ? 'dialog' : undefined}
-            className={`relative flex flex-col items-center justify-center gap-1 h-[4.25rem] text-sm ${current ? 'text-brand font-bold' : 'text-muted font-medium'}`}
+            className={`relative flex-auto px-1 flex flex-col items-center justify-center gap-1 h-[4.25rem] text-[0.6875rem] ${current ? 'text-brand font-bold' : 'text-muted font-medium'}`}
           >
             {/* L'écran courant : icône et libellé en marine gras, et un point marine sur l'icône. */}
             <span className="relative inline-flex items-center justify-center w-8 h-7">
@@ -441,6 +442,7 @@ function TabIcon({ tab, picture, name, large }: { tab: NavId | 'plongee'; pictur
   const cls = large ? 'w-6 h-6' : 'w-5 h-5';
   if (tab === 'agenda') return <CalendarDays className={cls} />;
   if (tab === 'plongee') return <Waves className={cls} />;
+  if (tab === 'environnement') return <Gorgon className={`${cls} text-gorgon`} />;
   if (tab === 'messages') return <MessageCircle className={cls} />;
   // Profil : la photo du membre quand VPDive en a une.
   return picture ? <Avatar name={name} picture={picture} size="sm" className={large ? 'w-6 h-6' : 'w-5 h-5'} /> : <UserRound className={cls} />;

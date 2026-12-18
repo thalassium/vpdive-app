@@ -5,15 +5,16 @@ import { useEffect, useState } from 'react';
  * d'écran pose une entrée d'historique : le bouton Retour du téléphone revient à
  * l'écran précédent au lieu de quitter l'appli.
  *
- * Trois onglets (NAV) : Agenda, Messagerie, Profil. Cours et Sites de plongée
- * s'ouvrent depuis le menu Plongée de l'en-tête (DIVE_SCREENS).
+ * Quatre onglets (NAV) : Agenda, Environnement, Messagerie, Profil. Cours et Sites
+ * de plongée s'ouvrent depuis le menu Plongée (DIVE_SCREENS).
  */
 export const DIVE_SCREENS = ['cours', 'sites'] as const;
 export type DiveScreen = (typeof DIVE_SCREENS)[number];
-export type NavId = 'agenda' | 'messages' | 'profil';
+export type NavId = 'agenda' | 'environnement' | 'messages' | 'profil';
 export type Tab = NavId | DiveScreen;
 export const NAV: { id: NavId; label: string }[] = [
   { id: 'agenda', label: 'Agenda' },
+  { id: 'environnement', label: 'Environnement' },
   { id: 'messages', label: 'Messagerie' },
   { id: 'profil', label: 'Profil' },
 ];
