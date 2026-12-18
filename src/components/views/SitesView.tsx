@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Crosshair, Expand, Fish, Map as MapIcon, Navigation2, Pencil, Shrink, Trash2, Undo2, X } from 'lucide-react';
-import { DIVE_SITES } from '../../data/diveSites';
+import { DIVE_SITES, type DiveSite } from '../../data/diveSites';
 import { legs, profile, summary, type Pt } from '../../lib/diveRoute';
 import { Minimap } from '../sites/Minimap';
 import { idlePilot, type PilotInput, type Telemetry } from '../sites/pilot';
@@ -26,9 +26,21 @@ const readRoute = (id: string): Pt[] => {
 const fmtDepth = (d: number | null) => (d === null ? 'non relevé' : `${Math.round(d)} m`);
 const fmtDeg = (d: number) => `${String(Math.round(d) % 360).padStart(3, '0')}°`;
 
+const SITE_KEY = 'dive-site';
+
 /** Les sites de plongée en 3D : relief, parcours tracé sur le fond, suivi segment par segment. */
 export function SitesView() {
-  const site = DIVE_SITES[0]!;
+  const [id, setId] = useState(() => localStorage.getItem(SITE_KEY) ?? DIVE_SITES[0]!.id);
+  const site = DIVE_SITES.find((s) => s.id === id) ?? DIVE_SITES[0]!;
+  const choose = (next: string) => {
+    localStorage.setItem(SITE_KEY, next);
+    setId(next);
+  };
+  // Un site = une scène neuve (relief, bouée, parcours) : la clé remet tout à zéro au changement.
+  return <SiteExplorer key={site.id} site={site} onSite={choose} />;
+}
+
+function SiteExplorer({ site, onSite }: { site: DiveSite; onSite: (id: string) => void }) {
   const [data, setData] = useState<SiteData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -104,7 +116,7 @@ export function SitesView() {
       <PageHeader title="Sites de plongée" />
       <div className="mt-4 flex gap-2 overflow-x-auto">
         {DIVE_SITES.map((s) => (
-          <button key={s.id} type="button" aria-pressed={s.id === site.id} className="tab-pill h-10 px-4">
+          <button key={s.id} type="button" aria-pressed={s.id === site.id} onClick={() => onSite(s.id)} className="tab-pill h-10 shrink-0 px-4">
             {s.name}
           </button>
         ))}

@@ -603,5 +603,7 @@
     26319
   ],
   "licence": "Litto3D : Licence Ouverte Etalab 2.0 ; EMODnet Bathymetry : CC BY 4.0",
-  "pack": "0890_6235"
+  "packs": [
+    "0890_6235"
+  ]
 }

@@ -20,8 +20,6 @@ export interface DiveSite {
   /** Centre de la scène : le point du site. */
   lat: number;
   lon: number;
-  /** Paquet Litto3D PACA 2015 (5 × 5 km, nommé en km Lambert-93) qui couvre le site. */
-  litto3dPack: string;
   markers: DiveMarker[];
 }
 
@@ -31,7 +29,6 @@ export const DIVE_SITES: DiveSite[] = [
     name: 'Les Moyades',
     lat: 43.1773836,
     lon: 5.3701986,
-    litto3dPack: '0890_6235',
     // Bouées d'amarrage de la Ville de Marseille (fiche « Sites de plongée – Mouillages écologiques ») :
     // une bouée de surface à l'année, trois saisonnières (en surface de mai à octobre).
     markers: [
@@ -39,6 +36,19 @@ export const DIVE_SITES: DiveSite[] = [
       { label: 'Saisonnière sud', lat: 43.1767833, lon: 5.37085, kind: 'buoy' }, // 43°10.607' N / 5°22.251' E
       { label: 'Saisonnière nord', lat: 43.17735, lon: 5.3706167, kind: 'buoy' }, // 43°10.641' N / 5°22.237' E
       { label: 'Saisonnière ouest', lat: 43.17765, lon: 5.3681333, kind: 'buoy' }, // 43°10.659' N / 5°22.088' E
+    ],
+  },
+  {
+    id: 'tiboulen',
+    name: 'Tiboulen de Ratonneau',
+    lat: 43.2802,
+    lon: 5.2864,
+    // Bouées de surface de la Ville de Marseille (même fiche), au nord-ouest de l'îlot.
+    markers: [
+      { label: 'Ouest', lat: 43.2798667, lon: 5.2852833, kind: 'buoy' }, // 43°16.792' N / 5°17.117' E
+      { label: 'Centre', lat: 43.28035, lon: 5.2865833, kind: 'buoy' }, // 43°16.821' N / 5°17.195' E
+      { label: 'Sud-est', lat: 43.2801833, lon: 5.2869167, kind: 'buoy' }, // 43°16.811' N / 5°17.215' E
+      { label: 'Est', lat: 43.2805167, lon: 5.2873, kind: 'buoy' }, // 43°16.831' N / 5°17.238' E
     ],
   },
 ];

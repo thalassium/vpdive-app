@@ -5,8 +5,8 @@
  *   npm run sites:build            tous les sites
  *   npm run sites:build moyades    un site
  *
- * Pour chaque site : le paquet Litto3D (5 × 5 km) est pris dans data/litto3d/<paquet>.7z (téléchargé
- * s'il manque), extrait, et une fenêtre de 512 m centrée sur le site est copiée à 1 m, sans
+ * Pour chaque site : les paquets Litto3D (5 × 5 km) qui touchent la fenêtre sont pris dans
+ * data/litto3d/<paquet>.7z (téléchargés s'ils manquent), extraits, et une fenêtre de 512 m centrée sur le site est copiée à 1 m, sans
  * rééchantillonnage, dans public/sites/<id>/terrain.bin (entiers 16 bits en cm, -32768 = non relevé)
  * avec public/sites/<id>/meta.json (repère, corrections de cap, repères, source).
  *
@@ -142,13 +142,33 @@ function fillGaps(grid: Int16Array, size: number, coarse: Float32Array): Uint8Ar
   return approx;
 }
 
-/** Le paquet Litto3D du site, téléchargé s'il n'est pas déjà dans data/litto3d/. */
-async function packArchive(pack: string): Promise<string> {
+/**
+ * Les paquets Litto3D qui touchent la fenêtre du site. Un paquet couvre 5 × 5 km et porte le nom de
+ * son coin nord-ouest en km Lambert-93 : x arrondi à 5 km en dessous, y à 5 km au-dessus (0890_6235).
+ */
+function packsFor(sx: number, sy: number): string[] {
+  const names = new Set<string>();
+  for (const dx of [-HALF - 1, HALF + 1]) {
+    for (const dy of [-HALF - 1, HALF + 1]) {
+      const x = Math.floor((sx + dx) / 5000) * 5;
+      const y = Math.floor((sy + dy) / 5000) * 5 + 5;
+      names.add(`${String(x).padStart(4, '0')}_${y}`);
+    }
+  }
+  return [...names].sort();
+}
+
+/** Le paquet Litto3D, téléchargé s'il n'est pas déjà dans data/litto3d/ ; null s'il n'existe pas (pleine mer). */
+async function packArchive(pack: string): Promise<string | null> {
   mkdirSync(CACHE, { recursive: true });
   const file = join(CACHE, `${pack}.7z`);
   if (existsSync(file) && statSync(file).size > 1000) return file;
   console.log(`Téléchargement du paquet Litto3D ${pack}…`);
   const res = await fetch(PACK_URL(pack));
+  if (res.status === 404) {
+    console.log(`Pas de paquet ${pack} (zone non couverte).`);
+    return null;
+  }
   if (!res.ok) {
     throw new Error(
       `Le Shom refuse le téléchargement direct du paquet ${pack} (HTTP ${res.status}).\n` +
@@ -205,14 +225,20 @@ function values(file: string): Float64Array {
 }
 
 async function build(site: DiveSite) {
-  const archive = await packArchive(site.litto3dPack);
-  const tiles = extract(archive, site.litto3dPack)
-    .map((file) => ({ file, h: header(file) }))
-    .filter((t) => t.h.cellsize === 1);
-  if (!tiles.length) throw new Error(`Aucune dalle à 1 m dans le paquet ${site.litto3dPack}.`);
+  const [sx, sy] = toL93(site.lon, site.lat);
+  const packs = packsFor(sx, sy);
+  const tiles: { file: string; h: AscHeader }[] = [];
+  for (const pack of packs) {
+    const archive = await packArchive(pack);
+    if (!archive) continue;
+    for (const file of extract(archive, pack)) {
+      const h = header(file);
+      if (h.cellsize === 1) tiles.push({ file, h });
+    }
+  }
+  if (!tiles.length) throw new Error(`Aucune dalle à 1 m dans les paquets ${packs.join(', ')}.`);
 
   // Centre de la fenêtre : la maille de 1 m qui contient le point du site.
-  const [sx, sy] = toL93(site.lon, site.lat);
   const ref = tiles[0]!.h;
   const cx = ref.xll + Math.floor(sx - ref.xll) + 0.5;
   const cy = ref.yll + Math.floor(sy - ref.yll) + 0.5;
@@ -244,7 +270,7 @@ async function build(site: DiveSite) {
       }
     }
   }
-  if (!filled) throw new Error(`Le paquet ${site.litto3dPack} ne couvre pas ${site.name}.`);
+  if (!filled) throw new Error(`Les paquets ${packs.join(', ')} ne couvrent pas ${site.name}.`);
 
   // Au-delà de la portée du lidar : EMODnet, recalé sur le bord du lidar.
   const sample = await emodnet(site);
@@ -293,7 +319,7 @@ async function build(site: DiveSite) {
     credit: `${LITTO3D_CREDIT} ; ${EMODNET_CREDIT}`,
     approx: encodeRuns(approx),
     licence: 'Litto3D : Licence Ouverte Etalab 2.0 ; EMODnet Bathymetry : CC BY 4.0',
-    pack: site.litto3dPack,
+    packs,
   };
   writeFileSync(join(dir, 'meta.json'), JSON.stringify(meta, null, 2) + '\n');
   console.log(
