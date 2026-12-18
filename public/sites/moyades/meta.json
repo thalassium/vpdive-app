@@ -11,7 +11,7 @@
     "x": 0,
     "y": 0
   },
-  "min": -63.34,
+  "min": -65.93,
   "max": 27.4,
   "coverage": 80,
   "heading": {
@@ -47,7 +47,10 @@
       "y": 24.6
     }
   ],
-  "credit": "Relief : Shom/IGN — Litto3D® PACA 2015 ; EMODnet Bathymetry",
+  "credit": "Relief : Shom/IGN — Litto3D® PACA 2015 ; Shom, levés bathymétriques ; EMODnet Bathymetry",
+  "surveys": [
+    "S197701000 (25 sondes, recalage -0.52 m)"
+  ],
   "approx": [
     73359,
     1,

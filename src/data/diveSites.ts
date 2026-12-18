@@ -40,7 +40,7 @@ export const DIVE_SITES: DiveSite[] = [
   },
   {
     id: 'tiboulen',
-    name: 'Tiboulen de Ratonneau',
+    name: 'Tiboulen du Frioul',
     lat: 43.2802,
     lon: 5.2864,
     // Bouées de surface de la Ville de Marseille (même fiche), au nord-ouest de l'îlot.

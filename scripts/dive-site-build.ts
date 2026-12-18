@@ -10,10 +10,11 @@
  * rééchantillonnage, dans public/sites/<id>/terrain.bin (entiers 16 bits en cm, -32768 = non relevé)
  * avec public/sites/<id>/meta.json (repère, corrections de cap, repères, source).
  *
- * Le lidar ne voit plus le fond au-delà de 45 m environ. Là où il n'a rien, le relief vient du MNT
- * européen EMODnet Bathymetry (maille ≈ 115 m, CC BY 4.0, data/emodnet/<id>.txt), recalé sur le bord
- * du lidar pour qu'il n'y ait pas de marche au raccord. Ces zones sont marquées « approchées »
- * (meta.json : approx) : l'appli les montre comme telles.
+ * Le lidar ne voit plus le fond au-delà de 35 à 45 m selon les sites. Là où il n'a rien, le relief
+ * vient du MNT européen EMODnet Bathymetry (maille ≈ 115 m, CC BY 4.0, data/emodnet/<id>.txt),
+ * calé sur le bord du lidar (pas de marche au raccord) et sur les sondes des levés du Shom posés dans
+ * data/leves/ (voir readSoundings). Ces zones sont marquées « approchées » (meta.json : approx) :
+ * l'appli les montre comme telles.
  */
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
@@ -36,9 +37,12 @@ const toL93 = (lon: number, lat: number) => proj4('EPSG:4326', 'EPSG:2154', [lon
 const toWgs = (x: number, y: number) => proj4('EPSG:2154', 'EPSG:4326', [x, y]) as [number, number];
 
 const EMODNET_CACHE = join(ROOT, 'data', 'emodnet');
+const LEVES = join(ROOT, 'data', 'leves');
 const EMODNET_CREDIT = 'EMODnet Bathymetry';
 /** Sur combien de mètres l'écart entre lidar et EMODnet, mesuré au bord du lidar, s'efface. */
 const BLEND = 60;
+/** Portée d'un point d'appui (bord du lidar ou sonde) dans le comblement. */
+const REACH = 150;
 
 /** La grille EMODnet (moyenne, en mètres, négative sous la mer) autour du site, échantillonnée en bilinéaire. */
 async function emodnet(site: DiveSite): Promise<(lon: number, lat: number) => number> {
@@ -89,55 +93,87 @@ async function emodnet(site: DiveSite): Promise<(lon: number, lat: number) => nu
 }
 
 /**
- * Comble les trous du lidar avec la grille grossière. L'écart lidar − grille, mesuré au bord du
- * lidar, est reporté sur le trou (le bord le plus proche) et s'efface sur BLEND mètres : le relief
- * part exactement du dernier point mesuré puis rejoint la grille. Renvoie le masque des points comblés.
+ * Les sondes des levés bathymétriques du Shom (data/leves/*.xyz : « lon,lat,profondeur » sous le zéro
+ * hydrographique), téléchargés à la main depuis diffusion.shom.fr (Levés bathymétriques, Licence
+ * Ouverte). Le zéro des cartes et les anciens plombs ne tombent pas pile sur le lidar : chaque levé est
+ * recalé de son écart médian avec le lidar, mesuré là où les deux se recouvrent.
  */
-function fillGaps(grid: Int16Array, size: number, coarse: Float32Array): Uint8Array {
+function readSoundings(grid: Int16Array, toCell: (lon: number, lat: number) => [number, number] | null): { list: Sounding[]; used: string[] } {
+  const list: Sounding[] = [];
+  const used: string[] = [];
+  if (!existsSync(LEVES)) return { list, used };
+  for (const name of readdirSync(LEVES).filter((f) => /\.xyz$/i.test(f)).sort()) {
+    const mine: Sounding[] = [];
+    const gaps: number[] = [];
+    for (const line of readFileSync(join(LEVES, name), 'latin1').split(/\r?\n/)) {
+      const [lon, lat, d] = line.split(',').map(Number);
+      if (lon === undefined || lat === undefined || d === undefined || [lon, lat, d].some(Number.isNaN)) continue;
+      const cell = toCell(lon, lat);
+      if (!cell) continue;
+      const [c, r] = cell;
+      const v = grid[r * SIZE + c]!;
+      if (v === NO_DATA) mine.push({ c, r, h: -d });
+      else gaps.push(v / 100 + d);
+    }
+    if (!mine.length) continue;
+    gaps.sort((x, y) => x - y);
+    const bias = gaps.length >= 10 ? gaps[gaps.length >> 1]! : 0;
+    for (const s of mine) list.push({ ...s, h: s.h + bias });
+    used.push(`${name.replace(/\.xyz$/i, '')} (${mine.length} sondes, recalage ${bias.toFixed(2)} m)`);
+  }
+  return { list, used };
+}
+
+/** Une sonde retenue pour le comblement : position dans la grille et altitude (m, négative sous la mer). */
+interface Sounding {
+  c: number;
+  r: number;
+  h: number;
+}
+
+/**
+ * Comble les trous du lidar. Points d'appui : le bord du lidar (son altitude exacte, un point tous les
+ * 8 m environ, pour ne pas écraser les sondes) et les sondes des levés du Shom tombées dans le trou.
+ * Chaque point comblé prend la grille grossière, corrigée de l'écart (point d'appui − grille) des
+ * points d'appui à moins de REACH mètres, pondéré par l'inverse du carré de la distance ; la grille
+ * pèse comme un point d'appui à BLEND mètres : loin de toute mesure, on retrouve la grille.
+ * Renvoie le masque des points comblés.
+ */
+function fillGaps(grid: Int16Array, size: number, coarse: Float32Array, soundings: Sounding[]): Uint8Array {
   const n = size * size;
   const approx = new Uint8Array(n);
-  const offset = new Float32Array(n);
-  const dist = new Float32Array(n).fill(Infinity);
-  const queue: number[] = [];
-  for (let k = 0; k < n; k++) {
-    if (grid[k] !== NO_DATA) continue;
-    approx[k] = 1;
-  }
-  // Points de départ : les points mesurés qui touchent un trou.
+  for (let k = 0; k < n; k++) if (grid[k] === NO_DATA) approx[k] = 1;
+  const ctrl: { c: number; r: number; off: number }[] = [];
+  const taken = new Set<number>();
   for (let k = 0; k < n; k++) {
     if (approx[k]) continue;
     const r = Math.floor(k / size);
-    const touches = [k - 1, k + 1, k - size, k + size].some((m, i) => m >= 0 && m < n && (i > 1 || Math.floor(m / size) === r) && approx[m]);
-    if (!touches) continue;
-    offset[k] = grid[k]! / 100 - coarse[k]!;
-    dist[k] = 0;
-    queue.push(k);
-  }
-  // Parcours en largeur (8 voisins, pas de 1 ou √2) : chaque point comblé hérite du bord le plus proche.
-  for (let q = 0; q < queue.length; q++) {
-    const k = queue[q]!;
-    const r = Math.floor(k / size);
     const c = k % size;
-    for (let dr = -1; dr <= 1; dr++) {
-      for (let dc = -1; dc <= 1; dc++) {
-        if (!dr && !dc) continue;
-        const rr = r + dr;
-        const cc = c + dc;
-        if (rr < 0 || cc < 0 || rr >= size || cc >= size) continue;
-        const m = rr * size + cc;
-        if (!approx[m]) continue;
-        const d = dist[k]! + (dr && dc ? Math.SQRT2 : 1);
-        if (d >= dist[m]!) continue;
-        if (dist[m] === Infinity) queue.push(m);
-        dist[m] = d;
-        offset[m] = offset[k]!;
-      }
-    }
+    const touches = (c > 0 && approx[k - 1]) || (c < size - 1 && approx[k + 1]) || (r > 0 && approx[k - size]) || (r < size - 1 && approx[k + size]);
+    const bin = Math.floor(r / 8) * size + Math.floor(c / 8);
+    if (!touches || taken.has(bin)) continue;
+    taken.add(bin);
+    ctrl.push({ c, r, off: grid[k]! / 100 - coarse[k]! });
   }
+  for (const s of soundings) {
+    const k = s.r * size + s.c;
+    if (approx[k]) ctrl.push({ c: s.c, r: s.r, off: s.h - coarse[k]! });
+  }
+  const w0 = 1 / (BLEND * BLEND);
   for (let k = 0; k < n; k++) {
     if (!approx[k]) continue;
-    const off = Number.isFinite(dist[k]!) ? offset[k]! * Math.exp(-dist[k]! / BLEND) : 0;
-    grid[k] = Math.round((coarse[k]! + off) * 100);
+    const r = Math.floor(k / size);
+    const c = k % size;
+    let sw = w0;
+    let so = 0;
+    for (const p of ctrl) {
+      const d2 = (p.c - c) ** 2 + (p.r - r) ** 2;
+      if (d2 >= REACH * REACH) continue;
+      const w = (1 - Math.sqrt(d2) / REACH) ** 2 / (d2 + 4);
+      sw += w;
+      so += w * p.off;
+    }
+    grid[k] = Math.round((coarse[k]! + so / sw) * 100);
   }
   return approx;
 }
@@ -278,7 +314,15 @@ async function build(site: DiveSite) {
   for (let r = 0; r < SIZE; r++) {
     for (let c = 0; c < SIZE; c++) coarse[r * SIZE + c] = sample(...toWgs(minX + c, maxY - r));
   }
-  const approx = fillGaps(grid, SIZE, coarse);
+  const toCell = (lon: number, lat: number): [number, number] | null => {
+    const [x, y] = toL93(lon, lat);
+    const c = Math.round(x - minX);
+    const r = Math.round(maxY - y);
+    return c < 0 || r < 0 || c >= SIZE || r >= SIZE ? null : [c, r];
+  };
+  const soundings = readSoundings(grid, toCell);
+  for (const u of soundings.used) console.log(`Levé ${u}`);
+  const approx = fillGaps(grid, SIZE, coarse, soundings.list);
   for (let k = 0; k < grid.length; k++) {
     min = Math.min(min, grid[k]! / 100);
     max = Math.max(max, grid[k]! / 100);
@@ -316,7 +360,8 @@ async function build(site: DiveSite) {
       model: 'WMM-2025',
     },
     markers: site.markers.map((m) => ({ label: m.label, kind: m.kind, ...local(m.lon, m.lat) })),
-    credit: `${LITTO3D_CREDIT} ; ${EMODNET_CREDIT}`,
+    credit: `${LITTO3D_CREDIT} ; ${soundings.used.length ? 'Shom, levés bathymétriques ; ' : ''}${EMODNET_CREDIT}`,
+    surveys: soundings.used,
     approx: encodeRuns(approx),
     licence: 'Litto3D : Licence Ouverte Etalab 2.0 ; EMODnet Bathymetry : CC BY 4.0',
     packs,
