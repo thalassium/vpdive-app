@@ -1,0 +1,62 @@
+# Veille de la doc de l'API VPDive, chaque nuit (et à la demande, onglet Actions).
+# Compare https://septentrion-env.vpdive.com/api/doc.json à docs/vpdive-api.json :
+# - si une route appelée par l'appli est retirée ou modifiée, ouvre une issue
+#   « vpdive-api » (ou la complète si elle est déjà ouverte) ;
+# - si la doc a bougé, enregistre la nouvelle copie sur main.
+# Aucun secret : la doc VPDive est publique.
+name: Veille doc API VPDive
+
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: vpdive-doc-watch
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+
+      - id: watch
+        run: npx tsx scripts/vpdive-doc-watch.ts --report "$RUNNER_TEMP/rapport.md"
+
+      - name: Issue si une route de l'appli est touchée
+        if: steps.watch.outputs.impacted == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SUMMARY: ${{ steps.watch.outputs.summary }}
+        run: |
+          gh label create vpdive-api --color D93F0B --description "Changement de l'API VPDive" 2>/dev/null || true
+          open=$(gh issue list --label vpdive-api --state open --json number --jq '.[0].number')
+          if [ -n "$open" ]; then
+            gh issue comment "$open" --body-file "$RUNNER_TEMP/rapport.md"
+          else
+            gh issue create --label vpdive-api \
+              --title "API VPDive : routes utilisées par l'appli modifiées ($(date -u +%F))" \
+              --body-file "$RUNNER_TEMP/rapport.md"
+          fi
+          echo "$SUMMARY" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Enregistrer la nouvelle copie de la doc
+        if: steps.watch.outputs.changed == 'true'
+        env:
+          SUMMARY: ${{ steps.watch.outputs.summary }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/vpdive-api.json
+          git commit -m "Doc API VPDive : nouvelle copie ($SUMMARY)"
+          git push
