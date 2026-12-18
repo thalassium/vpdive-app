@@ -352,7 +352,7 @@ export function StatsPanel({ onClose, onSessionLost }: { onClose: () => void; on
 
 function Section({ title, aside, children, className = '' }: { title: string; aside?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    // Titre de carte en bandeau rose (coins droits, la carte les arrondit), le contenu dessous.
+    // Titre de carte en bandeau marine (coins droits, la carte les arrondit), le contenu dessous.
     <section className={`card overflow-hidden ${className}`}>
       <SectionTitle flush hint={aside && <span className="tabular-nums">{aside}</span>}>
         {title}
@@ -470,7 +470,7 @@ function LevelsSection({ stats }: { stats: Stats }) {
   );
 }
 
-/** Sorties de plongée par mois ; le mois le plus chargé en rose. */
+/** Sorties de plongée par mois ; le mois le plus chargé en vert d’eau. */
 function SeasonSection({ stats, from, to }: { stats: Stats; from: string; to: string }) {
   const months = monthSeries(stats.months, from, to);
   const max = Math.max(1, ...months.map((m) => m.outings));
@@ -482,7 +482,7 @@ function SeasonSection({ stats, from, to }: { stats: Stats; from: string; to: st
         {months.map((m) => (
           <div key={m.key} className="flex-1 min-w-0 h-full flex flex-col justify-end items-center gap-1" title={`${m.outings} sorties, ${m.places} places`}>
             <span className="text-sm font-semibold tabular-nums text-ink">{m.outings || ''}</span>
-            <span className={`w-full max-w-10 rounded-t-md ${m === peak ? 'bg-pink' : 'bg-fill'}`} style={{ height: `${(m.outings / max) * 100}%`, minHeight: m.outings ? 4 : 0 }} />
+            <span className={`w-full max-w-10 rounded-t-md ${m === peak ? 'bg-ok' : 'bg-fill'}`} style={{ height: `${(m.outings / max) * 100}%`, minHeight: m.outings ? 4 : 0 }} />
           </div>
         ))}
       </div>

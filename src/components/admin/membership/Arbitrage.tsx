@@ -48,7 +48,7 @@ export function Arbitrage(props: StepProps) {
         <p className="py-10 text-center text-muted">{progress ? 'Lecture des fiches en cours…' : 'Rien à arbitrer.'}</p>
       ) : (
         caseGroups.map(({ kind, list }) => (
-          // Un bandeau rose par type de cas, puis une carte par personne : chaque cas se lit à part.
+          // Un bandeau marine par type de cas, puis une carte par personne : chaque cas se lit à part.
           <section key={kind}>
             <SectionTitle
               className="mb-2"

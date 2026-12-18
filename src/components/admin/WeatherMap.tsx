@@ -22,7 +22,7 @@ function arrowIcon(wind: number, dir: number): L.DivIcon {
       `<div style="display:flex;flex-direction:column;align-items:center;pointer-events:none">` +
       `<svg width="30" height="30" viewBox="0 0 24 24" style="transform:rotate(${dir + 180}deg);filter:drop-shadow(0 1px 1px rgb(0 0 0 / .35))">` +
       `<path d="M12 2 19.5 21 12 16.5 4.5 21Z" fill="${c}" stroke="#0b1733" stroke-width="1.2" stroke-linejoin="round"/></svg>` +
-      `<span style="margin-top:-2px;font:600 12px/1 'Atkinson Hyperlegible Next',system-ui,sans-serif;color:#0b1733;` +
+      `<span style="margin-top:-2px;font:600 12px/1 'Inter',system-ui,sans-serif;color:#0b1733;` +
       `background:${c};border-radius:4px;padding:1px 4px;font-variant-numeric:tabular-nums">${wind}</span></div>`,
   });
 }
@@ -109,21 +109,21 @@ export default function WeatherMap({
     });
   }, [grid, time]);
 
-  // Points de plongée ; le point courant en rose.
+  // Points de plongée ; le point courant en vert d’eau, plus gros.
   useEffect(() => {
     const group = markersRef.current;
     if (!group) return;
     group.clearLayers();
     const brand = cssColor('brand', '#012362');
-    const pink = cssColor('pink', '#f393a8');
+    const current = cssColor('ok', '#0e766a');
     const all = spots.some((s) => near(s, spot)) ? spots : [...spots, { ...spot, id: 'carte' }];
     all.forEach((s) => {
-      const current = near(s, spot);
+      const here = near(s, spot);
       L.circleMarker([s.lat, s.lon], {
-        radius: current ? 8 : 6,
+        radius: here ? 8 : 6,
         color: '#ffffff',
         weight: 2,
-        fillColor: current ? pink : brand,
+        fillColor: here ? current : brand,
         fillOpacity: 1,
         bubblingMouseEvents: false,
       })

@@ -67,7 +67,7 @@ interface HeaderProps {
   /** Boutons avant la croix. */
   actions?: ReactNode;
   /**
-   * En-tête large : surtitre (« Admin », pastille rose) au-dessus du titre, sous-titre et contenu
+   * En-tête large : surtitre (« Admin », pastille marine) au-dessus du titre, sous-titre et contenu
    * dessous (recherche, onglets). Sans lui, en-tête d'une ligne.
    */
   kicker?: ReactNode;
@@ -79,11 +79,11 @@ interface HeaderProps {
   className?: string;
 }
 
-/** En-tête de fenêtre : bandeau rose, icône, titre, croix. */
+/** En-tête de fenêtre : bandeau marine, icône, titre, croix. */
 export function DialogHeader({ titleId, title, icon, onClose, closeDisabled, actions, kicker, wide, subtitle, children, before, className = '' }: HeaderProps) {
   if (!wide && kicker === undefined) {
     return (
-      <header className={`border-t-[3px] border-pink border-b border-line px-5 sm:px-6 py-3.5 shrink-0 flex items-center gap-3 ${className}`}>
+      <header className={`border-t-[3px] border-brand border-b border-line px-5 sm:px-6 py-3.5 shrink-0 flex items-center gap-3 ${className}`}>
         {before}
         {icon}
         <h2 id={titleId} className="text-xl font-semibold text-brand flex-1 min-w-0">
@@ -95,10 +95,10 @@ export function DialogHeader({ titleId, title, icon, onClose, closeDisabled, act
     );
   }
   return (
-    <header className={`relative border-t-[3px] border-pink border-b border-line px-5 sm:px-6 pt-4 pb-4 shrink-0 ${className}`}>
+    <header className={`relative border-t-[3px] border-brand border-b border-line px-5 sm:px-6 pt-4 pb-4 shrink-0 ${className}`}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          {/* Le surtitre dit où l'on est (« Admin », « Gestion de sortie ») : une pastille rose, comme le bouton du menu. */}
+          {/* Le surtitre dit où l'on est (« Admin », « Gestion de sortie ») : une pastille marine, comme le bouton du menu. */}
           {kicker && <span className="inline-block mb-1.5 px-2 py-0.5 rounded-md bg-accent text-on-accent text-sm font-bold leading-snug">{kicker}</span>}
           <h2 id={titleId} className={`text-xl font-semibold text-brand leading-snug ${icon ? 'flex items-center gap-2' : ''}`}>
             {icon}

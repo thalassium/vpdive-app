@@ -3,6 +3,7 @@ import { useState } from 'react';
 const SIZES = {
   sm: 'w-7 h-7 text-xs',
   md: 'w-9 h-9 text-xs',
+  lg: 'w-11 h-11 text-sm',
 } as const;
 
 /**

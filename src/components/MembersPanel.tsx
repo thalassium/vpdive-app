@@ -388,7 +388,7 @@ function Switch({
     >
       {/*
         Contraste ≥ 3:1 (WCAG 1.4.11) : rail éteint en field-border (3,6:1 sur blanc), pastille blanche dessus ;
-        allumé, rail marine cerclé de brand, visible aussi en thème sombre où le marine de fond est sombre.
+        allumé, rail marine cerclé de brand.
       */}
       <span
         className={`w-9 h-5 rounded-full relative transition-colors ${checked ? 'bg-fill ring-1 ring-brand' : 'bg-field-border'}`}

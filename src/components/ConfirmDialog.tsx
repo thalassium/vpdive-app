@@ -18,8 +18,8 @@ export interface ConfirmOptions {
 }
 
 /**
- * Fenêtre de confirmation, à la place de window.confirm : aux couleurs de l'appli (thème
- * clair ou sombre), au-dessus des panneaux, fermée par Échap ou le bouton Retour du
+ * Fenêtre de confirmation, à la place de window.confirm : aux couleurs de l'appli,
+ * au-dessus des panneaux, fermée par Échap ou le bouton Retour du
  * téléphone (= Annuler). S'utilise par le hook useConfirm (hooks/useConfirm.tsx).
  */
 export function ConfirmDialog({ title, message, text, confirmLabel = 'Confirmer', cancelLabel = 'Annuler', danger, onAnswer }: ConfirmOptions & { onAnswer: (ok: boolean) => void }) {
@@ -40,7 +40,7 @@ export function ConfirmDialog({ title, message, text, confirmLabel = 'Confirmer'
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={message ? messageId : undefined}
-        className="panel w-full sm:max-w-md rounded-b-none sm:rounded-xl border-t-[3px] border-t-pink p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] animate-sheet sm:animate-pop outline-none"
+        className="panel w-full sm:max-w-md rounded-b-none sm:rounded-xl border-t-[3px] border-t-brand p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] animate-sheet sm:animate-pop outline-none"
       >
         <div className="flex items-start gap-3">
           {danger && <AlertTriangle aria-hidden className="w-5 h-5 mt-0.5 shrink-0 text-danger" />}

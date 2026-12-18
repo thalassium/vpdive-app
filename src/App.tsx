@@ -1,7 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { BookOpenCheck, ExternalLink, ClipboardList, Eye, CalendarDays, FileWarning, GraduationCap, MessageCircle, Package, RefreshCw, Settings, UserRound, Users, Wind, BarChart3 } from 'lucide-react';
+import { ArrowUpRight, BookOpenCheck, ClipboardList, Eye, CalendarDays, FileWarning, GraduationCap, MessageCircle, Package, RefreshCw, Settings, UserRound, Users, Wind, BarChart3 } from 'lucide-react';
 import { Logo } from './components/Brand';
-import { ThemeToggle } from './components/ThemeToggle';
 import { LoginPage } from './components/LoginPage';
 import { StandardCalendar } from './components/StandardCalendar';
 import { EventBookingModal } from './components/EventBookingModal';
@@ -192,13 +191,13 @@ function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { ses
       <SeaBackdrop />
       <header className={`sticky top-0 z-30 bg-surface border-b border-line ${printPanel}`}>
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16 sm:h-[4.5rem] gap-3">
+          <div className="flex items-center justify-between h-[4.75rem] gap-3">
             <a href="https://www.septentrion-env.com/" target="_blank" rel="noreferrer" className="shrink-0" title="septentrion-env.com">
-              <Logo className="h-12 sm:h-14" />
+              <Logo className="h-14" />
             </a>
 
             {/* Ordinateur et tablette : les onglets dans l'en-tête, sauf Profil, déjà au menu du compte à droite.
-                L'écran courant est la pilule rose (tab-pill, d'après aria-current). */}
+                L'écran courant est la pilule marine (tab-pill, d'après aria-current). */}
             <nav aria-label="Navigation" className="hidden sm:flex items-center gap-1">
               {TABS.filter((t) => t.id !== 'profil').map((t) => (
                 <button key={t.id} type="button" onClick={() => goTo(t.id)} aria-current={tab === t.id ? 'page' : undefined} className="tab-pill px-3">
@@ -253,8 +252,6 @@ function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { ses
                   ]}
                 />
               )}
-              <ThemeToggle />
-
               <AccountMenu
                 name={displayName}
                 email={session.email}
@@ -340,12 +337,13 @@ function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { ses
             type="button"
             onClick={() => goTo(t.id)}
             aria-current={tab === t.id ? 'page' : undefined}
-            className={`relative flex flex-col items-center justify-center gap-0.5 h-16 text-xs ${tab === t.id ? 'text-brand font-bold' : 'text-muted font-medium'}`}
+            className={`relative flex flex-col items-center justify-center gap-1 h-[4.25rem] text-sm ${tab === t.id ? 'text-brand font-bold' : 'text-muted font-medium'}`}
           >
-            {/* L'écran courant : l'icône dans une pilule rose (le rose en fond, jamais en texte). */}
-            <span className={`relative inline-flex items-center justify-center w-14 h-8 rounded-full transition-colors ${tab === t.id ? 'bg-accent text-on-accent' : ''}`}>
+            {/* L'écran courant : icône et libellé en marine gras, et un point marine sur l'icône. */}
+            <span className="relative inline-flex items-center justify-center w-8 h-7">
               <TabIcon tab={t.id} picture={picture} name={displayName} large />
-              {t.id === 'messages' && unread > 0 && <UnreadBadge count={unread} floating onAccent={tab === t.id} />}
+              {tab === t.id && t.id !== 'messages' && <span aria-hidden className="absolute bottom-0 right-0 w-2 h-2 rounded-full bg-fill ring-2 ring-surface" />}
+              {t.id === 'messages' && unread > 0 && <UnreadBadge count={unread} floating />}
             </span>
             {t.label}
           </button>
@@ -406,24 +404,19 @@ function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { ses
         </Suspense>
       </ErrorBoundary>
 
-      <footer className={`relative bg-band text-on-band px-4 pt-8 pb-28 sm:pb-8 mt-16 ${printPanel}`}>
-        {/* Le bandeau marine sort de l'eau par une vague, au lieu d'une coupure droite */}
-        <svg aria-hidden className="absolute bottom-full inset-x-0 w-full h-6 text-band" viewBox="0 0 1440 24" preserveAspectRatio="none">
-          <path fill="currentColor" d="M0 14 C 180 2 360 2 540 12 S 900 24 1080 12 S 1320 4 1440 10 V24 H0 Z" />
+      <footer className={`relative bg-band text-on-band px-4 pt-10 pb-32 sm:pb-10 mt-28 ${printPanel}`}>
+        {/* Le bandeau marine sort de l'eau par une longue houle : plus haut aux bords, creusé au milieu. */}
+        <svg aria-hidden className="absolute bottom-full inset-x-0 w-full h-8 text-band" viewBox="0 0 1440 32" preserveAspectRatio="none">
+          <path fill="currentColor" d="M0 4 C 360 4 540 22 720 22 S 1080 4 1440 4 V32 H0 Z" />
         </svg>
-        {/*
-          Le Cromagnon dans le creux de la vague : le point le plus bas de la courbe (x = 810 sur 1440, soit 56 %)
-          n'est qu'à 4 px au-dessus du bandeau, la coque repose sur la surface au lieu de disparaître dedans.
-        */}
-        <Cromagnon className="absolute bottom-full left-[calc(56%-5rem)] sm:left-[calc(56%-6.5rem)] -mb-0.5 w-40 sm:w-52 text-brand pointer-events-none" />
-        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-sm">
-          <Logo tone="white" className="h-12 opacity-90" />
-          <div className="text-center sm:text-right space-y-1">
-            <p>Port de la Pointe Rouge, 13008 Marseille</p>
-            <a href="https://www.septentrion-env.com/" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-pink hover:underline">
-              septentrion-env.com <ExternalLink className="w-3.5 h-3.5" />
-            </a>
-          </div>
+        {/* Le Cromagnon au milieu, dans le creux de la houle (10 px au-dessus du bandeau) : la coque repose sur l'eau. */}
+        <Cromagnon className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-44 sm:w-56 text-brand pointer-events-none" />
+        <div className="max-w-6xl mx-auto text-center space-y-2">
+          <p className="text-lg font-bold">Septentrion Environnement</p>
+          <p>Port de la Pointe Rouge, 13008 Marseille</p>
+          <a href="https://www.septentrion-env.com/" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:underline underline-offset-4">
+            septentrion-env.com <ArrowUpRight className="w-4 h-4" />
+          </a>
         </div>
       </footer>
     </div>
@@ -451,13 +444,13 @@ function TabIcon({ tab, picture, name, large }: { tab: Tab; picture?: string; na
   return picture ? <Avatar name={name} picture={picture} size="sm" className={large ? 'w-6 h-6' : 'w-5 h-5'} /> : <UserRound className={cls} />;
 }
 
-/** Compteur de non-lus : rose, ou marine sur la pilule rose de l'onglet courant (sinon il s'y fondrait). */
+/** Compteur de non-lus : marine, ou blanc sur la pilule marine de l'onglet courant (sinon il s'y fondrait). */
 function UnreadBadge({ count, floating, onAccent }: { count: number; floating?: boolean; onAccent?: boolean }) {
   return (
     <span
       role="img"
       aria-label={`${count} non lu${count > 1 ? 's' : ''}`}
-      className={`min-w-5 h-5 px-1 rounded-full ${onAccent ? 'bg-on-accent text-white' : 'bg-pink text-on-pink'} text-xs font-bold tabular-nums inline-flex items-center justify-center ${floating ? 'absolute -top-0.5 right-1' : ''}`}
+      className={`min-w-5 h-5 px-1 rounded-full ${onAccent ? 'bg-surface text-brand' : 'bg-fill text-on-fill ring-2 ring-surface'} text-xs font-bold tabular-nums inline-flex items-center justify-center ${floating ? 'absolute -top-1.5 -right-2.5' : ''}`}
     >
       {count > 9 ? '9+' : count}
     </span>

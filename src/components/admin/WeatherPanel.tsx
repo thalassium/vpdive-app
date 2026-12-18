@@ -38,7 +38,7 @@ function Dot({ lvl }: { lvl: Level | null }) {
   );
 }
 
-/** Couleur du vent mêlée au fond (plus discrète en thème sombre, voir --wind-mix). */
+/** Couleur du vent mêlée au fond (voir --wind-mix). */
 const mix = (c: string, part = 'var(--wind-mix)') => `color-mix(in srgb, ${c} ${part}, transparent)`;
 
 /** Vitesse en pastille de la couleur du vent : « 14 ». */
@@ -341,7 +341,7 @@ export function WeatherPanel({ onClose, onSessionLost }: { onClose: () => void; 
                       day === d ? 'bg-accent border-accent' : 'bg-surface/60 border-line hover:bg-accent-soft'
                     }`}
                   >
-                    {/* Jour choisi : la pilule rose des onglets, texte marine en gras. */}
+                    {/* Jour choisi : la pilule marine des onglets, texte blanc en gras. */}
                     <span className={`block text-sm ${day === d ? 'font-bold text-on-accent' : 'text-muted'}`}>
                       {i === 0 ? 'auj.' : `${date.toLocaleDateString('fr-FR', { weekday: 'short' })} ${date.getDate()}`}
                     </span>

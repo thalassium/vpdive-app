@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 
 /**
  * Bouton d'action d'un titre de section de l'écran DP (Réinitialiser, Refaire,
- * Partager…) : blanc sur le bandeau rose. Sur téléphone, les boutons d'un même
+ * Partager…) : blanc sur le bandeau marine. Sur téléphone, les boutons d'un même
  * titre se partagent la ligne.
  */
 export function ActionButton({ onClick, icon, title, children }: { onClick: () => void; icon: ReactNode; title?: string; children: ReactNode }) {

@@ -153,7 +153,7 @@ export function TrainingPanel({ onClose, onSessionLost }: { onClose: () => void;
                               {f.sessions}
                               {forfait > 0 && ` / ${forfait}`} séance{f.sessions > 1 ? 's' : ''}
                             </span>
-                            {todo > 0 && <span className="px-1.5 rounded-md bg-pink text-on-pink font-bold whitespace-nowrap">{todo} à remplir</span>}
+                            {todo > 0 && <span className="px-1.5 rounded-md bg-fill text-on-fill font-bold whitespace-nowrap">{todo} à remplir</span>}
                             {f.certified && <span className="font-semibold text-ok">Certifié</span>}
                           </span>
                         </span>

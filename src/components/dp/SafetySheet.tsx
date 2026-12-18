@@ -69,7 +69,7 @@ export function SafetySheet({ title, doc, dive, readOnly = false, onHeader, onSh
   };
   return (
     <div id="print-sheet" className="space-y-6">
-      {/* Bandeau rose à l'écran ; à l'impression, texte marine et filet (section-title). */}
+      {/* Bandeau marine à l'écran ; à l'impression, texte marine et filet (section-title). */}
       <SectionTitle
         bleed
         actions={

@@ -12,9 +12,9 @@ export interface HeaderMenuItem {
 
 /**
  * Menu de l'en-tête (« Gestion de sortie », « Admin ») : une icône, le libellé à
- * partir du grand écran, et la liste de ses écrans au clic. En rose, la couleur
- * des écrans réservés à l'encadrement. `active` : un de ses écrans est ouvert,
- * le bouton reste foncé et cerclé (on voit d'où vient la fenêtre).
+ * partir du grand écran (le rond devient alors une pilule), et la liste de ses
+ * écrans au clic. `active` : un de ses écrans est ouvert, le bouton passe en
+ * marine plein (on voit d'où vient la fenêtre).
  *
  * Clavier : le focus va au premier écran à l'ouverture, ↑ ↓ Début Fin pour se
  * déplacer, Échap ou Tab pour refermer. Un écran choisi s'ouvre avec le focus
@@ -44,7 +44,7 @@ export function HeaderMenu({ icon, label, items, active }: { icon: ReactNode; la
         aria-controls={open ? menuId : undefined}
         aria-label={label}
         title={label}
-        className={`inline-flex items-center gap-2 h-11 sm:h-9 px-2.5 rounded-lg bg-pink text-on-pink text-sm font-semibold transition-[filter] hover:brightness-95 ${open || active ? 'brightness-90' : ''} ${active ? 'ring-2 ring-brand ring-offset-2 ring-offset-surface' : ''}`}
+        className={`icon-btn-ring lg:w-auto lg:px-3.5 gap-2 text-sm font-semibold ${active ? 'bg-fill text-on-fill border-fill hover:bg-fill-hover' : open ? 'bg-raised' : ''}`}
       >
         {icon}
         <span className="hidden lg:inline">{label}</span>
@@ -54,7 +54,7 @@ export function HeaderMenu({ icon, label, items, active }: { icon: ReactNode; la
         // Téléphone : toute la largeur sous l'en-tête, le bouton n'étant pas au bord droit ;
         // au-delà, sous le bouton, aligné à sa droite. Le titre est hors du role="menu",
         // qui ne contient que ses éléments.
-        <div className="fixed inset-x-3 top-[4.5rem] sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[17rem] max-h-[calc(100dvh-6rem)] overflow-y-auto panel border border-field-border border-t-[3px] border-t-pink z-40 animate-fade py-1">
+        <div className="fixed inset-x-3 top-[5rem] sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[17rem] max-h-[calc(100dvh-6rem)] overflow-y-auto panel border border-field-border border-t-[3px] border-t-brand z-40 animate-fade py-1">
           <p aria-hidden className="label px-4 pt-1.5 pb-1">
             {label}
           </p>
