@@ -613,3 +613,21 @@ test('client_error : 204, une ligne JSON sans paramètres d’adresse, accessibl
   assert.equal((await handleWith(req('POST', 'action=client_error', 'x'.repeat(30_000)), member)).status, 413);
   resetClientErrorQuota();
 });
+
+// ── Fiches de suivi de formation ──
+
+test('fiches de suivi : admins seulement, même pour un encadrant des séances', async () => {
+  const ID = 'N1.uct_eleve';
+  const summary = { id: ID, student: 'uct:eleve', name: 'Élève', level: 'N1', sessions: 1, todo: [], teachers: [`uct:${PLAIN}`] };
+  const store = memStore({ 'club:12:roles': rolesDoc({ superAdmins: [SUPER] }), 'club:12:fiches': { [ID]: summary } });
+  const teacher = caller({ uct: PLAIN, id: 2 });
+
+  for (const [method, query] of [['GET', 'action=training'], ['GET', `action=training&fiche=${ID}`], ['POST', `action=training&fiche=${ID}`]] as const) {
+    const res = await handleWith(req(method, query, '{"op":"fill"}'), deps(store, teacher));
+    assert.equal(res.status, 403, `${method} ${query}`);
+  }
+
+  const admin = await handleWith(req('GET', 'action=training'), deps(store));
+  assert.equal(admin.status, 200);
+  assert.deepEqual(((await admin.json()) as { fiches: { id: string }[] }).fiches.map((x) => x.id), [ID]);
+});

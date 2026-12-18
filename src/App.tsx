@@ -56,11 +56,10 @@ const ProfileView = lazy(() => screens.profile().then((m) => ({ default: m.Profi
 type Screen = keyof typeof screens;
 
 /** Les écrans qu'un rôle peut ouvrir : seuls ceux-là sont préchargés (un membre ne télécharge pas l'administration). */
-function screensFor(role: AppRole, isDp: boolean, teaches: boolean): Screen[] {
+function screensFor(role: AppRole, isDp: boolean): Screen[] {
   const list: Screen[] = ['messages', 'profile'];
   if (role !== 'member' || isDp) list.push('dp', 'weather');
-  if (role !== 'member') list.push('material', 'docs', 'members');
-  if (role !== 'member' || teaches) list.push('training');
+  if (role !== 'member') list.push('material', 'docs', 'members', 'training');
   if (role === 'superadmin') list.push('stats');
   return list;
 }
@@ -140,13 +139,10 @@ function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { ses
   const dpUnchecked = viewAs ? viewAs.role === 'member' && viewAs.failed : dp.failed;
   /** « Réessayer » la recherche des sorties DP : la sienne, ou celle du membre vu « en tant que ». */
   const retryDp = () => (viewAs ? retryViewAs() : dp.retry());
-  // Fiches de suivi de formation : un admin les voit toutes (menu Admin) ; un encadrant, celles de
-  // ses élèves (menu Gestion de sortie), dès qu'il a encadré une séance de formation.
-  const training = useTraining(!!me, handleSessionLost);
-  // « Voir comme » : le serveur ne lit que les fiches du compte connecté. Sa qualité d'encadrant
-  // n'est pas prêtée au membre vu (sinon un simple membre verrait le menu et les fiches de l'admin).
-  const teaches = !viewAs && training.teaches;
-  const canTrain = isAdmin || teaches;
+  // Fiches de suivi de formation : admins et super-admins seulement (menu Admin), comme le serveur.
+  // Lues seulement pour eux (un membre aurait un refus) ; « voir comme » un membre les cache (isAdmin).
+  const training = useTraining(!!me && realRole !== 'member', handleSessionLost);
+  const canTrain = isAdmin;
   const trainingItem = {
     icon: <BookOpenCheck className="w-4 h-4" />,
     label: 'Formations',
@@ -156,7 +152,7 @@ function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { ses
 
   // Les autres écrans arrivent en tâche de fond, une fois l'agenda affiché : ceux que le rôle
   // permet d'ouvrir (l'administration et le menu DP seulement pour qui y a accès).
-  useEffect(() => preloadScreens(screensFor(realRole, isDp, training.teaches)), [realRole, isDp, training.teaches]);
+  useEffect(() => preloadScreens(screensFor(realRole, isDp)), [realRole, isDp]);
 
   // Photo du compte : les sessions enregistrées avant ce champ la relisent une fois sur VPDive.
   const sessionPicture = session.picture;
@@ -215,11 +211,11 @@ function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { ses
                 <span className="sr-only">{vpdiveStatus}</span>
               </span>
 
-              {(canDp || dpUnchecked || (!isAdmin && teaches)) && (
+              {(canDp || dpUnchecked) && (
                 <HeaderMenu
                   icon={<CaptainHat className="w-5 h-5" />}
                   label="Gestion de sortie"
-                  active={panel === 'dp' || panel === 'weather' || panel === 'material' || (!isAdmin && panel === 'training')}
+                  active={panel === 'dp' || panel === 'weather' || panel === 'material'}
                   items={[
                     // Une liste d'inscrits illisible : on ne sait pas si le membre est DP, on le dit ici.
                     ...(dpUnchecked ? [{ icon: <RefreshCw className="w-4 h-4" />, label: `${DP_SCAN_FAILED}, réessayer`, onClick: retryDp }] : []),
@@ -232,8 +228,6 @@ function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { ses
                     ...(isAdmin
                       ? [{ icon: <Package className="w-4 h-4" />, label: 'Matériel', hint: 'Gilets, combinaisons, bouteilles', onClick: () => setPanel('material') }]
                       : []),
-                    // Encadrant qui n'est pas admin : les fiches de suivi de ses élèves (un admin les a au menu Admin).
-                    ...(!isAdmin && teaches ? [trainingItem] : []),
                   ]}
                 />
               )}
