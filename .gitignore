@@ -29,3 +29,7 @@ ressourcedev/
 
 # Tout export CSV (licences, brevets, adhésions) : données personnelles
 *.csv
+/data/
+
+# Maquettes montrées hors de l'appli (artifacts)
+/mockup/

@@ -14,6 +14,7 @@ import { GabianLoader } from './components/Gabian';
 import { ErrorBoundary, PanelError } from './components/ErrorBoundary';
 import { ReconnectDialog } from './components/ReconnectDialog';
 import { PlaceholderView } from './components/views/PlaceholderView';
+import { SitesView } from './components/views/SitesView';
 import { Gorgon } from './components/Gorgon';
 import { MenuSheet } from './components/MenuSheet';
 import { vpdive, type CalendarEvent, type Session } from './services/vpdive';
@@ -306,7 +307,8 @@ function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { ses
                 onOpenEvent={setActiveEvent}
               />
             )}
-            {(isDiveScreen(tab) || tab === 'environnement') && <PlaceholderView screen={tab} />}
+            {(tab === 'cours' || tab === 'environnement') && <PlaceholderView screen={tab} />}
+            {tab === 'sites' && <SitesView />}
             {tab === 'messages' &&
               (me ? (
                 <MessagesView me={{ uct: me.uct, name: displayName, picture: picture ?? '' }} onSessionLost={handleSessionLost} onRead={refreshUnread} />
