@@ -21,7 +21,7 @@
 import { authHeaders, getSession, login, logout, refreshPicture } from './auth';
 import { deleteRegistration, fetchEventDetail, fetchEvents, fetchPricesForRole, fetchRoster, fetchRosterAndStaff, register, switchWaitingList, unregister } from './calendar';
 import { fetchMemberDirectory, memberProfile, memberSheet, myAptitudeLabels, myEmergencyContact, myFile, saveEmergencyContact, searchByName, searchMembers } from './members';
-import { messageList, messageNotifications, messageReply, messageStart, messageThread, userTokenOf } from './messaging';
+import { messageList, messageNotifications, messageReply, messageStart, messageThread, recipientSocket, socketOf } from './messaging';
 import { capacities, capacityNames, decideValidation, isClubMember, memberForm, memberRecord, memberStatus, pendingValidations, refreshFfessmLicence, updateMember } from './admin';
 
 export const vpdive = {
@@ -57,7 +57,8 @@ export const vpdive = {
   messageNotifications,
   messageReply,
   messageStart,
-  userTokenOf,
+  socketOf,
+  recipientSocket,
   // Administration
   isClubMember,
   pendingValidations,

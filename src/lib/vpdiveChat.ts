@@ -1,19 +1,21 @@
 /**
- * Messagerie VPDive (/api/messages_/…) lue dans le format de l'écran Messagerie.
+ * Messagerie VPDive (/api/messaging/…) lue dans le format de l'écran Messagerie.
  *
- * Formes relevées sur VPDive (octobre 2026) :
- *  - liste : { messages: { <mois>: { <jeton>: { <id message>: conversation } } }, more }
- *    où conversation = { token, id (socket de l'autre), content, timestamp, read,
- *    from_user, to_user, to_user_is_current_user, fullname, … } ;
- *  - fil : { token, user (l'autre), messages: { <date>: { <jeton>: message } }, can_respond }
- *    où message = { message_id, sender (vrai : envoyé par moi), message, timestamp, message_files }.
+ * Formes relevées sur VPDive (décembre 2026, nouvelle messagerie) :
+ *  - liste (/discussions?page=N) : { data: { items: [conversation], next_page } }
+ *    où conversation = { token, socket (l'autre), name, avatar, preview, timestamp,
+ *    read, from_me, mode, … } ; next_page vaut null à la dernière page ;
+ *  - fil (/conversation/discussion/{jeton}) : { data: { token, title, avatar, socket,
+ *    can_respond, is_close, items: [{ kind: 'message', token, own, text, timestamp,
+ *    deleted, files }], older_page } }, les derniers messages ;
+ *  - compteurs (/counters) : { data: { messages, groups } }.
  *
- * Les personnes sont repérées par leur jeton utilisateur VPDive (`token`), pas par
- * le jeton d'adhésion ; « moi » garde l'identifiant que l'écran connaît (me.uct).
+ * Les autres personnes sont repérées par leur socket utilisateur VPDive ; « moi »
+ * garde l'identifiant que l'écran connaît (me.uct).
  */
 
 export interface ChatMember {
-  /** Jeton utilisateur VPDive de l'autre personne ; me.uct pour moi. */
+  /** Socket utilisateur VPDive de l'autre personne ; me.uct pour moi. */
   uct: string;
   name: string;
   picture: string;
@@ -68,65 +70,49 @@ const isoOf = (timestamp: unknown, fallback: unknown): string => {
   return Number.isNaN(d) ? '' : new Date(d).toISOString();
 };
 
-/** Une personne VPDive (from_user, to_user, user) ; pictureUrl rend l'adresse absolue. */
-export function personOf(u: unknown, pictureUrl: (path: string) => string): ChatMember | null {
-  const o = obj(u);
-  if (!o) return null;
-  const token = str(o.token);
-  if (!token) return null;
-  const name = `${str(o.first_name)} ${str(o.last_name)}`.trim() || str(o.username);
-  return { uct: token, name, picture: pictureUrl(str(o.profile_picture)) };
-}
-
-/** Toutes les feuilles d'un objet imbriqué qui ressemblent à `test`. */
-function leaves(root: unknown, test: (o: Json) => boolean, depth = 0, out: Json[] = []): Json[] {
-  const o = obj(root);
-  if (!o || depth > 6) return out;
-  if (test(o)) {
-    out.push(o);
-    return out;
-  }
-  for (const v of Object.values(o)) leaves(v, test, depth + 1, out);
-  return out;
-}
+const dataOf = (body: unknown): Json => obj(obj(body)?.data) ?? {};
+const listOf = (v: unknown): Json[] => (Array.isArray(v) ? v : []).map(obj).filter((x): x is Json => x !== null);
 
 /** Liste des conversations à deux, la plus récente d'abord. */
 export function parseConversations(body: unknown, me: ChatMember, pictureUrl: (path: string) => string): ChatSummary[] {
-  const items = leaves(obj(body)?.messages, (o) => !!o.from_user && !!o.to_user && typeof o.token === 'string');
   const byToken = new Map<string, ChatSummary>();
-  for (const it of items) {
-    const other = personOf(it.to_user_is_current_user === true ? it.from_user : it.to_user, pictureUrl);
-    if (!other) continue;
-    if (!other.name) other.name = str(it.fullname);
+  for (const it of listOf(dataOf(body).items)) {
+    const id = str(it.token);
+    const socket = str(it.socket);
+    if (!id || !socket) continue;
+    const other: ChatMember = { uct: socket, name: str(it.name).trim(), picture: pictureUrl(str(it.avatar)) };
     const at = isoOf(it.timestamp, it.date);
-    // Chaque entrée est le dernier message de la conversation (rangé sous son id) : de moi
-    // quand il ne m'est pas adressé. Faute d'indication, il est attribué à l'autre.
-    const mine = it.to_user_is_current_user === false;
     const summary: ChatSummary = {
-      id: str(it.token),
+      id,
       kind: 'direct',
-      title: other.name || str(it.fullname),
+      title: other.name,
       members: [other, me],
-      last: { id: str(it.token), from: mine ? me.uct : other.uct, text: htmlToText(str(it.content)), at },
+      last: { id, from: it.from_me === true ? me.uct : other.uct, text: htmlToText(str(it.preview)), at },
       unread: it.read === false,
       updatedAt: at,
     };
-    const prev = byToken.get(summary.id);
-    if (!prev || prev.updatedAt < summary.updatedAt) byToken.set(summary.id, summary);
+    const prev = byToken.get(id);
+    if (!prev || prev.updatedAt < summary.updatedAt) byToken.set(id, summary);
   }
   return [...byToken.values()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 
-/** Fil d'une conversation, du plus ancien au plus récent. */
+/** Fil d'une conversation, du plus ancien au plus récent (messages supprimés retirés). */
 export function parseThread(body: unknown, me: ChatMember, pictureUrl: (path: string) => string, summary?: ChatSummary | null): ChatThread {
-  const o = obj(body) ?? {};
-  const other = personOf(o.user, pictureUrl) ?? summary?.members.find((m) => m.uct !== me.uct) ?? { uct: '', name: '', picture: '' };
-  const messages = leaves(o.messages, (m) => 'message_id' in m || ('sender' in m && 'message' in m))
+  const o = dataOf(body);
+  const known = summary?.members.find((m) => m.uct !== me.uct);
+  const other: ChatMember = {
+    uct: str(o.socket) || known?.uct || '',
+    name: str(o.title).trim() || known?.name || '',
+    picture: str(o.avatar) ? pictureUrl(str(o.avatar)) : (known?.picture ?? ''),
+  };
+  const messages = listOf(o.items)
+    .filter((m) => (m.kind === undefined || m.kind === 'message') && m.deleted !== true)
     .map((m): ChatMessage & { ts: number } => {
-      const files = Array.isArray(m.message_files) ? m.message_files.length : 0;
-      const text = htmlToText(str(m.message)) || (files ? `📎 ${files > 1 ? `${files} pièces jointes` : 'pièce jointe'}` : '');
+      const files = Array.isArray(m.files) ? m.files.length : 0;
+      const text = htmlToText(str(m.text)) || (files ? `📎 ${files > 1 ? `${files} pièces jointes` : 'pièce jointe'}` : '');
       const at = isoOf(m.timestamp, m.date);
-      return { id: str(m.message_id) || at, from: m.sender === true ? me.uct : other.uct, text, at, ts: Number(m.timestamp) || 0 };
+      return { id: str(m.token) || at, from: m.own === true ? me.uct : other.uct, text, at, ts: Number(m.timestamp) || 0 };
     })
     .sort((a, b) => a.ts - b.ts)
     .map(({ ts: _ts, ...m }) => m);
@@ -145,42 +131,23 @@ export function parseThread(body: unknown, me: ChatMember, pictureUrl: (path: st
 }
 
 /**
- * Nombre de conversations non lues : { res: { messages, groups } } de
- * /messages_/notifications. Seules les conversations à deux comptent : l'écran
+ * Nombre de conversations non lues : { data: { messages, groups } } de
+ * /messaging/counters. Seules les conversations à deux comptent : l'écran
  * Messagerie ne liste pas les groupes, une pastille qui les compterait ne
  * s'effacerait jamais.
  */
 export function unreadCount(body: unknown): number {
-  const res = obj(obj(body)?.res);
-  if (!res) return 0;
-  const n = Number(res.messages);
+  const n = Number(dataOf(body).messages);
   return Number.isFinite(n) && n > 0 ? n : 0;
 }
 
 // ── Pagination de la liste ───────────────────────────────────────
 
-/** Conversations (entrées de message) d'une page de la liste, pour situer la page suivante. */
-export function pageSize(body: unknown): number {
-  return leaves(obj(body)?.messages, (o) => !!o.from_user && !!o.to_user && typeof o.token === 'string').length;
-}
-
-/**
- * Où commence la page suivante de la liste, null s'il n'y en a pas.
- *
- * Forme relevée sur une liste d'une seule page : `more: '0'` et
- * `messages.next_screen: null`. Hypothèse : `next_screen` donne la position de
- * la page suivante quand VPDive la fournit ; sinon un `more` non nul dit qu'il en
- * reste, et la suite commence après les `received` conversations déjà reçues.
- */
-export function nextStart(body: unknown, received: number): number | null {
-  const o = obj(body);
-  const screen = obj(o?.messages)?.next_screen;
-  const at = typeof screen === 'number' ? screen : typeof screen === 'string' && /^\d+$/.test(screen) ? Number(screen) : null;
-  if (at !== null && at > 0) return at;
-  const more = o?.more;
-  const has =
-    more === true || (typeof more === 'number' && more > 0) || (typeof more === 'string' && more.trim() !== '' && !/^(0|false|null)$/i.test(more.trim()));
-  return has && received > 0 ? received : null;
+/** Numéro de la page suivante de la liste, null s'il n'y en a pas. */
+export function nextPage(body: unknown): number | null {
+  const n = dataOf(body).next_page;
+  const page = typeof n === 'number' ? n : typeof n === 'string' && /^\d+$/.test(n) ? Number(n) : null;
+  return page !== null && page > 0 ? page : null;
 }
 
 /** Les conversations plus anciennes ne sont plus montrées : avant le 1er janvier de l'année précédente. */
