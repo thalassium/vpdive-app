@@ -1,11 +1,11 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { BookOpenCheck, ClipboardList, Eye, CalendarDays, FileWarning, GraduationCap, MessageCircle, Package, RefreshCw, Settings, UserRound, Users, Wind, BarChart3 } from 'lucide-react';
+import { BookOpenCheck, ClipboardList, Eye, CalendarDays, FileWarning, MessageCircle, Package, RefreshCw, Settings, UserRound, Users, Waves, Wind, BarChart3 } from 'lucide-react';
 import { Logo } from './components/Brand';
 import { LoginPage } from './components/LoginPage';
 import { StandardCalendar } from './components/StandardCalendar';
 import { EventBookingModal } from './components/EventBookingModal';
 import { SeaBackdrop } from './components/SeaBackdrop';
-import { CaptainHat, HeaderMenu } from './components/HeaderMenu';
+import { HeaderMenu, type HeaderMenuItem } from './components/HeaderMenu';
 import { AccountMenu } from './components/AccountMenu';
 import { ROLE_LABEL } from './lib/roleLabels';
 import { Avatar } from './components/Avatar';
@@ -13,7 +13,7 @@ import { CountBadge } from './components/CountBadge';
 import { GabianLoader } from './components/Gabian';
 import { ErrorBoundary, PanelError } from './components/ErrorBoundary';
 import { ReconnectDialog } from './components/ReconnectDialog';
-import { CoursesView } from './components/views/CoursesView';
+import { DiveView } from './components/views/DiveView';
 import { vpdive, type CalendarEvent, type Session } from './services/vpdive';
 import { DP_SCAN_FAILED } from './services/dpEvents';
 import type { AppRole } from './services/appApi';
@@ -24,7 +24,7 @@ import { useDpEvents } from './hooks/useDpEvents';
 import { useViewAs } from './hooks/useViewAs';
 import { useUnread } from './hooks/useUnread';
 import { useTraining } from './hooks/useTraining';
-import { useTab, TABS, type Tab } from './hooks/useTab';
+import { useTab, NAV, navOf, isDiveScreen, type NavId } from './hooks/useTab';
 import { useAgenda } from './hooks/useAgenda';
 import { MemberSheetProvider } from './components/member/MemberSheetContext';
 import { MemberSheetButton } from './components/member/MemberLink';
@@ -114,7 +114,7 @@ function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { ses
   const [fetchedPicture, setFetchedPicture] = useState<string | undefined>(undefined);
   // La photo relue (à l’ouverture du profil) passe avant celle gardée dans la session.
   const picture = fetchedPicture ?? session.picture;
-  const { tab, goTo } = useTab();
+  const { tab, goTo, goNav } = useTab();
   const { unread, refreshUnread } = useUnread(handleSessionLost);
   const {
     viewAs,
@@ -139,6 +139,22 @@ function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { ses
   const dpUnchecked = viewAs ? viewAs.role === 'member' && viewAs.failed : dp.failed;
   /** « Réessayer » la recherche des sorties DP : la sienne, ou celle du membre vu « en tant que ». */
   const retryDp = () => (viewAs ? retryViewAs() : dp.retry());
+  // Gestion de sortie, dans l'onglet Plongée : admins, et DP d'une sortie (DP, Météo).
+  const manage: HeaderMenuItem[] | null =
+    canDp || dpUnchecked
+      ? [
+          // Une liste d'inscrits illisible : on ne sait pas si le membre est DP, on le dit ici.
+          ...(dpUnchecked ? [{ icon: <RefreshCw className="w-5 h-5" />, label: `${DP_SCAN_FAILED}, réessayer`, onClick: retryDp }] : []),
+          ...(canDp
+            ? [
+                { icon: <ClipboardList className="w-5 h-5" />, label: 'DP', onClick: () => setPanel('dp') },
+                { icon: <Wind className="w-5 h-5" />, label: 'Météo', onClick: () => setPanel('weather') },
+              ]
+            : []),
+          ...(isAdmin ? [{ icon: <Package className="w-5 h-5" />, label: 'Matériel', onClick: () => setPanel('material') }] : []),
+        ]
+      : null;
+  const nav = navOf(tab);
   // Fiches de suivi de formation : admins et super-admins seulement (menu Admin), comme le serveur.
   // Lues seulement pour eux (un membre aurait un refus) ; « voir comme » un membre les cache (isAdmin).
   const training = useTraining(!!me && realRole !== 'member', handleSessionLost);
@@ -195,11 +211,11 @@ function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { ses
             {/* Ordinateur et tablette : les onglets dans l'en-tête, sauf Profil, déjà au menu du compte à droite.
                 L'écran courant est la pilule marine (tab-pill, d'après aria-current). */}
             <nav aria-label="Navigation" className="hidden sm:flex items-center gap-1">
-              {TABS.filter((t) => t.id !== 'profil').map((t) => (
-                <button key={t.id} type="button" onClick={() => goTo(t.id)} aria-current={tab === t.id ? 'page' : undefined} className="tab-pill px-3">
+              {NAV.filter((t) => t.id !== 'profil').map((t) => (
+                <button key={t.id} type="button" onClick={() => goNav(t.id)} aria-current={nav === t.id ? 'page' : undefined} className="tab-pill px-3">
                   <TabIcon tab={t.id} picture={picture} name={displayName} />
                   <span className="hidden md:inline">{t.label}</span>
-                  {t.id === 'messages' && unread > 0 && <UnreadBadge count={unread} onAccent={tab === t.id} />}
+                  {t.id === 'messages' && unread > 0 && <UnreadBadge count={unread} onAccent={nav === t.id} />}
                 </button>
               ))}
             </nav>
@@ -211,26 +227,6 @@ function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { ses
                 <span className="sr-only">{vpdiveStatus}</span>
               </span>
 
-              {(canDp || dpUnchecked) && (
-                <HeaderMenu
-                  icon={<CaptainHat className="w-5 h-5" />}
-                  label="Gestion de sortie"
-                  active={panel === 'dp' || panel === 'weather' || panel === 'material'}
-                  items={[
-                    // Une liste d'inscrits illisible : on ne sait pas si le membre est DP, on le dit ici.
-                    ...(dpUnchecked ? [{ icon: <RefreshCw className="w-4 h-4" />, label: `${DP_SCAN_FAILED}, réessayer`, onClick: retryDp }] : []),
-                    ...(canDp
-                      ? [
-                          { icon: <ClipboardList className="w-4 h-4" />, label: 'DP', hint: 'Palanquées et fiches de sécurité', onClick: () => setPanel('dp') },
-                          { icon: <Wind className="w-4 h-4" />, label: 'Météo', hint: 'Vent, rafales, vagues, houle', onClick: () => setPanel('weather') },
-                        ]
-                      : []),
-                    ...(isAdmin
-                      ? [{ icon: <Package className="w-4 h-4" />, label: 'Matériel', hint: 'Gilets, combinaisons, bouteilles', onClick: () => setPanel('material') }]
-                      : []),
-                  ]}
-                />
-              )}
               {isAdmin && (
                 <HeaderMenu
                   icon={<Settings className="w-5 h-5" />}
@@ -272,7 +268,7 @@ function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { ses
                   (viewAs.dpEvents === null
                     ? ` · recherche de ses sorties comme DP…${viewAs.progress ? ` ${viewAs.progress.done}/${viewAs.progress.total}` : ''}`
                     : viewAs.failed
-                      ? ` · ${DP_SCAN_FAILED.charAt(0).toLowerCase()}${DP_SCAN_FAILED.slice(1)} (menu Gestion de sortie pour réessayer)`
+                      ? ` · ${DP_SCAN_FAILED.charAt(0).toLowerCase()}${DP_SCAN_FAILED.slice(1)} (Plongée › Gestion de sortie pour réessayer)`
                       : viewAs.dpEvents.length
                       ? ` · DP de ${viewAs.dpEvents.length} sortie${viewAs.dpEvents.length > 1 ? 's' : ''}`
                       : ' · DP d’aucune sortie à venir')}
@@ -301,7 +297,7 @@ function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { ses
                 onOpenEvent={setActiveEvent}
               />
             )}
-            {tab === 'cours' && <CoursesView onOpenEvent={setActiveEvent} onSessionLost={handleSessionLost} />}
+            {isDiveScreen(tab) && <DiveView screen={tab} onScreen={goTo} manage={manage} />}
             {tab === 'messages' &&
               (me ? (
                 <MessagesView me={{ uct: me.uct, name: displayName, picture: picture ?? '' }} onSessionLost={handleSessionLost} onRead={refreshUnread} />
@@ -325,18 +321,18 @@ function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { ses
         aria-label="Navigation"
         className={`sm:hidden fixed bottom-0 inset-x-0 z-30 bg-surface border-t border-line grid grid-cols-4 pb-[env(safe-area-inset-bottom)] ${printPanel}`}
       >
-        {TABS.map((t) => (
+        {NAV.map((t) => (
           <button
             key={t.id}
             type="button"
-            onClick={() => goTo(t.id)}
-            aria-current={tab === t.id ? 'page' : undefined}
-            className={`relative flex flex-col items-center justify-center gap-1 h-[4.25rem] text-sm ${tab === t.id ? 'text-brand font-bold' : 'text-muted font-medium'}`}
+            onClick={() => goNav(t.id)}
+            aria-current={nav === t.id ? 'page' : undefined}
+            className={`relative flex flex-col items-center justify-center gap-1 h-[4.25rem] text-sm ${nav === t.id ? 'text-brand font-bold' : 'text-muted font-medium'}`}
           >
             {/* L'écran courant : icône et libellé en marine gras, et un point marine sur l'icône. */}
             <span className="relative inline-flex items-center justify-center w-8 h-7">
               <TabIcon tab={t.id} picture={picture} name={displayName} large />
-              {tab === t.id && t.id !== 'messages' && <span aria-hidden className="absolute bottom-0 right-0 w-2 h-2 rounded-full bg-fill ring-2 ring-surface" />}
+              {nav === t.id && t.id !== 'messages' && <span aria-hidden className="absolute bottom-0 right-0 w-2 h-2 rounded-full bg-fill ring-2 ring-surface" />}
               {t.id === 'messages' && unread > 0 && <UnreadBadge count={unread} floating />}
             </span>
             {t.label}
@@ -414,10 +410,10 @@ function PanelFallback() {
   );
 }
 
-function TabIcon({ tab, picture, name, large }: { tab: Tab; picture?: string; name: string; large?: boolean }) {
+function TabIcon({ tab, picture, name, large }: { tab: NavId; picture?: string; name: string; large?: boolean }) {
   const cls = large ? 'w-6 h-6' : 'w-5 h-5';
   if (tab === 'agenda') return <CalendarDays className={cls} />;
-  if (tab === 'cours') return <GraduationCap className={cls} />;
+  if (tab === 'plongee') return <Waves className={cls} />;
   if (tab === 'messages') return <MessageCircle className={cls} />;
   // Profil : la photo du membre quand VPDive en a une.
   return picture ? <Avatar name={name} picture={picture} size="sm" className={large ? 'w-6 h-6' : 'w-5 h-5'} /> : <UserRound className={cls} />;

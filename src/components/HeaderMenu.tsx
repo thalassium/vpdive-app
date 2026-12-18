@@ -86,29 +86,3 @@ export function HeaderMenu({ icon, label, items, active }: { icon: ReactNode; la
     </div>
   );
 }
-
-/** Casquette de capitaine, au trait comme les icônes lucide. */
-export function CaptainHat({ className }: { className?: string }) {
-  return (
-    <svg
-      aria-hidden
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-    >
-      {/* calotte */}
-      <path d="M4 12.5c-1.2-1.6-1.4-3.6.2-4.9C6.5 5.8 10 5 12.6 5c3.9 0 7.2 1.3 7.9 3.3.5 1.5-.3 3-1.5 4.2" />
-      {/* bandeau */}
-      <path d="M4 12.5h15v3H4z" />
-      {/* visière */}
-      <path d="M4 15.5c1.5 2.3 5.8 3.5 9.8 3 2.4-.3 4.4-1.3 5.2-3" />
-      {/* insigne */}
-      <path d="M12 8.2v2" />
-      <path d="M11 9.2h2" />
-    </svg>
-  );
-}
