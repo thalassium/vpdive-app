@@ -230,16 +230,17 @@ test('training : valider les palanquées crée les fiches ; rouvrir la plongée 
     ['N2.22', 'ELEVE Bob', 1, 1],
   ]);
 
-  // L'enseignant voit ses élèves et remplit sa séance ; un autre encadrant ne voit rien.
-  assert.equal((await list(deps(store, LUCAS))).fiches.length, 2);
-  assert.deepEqual((await list(deps(store, RAYMOND))).fiches, []);
-  assert.equal((await handleWith(req('GET', 'action=training&fiche=N2.21'), deps(store, RAYMOND))).status, 403);
-  assert.equal((await handleWith(req('GET', 'action=training&fiche=N2.404'), deps(store, RAYMOND))).status, 403, 'un membre n’apprend pas qu’une fiche existe ou non');
+  // Admins seulement (déc. 2026) : l'enseignant de la séance, simple membre, n'a accès à rien.
+  for (const who of [LUCAS, RAYMOND]) {
+    assert.equal((await handleWith(req('GET', 'action=training'), deps(store, who))).status, 403);
+    assert.equal((await handleWith(req('GET', 'action=training&fiche=N2.21'), deps(store, who))).status, 403);
+    assert.equal((await handleWith(req('GET', 'action=training&fiche=N2.404'), deps(store, who))).status, 403, 'un membre n’apprend pas qu’une fiche existe ou non');
+  }
+  assert.equal((await handleWith(req('POST', 'action=training&fiche=N2.21', { op: 'session', session: `${EV}:d1`, patch: { comment: 'OK' } }), deps(store, LUCAS))).status, 403);
   assert.equal((await handleWith(req('GET', 'action=training&fiche=N2.404'), admin)).status, 404);
-  const filled = await handleWith(req('POST', 'action=training&fiche=N2.21', { op: 'session', session: `${EV}:d1`, patch: { comment: 'OK', evals: { 'c-1': 'A' } } }), deps(store, LUCAS));
+  const filled = await handleWith(req('POST', 'action=training&fiche=N2.21', { op: 'session', session: `${EV}:d1`, patch: { comment: 'OK', evals: { 'c-1': 'A' } } }), admin);
   assert.equal(filled.status, 200);
-  assert.equal(((await filled.json()) as FicheBody).fiche.sessions[0]!.filled?.by, 'Lucas Moniteur');
-  assert.equal((await handleWith(req('POST', 'action=training&fiche=N2.21', { op: 'review', status: { certification: 'VALIDE' } }), deps(store, LUCAS))).status, 403);
+  assert.ok(((await filled.json()) as FicheBody).fiche.sessions[0]!.filled?.by);
 
   // Bob quitte la formation, la plongée est revalidée sans lui : sa fiche vide disparaît, celle d'Anna (remplie) reste.
   await save(outing({ members: [ANNA] }), 2);

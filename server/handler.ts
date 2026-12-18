@@ -33,11 +33,11 @@
  *   GET  ?action=member_writes            admin : journal des écritures de fiches VPDive (corrections rapides)
  *   POST ?action=member_writes {uct, name, kinds, ok, message, before}  admin : une fiche écrite (ou refusée),
  *                                         avec ce qu'elle contenait avant (pour revenir en arrière à la main ; 8 Ko au plus)
- *   GET  ?action=training                 fiches de suivi de formation ({fiches, admin, me}) : toutes pour un admin,
- *                                         celles de ses élèves pour un encadrant (server/training.ts)
+ *   GET  ?action=training                 fiches de suivi de formation ({fiches, admin, me}) : admins et
+ *                                         super-admins seulement, toutes les fiches (server/training.ts)
  *   POST ?action=training {op: 'create', uct, name, level, content?}  admin : fiche créée à la main pour un membre
  *                                         (content : fiche reprise du classeur du club) ; 409 si elle existe déjà
- *   GET  ?action=training&fiche=<id>      une fiche : admin, ou enseignant d'une de ses séances
+ *   GET  ?action=training&fiche=<id>      une fiche : admins seulement
  *   POST ?action=training&fiche=<id> {op, …}  remplir une séance, ajouter une séance, cours théoriques, validations
  *                                         (applyFicheOp). Les séances naissent d'elles-mêmes à l'enregistrement
  *                                         d'une sortie dont les palanquées de formation sont validées.
@@ -101,7 +101,6 @@ import {
   newFiche,
   outingSessions,
   summarize,
-  teachesIn,
   type Fiche,
   type FicheIndex,
   type FicheLevel,
@@ -806,20 +805,21 @@ export async function handleWith(request: Request, deps: Deps): Promise<Response
       }
     }
 
-    // Fiches de suivi de formation : un admin les voit toutes ; un encadrant, celles des élèves dont il
-    // a encadré une séance, et n'y remplit que ses séances.
+    // Fiches de suivi de formation : admins et super-admins seulement (déc. 2026). Un encadrant qui
+    // n'est pas admin n'y a plus accès ; ses séances sont toujours ajoutées aux fiches quand le DP
+    // enregistre la sortie (syncFiches), et un admin les remplit.
     if (action === 'training') {
+      if (role === 'member') throw new HttpError(403, 'Réservé aux admins.');
       const ids = callerIds(caller.id, caller.uct);
-      const admin = role !== 'member';
+      const admin = true;
       const id = url.searchParams.get('fiche') ?? '';
       if (!id && request.method === 'GET') {
         const all = Object.values((await store.get<FicheIndex>(fichesKey(caller))) ?? {});
-        return json({ fiches: admin ? all : all.filter((f) => teachesIn(f.teachers, ids)), admin, me: ids });
+        return json({ fiches: all, admin, me: ids });
       }
       // Fiche créée à la main pour un membre de l'annuaire (élève qui n'a pas encore plongé en formation
-      // depuis l'appli, ou fiche reprise du classeur avec son contenu) : admins seulement.
+      // depuis l'appli, ou fiche reprise du classeur avec son contenu).
       if (!id && request.method === 'POST') {
-        if (!admin) throw new HttpError(403, 'Réservé aux admins.');
         const text = await request.text();
         if (text.length > MAX_DOC_BYTES) throw new HttpError(413, 'Fiche trop volumineuse.');
         const body = parseBody(text);
@@ -842,10 +842,7 @@ export async function handleWith(request: Request, deps: Deps): Promise<Response
         return json({ fiche, created, admin, me: ids });
       }
       if (!FICHE_ID.test(id)) throw new HttpError(400, 'Fiche inconnue.');
-      const DENIED = 'Réservé aux admins et aux encadrants de l’élève.';
-      /** Fiche absente ou fiche d'un autre : la même réponse pour un membre, qui n'apprend pas qu'elle existe. */
       const open = (fiche: Fiche | null): Fiche => {
-        if (!admin && !(fiche && teachesIn(fiche.sessions.map((s) => s.teacher.id), ids))) throw new HttpError(403, DENIED);
         if (!fiche) throw new HttpError(404, 'Fiche introuvable.');
         return fiche;
       };

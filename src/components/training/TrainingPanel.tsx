@@ -15,9 +15,8 @@ type Show = 'todo' | 'open' | 'certified';
 const SHOW_LABEL: Record<Show, string> = { todo: 'À remplir', open: 'En cours', certified: 'Certifiés' };
 
 /**
- * Formations : les fiches de suivi des élèves. Un admin les voit toutes (menu
- * Admin) ; un encadrant, celles des élèves dont il a encadré une séance (menu
- * Gestion de sortie). À gauche la liste, à trier par état et par niveau ; à
+ * Formations : les fiches de suivi des élèves, pour les admins et super-admins
+ * (menu Admin). À gauche la liste, à trier par état et par niveau ; à
  * droite la fiche choisie. Les fiches et leurs séances naissent des sorties ;
  * un admin peut aussi en créer une à la main (« + Fiche », NewFiche).
  */
