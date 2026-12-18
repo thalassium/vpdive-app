@@ -175,7 +175,7 @@ export function StandardCalendar({ month, onMonthChange, events, isLoading, erro
       <div className="mt-4 flex items-center gap-2 sm:gap-3">
         <div className="inline-flex shrink-0 rounded-full bg-tint p-1">
           {(['list', 'month'] as const).map((mode) => (
-            <button key={mode} onClick={() => setViewMode(mode)} aria-pressed={viewMode === mode} className="tab-pill h-10 sm:h-10 px-3.5 min-[400px]:px-6 text-base">
+            <button key={mode} onClick={() => setViewMode(mode)} aria-pressed={viewMode === mode} className="tab-pill h-9 min-[400px]:h-10 sm:h-10 px-2.5 min-[400px]:px-4 sm:px-6 text-[0.9375rem] min-[400px]:text-base">
               {mode === 'month' ? 'Mois' : 'Liste'}
             </button>
           ))}
@@ -183,7 +183,7 @@ export function StandardCalendar({ month, onMonthChange, events, isLoading, erro
         <button
           onClick={() => setOnlyMine((v) => !v)}
           aria-pressed={onlyMine}
-          className={`btn h-12 max-sm:h-12 min-w-0 px-2.5 gap-2 flex-1 sm:flex-none sm:px-5 text-base border ${
+          className={`btn h-11 max-sm:h-11 min-[400px]:h-12 min-[400px]:max-sm:h-12 min-w-0 px-2.5 gap-1.5 min-[400px]:gap-2 flex-1 sm:flex-none sm:px-5 text-[0.9375rem] min-[400px]:text-base whitespace-nowrap border ${
             onlyMine ? 'bg-fill text-on-fill border-fill hover:bg-fill-hover' : 'bg-surface text-brand border-field-border/45 hover:bg-raised'
           }`}
         >
@@ -196,7 +196,7 @@ export function StandardCalendar({ month, onMonthChange, events, isLoading, erro
           aria-busy={isLoading}
           aria-label="Actualiser depuis VPDive"
           title="Actualiser depuis VPDive"
-          className="icon-btn-ring w-12 h-12 max-[380px]:w-11 max-[380px]:h-11 disabled:opacity-50"
+          className="icon-btn-ring w-11 h-11 min-[400px]:w-12 min-[400px]:h-12 disabled:opacity-50"
         >
           <RefreshCw aria-hidden className={`w-5 h-5 ${isLoading ? 'animate-spin' : ''}`} />
         </button>
@@ -387,15 +387,16 @@ function DayWind({ wind }: { wind: DayWeather }) {
 /** Le jour choisi dans la grille, au-dessus de ses sorties (téléphone). */
 function DayHeading({ date, wind, today }: { date: string; wind: DayWeather | null; today?: boolean }) {
   return (
-    <div className="flex items-center justify-between gap-2 mb-2 px-1">
-      <h2 className="text-lg font-semibold text-brand first-letter:uppercase flex items-center gap-2">
-        {longDay(date)}
+    // Étroit : la date garde sa ligne, le vent passe dessous au lieu de l'écraser.
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 mb-2 px-1">
+      <h2 className="text-lg font-semibold text-brand first-letter:uppercase flex flex-wrap items-center gap-x-2 gap-y-1">
+        <span className="whitespace-nowrap">{longDay(date)}</span>
         {today && <span className="alpha bg-fill text-on-fill text-sm font-semibold pl-2 py-0.5">Aujourd’hui</span>}
       </h2>
       {wind && (
         <span
           title={weatherText(wind)}
-          className={`inline-flex items-center gap-1.5 text-sm tabular-nums px-2.5 py-1 rounded-md ${wind.level !== 'ok' ? `bg-warn-soft ${weatherTone(wind)}` : 'text-muted'}`}
+          className={`inline-flex items-center gap-1.5 text-sm tabular-nums whitespace-nowrap px-2.5 py-1 rounded-md ${wind.level !== 'ok' ? `bg-warn-soft ${weatherTone(wind)}` : 'text-muted'}`}
         >
           <Wind className="w-4 h-4" /> {wind.wind} nd {wind.dir} · raf. {wind.gusts}
           {wind.level !== 'ok' && <WindWarning />}
@@ -435,7 +436,7 @@ function spots(ev: CalendarEvent): { text: string; fill: number | null; bar: str
   const tight = left <= 2;
   const busy = fill !== null && fill >= 0.6;
   return {
-    text: left === 0 ? (ev.hasWaitingList ? 'Complet · attente' : 'Complet') : `${left} pl. disponible${left > 1 ? 's' : ''}`,
+    text: left === 0 ? (ev.hasWaitingList ? 'Complet · attente' : 'Complet') : `${left} place${left > 1 ? 's' : ''}`,
     fill,
     bar: tight ? 'bg-gauge-high' : busy ? 'bg-gauge-mid' : 'bg-ok',
     tone: tight ? 'text-danger' : busy ? 'text-warn' : 'text-muted',
@@ -469,10 +470,12 @@ export function EventCard({ ev, today, wind, onClick }: { ev: CalendarEvent; tod
         {wind && <DayWind wind={wind} />}
       </span>
 
-      <span className="flex-1 min-w-0 flex items-center gap-3 sm:gap-5 pl-3.5 pr-3 sm:px-5 py-4">
-        <span className={`shrink-0 tabular-nums font-bold ${ev.allDay ? 'text-sm w-14' : 'text-lg sm:text-xl'} ${ev.cancelled ? 'text-muted' : 'text-brand'}`}>{timeOf(ev)}</span>
+      <span className="flex-1 min-w-0 flex items-center gap-2.5 sm:gap-5 pl-3.5 pr-3 sm:px-5 py-3.5 sm:py-4">
+        {/* L'heure : sa colonne à partir de la tablette ; sur téléphone, au-dessus du titre, qui garde la largeur. */}
+        <span className={`hidden sm:block shrink-0 tabular-nums font-bold ${ev.allDay ? 'text-sm w-14' : 'text-xl'} ${ev.cancelled ? 'text-muted' : 'text-brand'}`}>{timeOf(ev)}</span>
         <span className="flex-1 min-w-0">
-          <span className={`block font-bold leading-snug line-clamp-2 sm:text-lg ${ev.cancelled ? 'text-muted line-through decoration-muted/50' : 'text-ink'}`}>{ev.title}</span>
+          <span className={`sm:hidden block mb-0.5 text-sm tabular-nums font-bold ${ev.cancelled ? 'text-muted' : 'text-brand'}`}>{timeOf(ev)}</span>
+          <span className={`block font-bold leading-snug line-clamp-2 text-[0.9375rem] min-[400px]:text-base sm:text-lg ${ev.cancelled ? 'text-muted line-through decoration-muted/50' : 'text-ink'}`}>{ev.title}</span>
           {kind && (
             <span className="mt-1.5 inline-flex items-center gap-1.5 max-w-full px-2 py-0.5 rounded-md border border-field-border/45 text-sm text-ink">
               {/* Couleur de l'activité, telle que le club la règle dans VPDive */}
@@ -485,14 +488,14 @@ export function EventCard({ ev, today, wind, onClick }: { ev: CalendarEvent; tod
         {ev.cancelled ? (
           <span className="shrink-0 rounded-full border border-line bg-surface px-3 py-1 text-sm font-semibold text-muted">Annulée</span>
         ) : ev.registered ? (
-          <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-ok-soft text-ok px-3 py-1.5 text-sm font-semibold">
+          <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-ok-soft text-ok px-2.5 min-[400px]:px-3 py-1.5 text-sm font-semibold">
             <Check className="w-4 h-4" strokeWidth={2.5} /> Inscrit
           </span>
         ) : ev.onWaitingList ? (
           <span className="shrink-0 rounded-full bg-warn-soft text-warn px-3 py-1.5 text-sm font-semibold">Liste d’attente</span>
         ) : (
           s && (
-            <span className="shrink-0 w-[5.5rem] min-[400px]:w-[6.75rem] sm:w-36 text-right">
+            <span className="shrink-0 w-[4.75rem] min-[400px]:w-[5.5rem] sm:w-36 text-right">
               <span className={`block text-sm leading-tight ${s.fill === null ? s.tone : left0(ev) ? 'text-danger font-semibold' : 'text-ink'}`}>{s.text}</span>
               {s.fill !== null && (
                 <span className="mt-2 flex items-center gap-2">

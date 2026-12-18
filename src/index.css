@@ -33,7 +33,7 @@
  *                                      jauge et teinte douce (-soft) ; ok ≥ 4,5:1 sur tous les fonds
  *                                      clairs (4,68 sur tint)
  *   pink / green (@theme)              couleurs du site du club, pour les illustrations seulement
- *   gorgon (@theme)                    rouge de la gorgone, icône de l'onglet Environnement
+ *   gorgon (@theme)                    turquoise de la gorgone (icône Environnement), entre la mer de la charte et le vert d’eau ; 4,1:1 sur blanc, 3,7:1 sur marine
  *   deep / chart / bubble              fond « carte marine » (SeaBackdrop) : eau profonde,
  *   coast-far / coast-near / swell     traits de carte, bulles, îles, calanques, houle
  *
@@ -125,7 +125,7 @@
   --color-pink: #f393a8;
   --color-on-pink: #012362;
   --color-green: #2cb763;
-  --color-gorgon: #c8213a;
+  --color-gorgon: #0c8aa3;
 
   --animate-fade: fade 0.2s ease-out both;
   --animate-sheet: sheet 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both;

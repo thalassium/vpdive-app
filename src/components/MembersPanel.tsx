@@ -19,8 +19,6 @@ interface Props {
 }
 
 const VPDIVE_MEMBERS_URL = 'https://septentrion-env.vpdive.com/app/members';
-const ROLES_HELP =
-  'Admin : menus Gestion de sortie et Admin. Super-admin : peut en plus nommer ou retirer les admins. Les admins VPDive sont admins de l’appli par défaut ; le leur retirer ici ne change rien sur vpdive.com.';
 const roleRank: Record<AppRole, number> = { superadmin: 0, admin: 1, member: 2 };
 const byName = (a: MemberMatch, b: MemberMatch) => a.name.localeCompare(b.name, 'fr', { sensitivity: 'base' });
 
@@ -172,7 +170,6 @@ export function MembersPanel({ me, onClose, onSessionLost }: Props) {
             className="field w-full pl-11 pr-4 text-base"
           />
         </div>
-        {canEdit && <p className="hidden sm:block mt-3 text-sm text-muted leading-relaxed">{ROLES_HELP}</p>}
       </DialogHeader>
 
       {roleError && (
@@ -196,7 +193,6 @@ export function MembersPanel({ me, onClose, onSessionLost }: Props) {
           </div>
         )}
         {/* Sur téléphone, l'aide sur les rôles défile avec la liste au lieu d'alourdir l'en-tête. */}
-        {canEdit && <p className="sm:hidden px-1 pb-3 text-sm text-muted leading-relaxed">{ROLES_HELP}</p>}
         {members && !query.trim() && <Duplicates groups={duplicates} checking={checking} />}
         {members && shown.length === 0 && <p className="py-10 text-center text-muted">Aucun membre ne correspond.</p>}
         {groups.map(({ label, list }) =>

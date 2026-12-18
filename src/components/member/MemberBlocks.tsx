@@ -108,7 +108,8 @@ export function QualsList({ quals }: { quals: Quals }) {
             <h3 className="label mb-1.5">{g.label}</h3>
             <ul className="flex flex-wrap gap-1.5">
               {g.items.map((item) => (
-                <li key={item} className="chip text-brand">
+                // Un intitulé long (spécialité, qualification) passe à la ligne au lieu d'être coupé par la carte.
+                <li key={item} className="chip text-brand max-w-full whitespace-normal text-left">
                   {item}
                 </li>
               ))}

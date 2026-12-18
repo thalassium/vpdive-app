@@ -251,8 +251,9 @@ function OutingMaterial({ event, onSessionLost }: { event: CalendarEvent; onSess
   return (
     <>
       <div className="flex flex-wrap items-center gap-3">
-        <div className="flex-1 min-w-0">
-          <h3 className="text-lg font-semibold text-ink truncate">{event.title}</h3>
+        {/* Le titre garde au moins 15 rem : sur téléphone, « Copier la liste » passe dessous. */}
+        <div className="flex-1 basis-60 min-w-0">
+          <h3 className="text-lg font-semibold text-ink">{event.title}</h3>
           <p className="text-sm text-muted">
             {shortDay(event.start)} · {timeLabel(event)} · {divers} plongeur{divers > 1 ? 's' : ''}
             {summary.people.length > divers && ` · ${summary.people.length - divers} à bord sans plonger`}

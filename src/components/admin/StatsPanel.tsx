@@ -372,7 +372,7 @@ function Hero({ stats, from, to }: { stats: Stats; from: string; to: string }) {
   const others = stats.outings - stats.diveOutings;
   return (
     <div className="max-w-3xl">
-      <p className="text-2xl leading-snug text-ink">
+      <p className="text-xl sm:text-2xl leading-snug text-ink text-pretty">
         Du {dateFr(from)} au {dateFr(to)}, <B>{plural(stats.diveOutings, 'sortie', 'sorties')}</B> de plongée, <B>{plural(stats.places, 'place', 'places')}</B> réservées et{' '}
         <B>{plural(stats.divers, 'plongeur', 'plongeurs')}</B> différents.
       </p>
@@ -576,7 +576,8 @@ function ActivitiesSection({ stats }: { stats: Stats }) {
           <span key={a.label} style={{ width: `${(a.count / total) * 100}%`, background: ACTIVITY_COLORS[i % ACTIVITY_COLORS.length] }} />
         ))}
       </div>
-      <ul className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1.5">
+      {/* Deux colonnes s'il y a la place pour un intitulé entier (« Cours théorique »), une sinon. */}
+      <ul className="mt-3 grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-x-4 gap-y-1.5">
         {stats.activities.map((a, i) => (
           <li key={a.label} className="flex items-center gap-2 text-sm">
             <span aria-hidden className="w-2.5 h-2.5 rounded-sm shrink-0" style={{ background: ACTIVITY_COLORS[i % ACTIVITY_COLORS.length] }} />

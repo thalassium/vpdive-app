@@ -31,7 +31,7 @@ export function PageHeader({
     <div className={`card flex items-center gap-1 sm:gap-2 px-2 sm:px-4 py-4 sm:py-5 ${className}`}>
       <div className="w-11 shrink-0 flex justify-center">{start}</div>
       <div className="flex-1 min-w-0 text-center">
-        <h1 aria-live={live ? 'polite' : undefined} className="text-[1.75rem] sm:text-3xl font-bold text-brand leading-tight">
+        <h1 aria-live={live ? 'polite' : undefined} className="text-2xl min-[400px]:text-[1.75rem] sm:text-3xl font-bold text-brand leading-tight text-balance">
           {title}
         </h1>
       </div>

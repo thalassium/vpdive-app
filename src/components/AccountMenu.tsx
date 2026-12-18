@@ -91,11 +91,12 @@ export function AccountMenu({ name, email, picture, role, onProfile, onViewAs, o
         aria-controls={open ? menuId : undefined}
         aria-label={`Compte de ${name}`}
         title={name}
-        className="flex items-center gap-2 h-11 rounded-full sm:pr-3 hover:bg-raised transition-colors min-w-0"
+        className="flex items-center gap-2 h-11 rounded-full lg:pr-3 hover:bg-raised transition-colors min-w-0"
       >
         <Avatar name={name} picture={picture} size="lg" />
-        <span className="hidden sm:block text-sm font-medium text-ink truncate max-w-40">{name}</span>
-        <ChevronDown aria-hidden className="hidden sm:block w-4 h-4 text-muted shrink-0" />
+        {/* Le nom à partir de l'ordinateur, comme les libellés de Plongée et d'Admin : sur tablette, l'en-tête n'a pas la place. */}
+        <span className="hidden lg:block text-sm font-medium text-ink truncate max-w-40">{name}</span>
+        <ChevronDown aria-hidden className="hidden lg:block w-4 h-4 text-muted shrink-0" />
       </button>
 
       {open && (
