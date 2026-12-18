@@ -170,12 +170,28 @@ function MenuItem({ icon, danger, onClick, children }: { icon: React.ReactNode; 
  * Choisir un membre de l'annuaire du club (filtre tolérant aux fautes, comme l'écran Membres).
  * L'icône « fiche » à côté de chaque nom ouvre sa fiche (le menu se referme d'abord : `onSheet`).
  */
-function ViewAsPicker({ onBack, onPick, onSheet, onSessionLost }: { onBack: () => void; onPick: (p: ViewAsPick) => void; onSheet: () => void; onSessionLost: (e: unknown) => boolean }) {
+export function ViewAsPicker({
+  onBack,
+  backLabel = 'Retour au menu du compte',
+  titleId: givenTitleId,
+  onPick,
+  onSheet,
+  onSessionLost,
+}: {
+  onBack: () => void;
+  backLabel?: string;
+  /** Identifiant du titre, quand une fenêtre s'en sert (aria-labelledby). */
+  titleId?: string;
+  onPick: (p: ViewAsPick) => void;
+  onSheet: () => void;
+  onSessionLost: (e: unknown) => boolean;
+}) {
   const [members, setMembers] = useState<MemberMatch[] | null>(null);
   const [roles, setRoles] = useState<Map<string, AppRole>>(new Map());
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
-  const titleId = useId();
+  const ownTitleId = useId();
+  const titleId = givenTitleId ?? ownTitleId;
 
   useEffect(() => {
     let cancelled = false;
@@ -205,7 +221,7 @@ function ViewAsPicker({ onBack, onPick, onSheet, onSessionLost }: { onBack: () =
   return (
     <div role="group" aria-labelledby={titleId}>
       <div className="flex items-center gap-1 px-2 py-2 border-b border-line">
-        <button type="button" onClick={onBack} aria-label="Retour au menu du compte" className="icon-btn sm:w-9 sm:h-9">
+        <button type="button" onClick={onBack} aria-label={backLabel} className="icon-btn sm:w-9 sm:h-9">
           <ArrowLeft className="w-4 h-4" />
         </button>
         <span id={titleId} className="font-semibold text-brand">

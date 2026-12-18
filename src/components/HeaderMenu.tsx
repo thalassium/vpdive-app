@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode, type Ref } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { MENU_ITEM_CLS, menuKeys } from './menuKeys';
 import { usePopover } from '../hooks/usePopover';
@@ -71,40 +71,64 @@ export function HeaderMenu({ icon, label, items, active }: { icon: ReactNode; la
           <p aria-hidden className="label px-4 pt-1.5 pb-1">
             {label}
           </p>
-          <div ref={list} id={menuId} role="menu" aria-label={label} onKeyDown={menuKeys}>
-            {sections(items).map((s, i) => (
-              <div key={s.group ?? i} role={s.group ? 'group' : undefined} aria-label={s.group} className={i > 0 ? 'mt-1 border-t border-line pt-1' : undefined}>
-                {s.group && (
-                  <p aria-hidden className="label px-4 pt-1.5 pb-1">
-                    {s.group}
-                  </p>
-                )}
-                {s.items.map((it) => (
-                  <button
-                    key={it.label}
-                    type="button"
-                    role="menuitem"
-                    tabIndex={-1}
-                    onClick={() => {
-                      // Le focus d'abord sur le bouton du menu : l'écran ouvert le prend comme point de retour.
-                      button.current?.focus({ preventScroll: true });
-                      setOpen(false);
-                      it.onClick();
-                    }}
-                    className={`${MENU_ITEM_CLS} text-ink`}
-                  >
-                    <span className="text-brand shrink-0">{it.icon}</span>
-                    <span className="min-w-0">
-                      <span className="block">{it.label}</span>
-                      {it.hint && <span className="block text-sm text-muted">{it.hint}</span>}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            ))}
-          </div>
+          <MenuList
+            ref={list}
+            id={menuId}
+            label={label}
+            items={items}
+            onPick={(it) => {
+              // Le focus d'abord sur le bouton du menu : l'écran ouvert le prend comme point de retour.
+              button.current?.focus({ preventScroll: true });
+              setOpen(false);
+              it.onClick();
+            }}
+          />
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * Les éléments d'un menu (role="menu"), réunis par section sous leur intertitre :
+ * le menu déroulant de l'en-tête, et sur téléphone le panneau du bas (Plongée).
+ * `onPick` reçoit l'élément choisi : à l'appelant de refermer, puis de lancer `onClick`.
+ */
+export function MenuList({
+  ref,
+  id,
+  label,
+  items,
+  onPick,
+  className,
+}: {
+  ref?: Ref<HTMLDivElement>;
+  id?: string;
+  label: string;
+  items: HeaderMenuItem[];
+  onPick: (it: HeaderMenuItem) => void;
+  className?: string;
+}) {
+  return (
+    <div ref={ref} id={id} role="menu" aria-label={label} onKeyDown={menuKeys} className={className}>
+      {sections(items).map((s, i) => (
+        <div key={s.group ?? i} role={s.group ? 'group' : undefined} aria-label={s.group} className={i > 0 ? 'mt-1 border-t border-line pt-1' : undefined}>
+          {s.group && (
+            <p aria-hidden className="label px-4 pt-1.5 pb-1">
+              {s.group}
+            </p>
+          )}
+          {s.items.map((it) => (
+            <button key={it.label} type="button" role="menuitem" tabIndex={-1} onClick={() => onPick(it)} className={`${MENU_ITEM_CLS} text-ink`}>
+              <span className="text-brand shrink-0">{it.icon}</span>
+              <span className="min-w-0">
+                <span className="block">{it.label}</span>
+                {it.hint && <span className="block text-sm text-muted">{it.hint}</span>}
+              </span>
+            </button>
+          ))}
+        </div>
+      ))}
     </div>
   );
 }

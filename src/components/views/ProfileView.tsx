@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { Award, ExternalLink, FolderOpen, IdCard, LogOut } from 'lucide-react';
+import { Award, ExternalLink, Eye, FolderOpen, IdCard, LogOut } from 'lucide-react';
 import { vpdive, type EmergencyContact, type MemberDocument, type MemberInfo, type Session } from '../../services/vpdive';
 import { ymd } from '../../lib/dates';
-import type { Me } from '../../services/appApi';
+import type { AppRole, Me } from '../../services/appApi';
+import { ViewAsPicker, type ViewAsPick } from '../AccountMenu';
+import { Dialog } from '../Dialog';
 import { Avatar } from '../Avatar';
 import { message } from '../../lib/errors';
 import { Failure } from '../Feedback';
@@ -111,6 +113,8 @@ export function ProfileView({
   me,
   picture,
   onPicture,
+  role,
+  onViewAs,
   onLogout,
   onSessionLost,
 }: {
@@ -119,9 +123,14 @@ export function ProfileView({
   picture?: string;
   /** Photo relue sur VPDive à l'ouverture du profil : l'appli la reprend (en-tête, onglet). */
   onPicture?: (picture: string) => void;
+  /** Rôle réel dans l'appli (pas celui qu'on simule) : « Voir en tant que » pour un super-admin. */
+  role: AppRole;
+  onViewAs: (pick: ViewAsPick) => void;
   onLogout: () => void;
   onSessionLost: (e: unknown) => boolean;
 }) {
+  const [viewAsOpen, setViewAsOpen] = useState(false);
+  const viewAsTitleId = useId();
   /** Photo relue à chaque ouverture du profil (changée sur VPDive entre-temps) ; undefined tant qu'elle n'est pas relue. */
   const [freshPicture, setFreshPicture] = useState<string | undefined>(undefined);
   const onPictureRef = useRef(onPicture);
@@ -221,7 +230,28 @@ export function ProfileView({
 
       {/* Réglages et compte */}
       <section className="mt-8 pt-5 border-t border-line space-y-4">
-        <div className="flex items-center justify-end gap-3">
+        {viewAsOpen && (
+          <Dialog label="Voir en tant que" titleId={viewAsTitleId} onClose={() => setViewAsOpen(false)} className="h-dvh sm:h-auto sm:max-w-md">
+            <ViewAsPicker
+              titleId={viewAsTitleId}
+              backLabel="Fermer"
+              onBack={() => setViewAsOpen(false)}
+              onPick={(pick) => {
+                setViewAsOpen(false);
+                onViewAs(pick);
+              }}
+              onSheet={() => setViewAsOpen(false)}
+              onSessionLost={onSessionLost}
+            />
+          </Dialog>
+        )}
+        <div className="flex flex-wrap items-center justify-end gap-3">
+          {role === 'superadmin' && (
+            <button type="button" onClick={() => setViewAsOpen(true)} className="btn btn-quiet">
+              <Eye className="w-4 h-4" />
+              Voir en tant que…
+            </button>
+          )}
           <button type="button" onClick={onLogout} className="btn btn-quiet text-danger">
             <LogOut className="w-4 h-4" />
             Se déconnecter

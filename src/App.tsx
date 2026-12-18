@@ -14,6 +14,7 @@ import { GabianLoader } from './components/Gabian';
 import { ErrorBoundary, PanelError } from './components/ErrorBoundary';
 import { ReconnectDialog } from './components/ReconnectDialog';
 import { DiveView } from './components/views/DiveView';
+import { MenuSheet } from './components/MenuSheet';
 import { vpdive, type CalendarEvent, type Session } from './services/vpdive';
 import { DP_SCAN_FAILED } from './services/dpEvents';
 import type { AppRole } from './services/appApi';
@@ -107,6 +108,7 @@ export default function App() {
 function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { session: Session; onLogout: () => void; onSessionLost: (e: unknown) => boolean }) {
   const { month, setMonth, events, isLoading, error, loadEvents } = useAgenda(handleSessionLost);
   const [activeEvent, setActiveEvent] = useState<CalendarEvent | null>(null);
+  const [diveSheet, setDiveSheet] = useState(false);
   const [panel, setPanel] = useState<'dp' | 'weather' | 'material' | 'members' | 'docs' | 'stats' | 'training' | null>(null);
   const [dpEvent, setDpEvent] = useState<CalendarEvent | null>(null);
   const { me, meError, fetchMe, retryMe } = useMe(handleSessionLost);
@@ -154,6 +156,7 @@ function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { ses
       : []),
     ...(isAdmin ? [{ icon: <Package className="w-4 h-4" />, label: 'Matériel', hint: 'Gilets, combinaisons, bouteilles', group: manage, onClick: () => setPanel('material') }] : []),
   ];
+  const diveActive = isDiveScreen(tab) || panel === 'dp' || panel === 'weather' || panel === 'material';
   // Fiches de suivi de formation : admins et super-admins seulement (menu Admin), comme le serveur.
   // Lues seulement pour eux (un membre aurait un refus) ; « voir comme » un membre les cache (isAdmin).
   const training = useTraining(!!me && realRole !== 'member', handleSessionLost);
@@ -226,12 +229,10 @@ function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { ses
                 <span className="sr-only">{vpdiveStatus}</span>
               </span>
 
-              <HeaderMenu
-                icon={<Waves className="w-5 h-5" />}
-                label="Plongée"
-                active={isDiveScreen(tab) || panel === 'dp' || panel === 'weather' || panel === 'material'}
-                items={diveItems}
-              />
+              {/* Téléphone : Plongée est dans la barre du bas, le compte dans l'onglet Profil. */}
+              <div className="hidden sm:block">
+                <HeaderMenu icon={<Waves className="w-5 h-5" />} label="Plongée" active={diveActive} items={diveItems} />
+              </div>
               {isAdmin && (
                 <HeaderMenu
                   icon={<Settings className="w-5 h-5" />}
@@ -247,16 +248,18 @@ function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { ses
                   ]}
                 />
               )}
-              <AccountMenu
-                name={displayName}
-                email={session.email}
-                picture={picture}
-                role={realRole}
-                onProfile={() => goTo('profil')}
-                onViewAs={startViewAs}
-                onLogout={onLogout}
-                onSessionLost={handleSessionLost}
-              />
+              <div className="hidden sm:block">
+                <AccountMenu
+                  name={displayName}
+                  email={session.email}
+                  picture={picture}
+                  role={realRole}
+                  onProfile={() => goTo('profil')}
+                  onViewAs={startViewAs}
+                  onLogout={onLogout}
+                  onSessionLost={handleSessionLost}
+                />
+              </div>
             </div>
           </div>
         </div>
@@ -316,7 +319,18 @@ function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { ses
               ) : (
                 <GabianLoader className="py-16" />
               ))}
-            {tab === 'profil' && <ProfileView session={session} me={me} picture={picture} onPicture={setFetchedPicture} onLogout={onLogout} onSessionLost={handleSessionLost} />}
+            {tab === 'profil' && (
+              <ProfileView
+                session={session}
+                me={me}
+                picture={picture}
+                onPicture={setFetchedPicture}
+                role={realRole}
+                onViewAs={startViewAs}
+                onLogout={onLogout}
+                onSessionLost={handleSessionLost}
+              />
+            )}
           </Suspense>
         </ErrorBoundary>
       </main>
@@ -324,26 +338,31 @@ function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { ses
       {/* Téléphone : la barre d'onglets en bas, à portée de pouce */}
       <nav
         aria-label="Navigation"
-        className={`sm:hidden fixed bottom-0 inset-x-0 z-30 bg-surface border-t border-line grid grid-cols-3 pb-[env(safe-area-inset-bottom)] ${printPanel}`}
+        className={`sm:hidden fixed bottom-0 inset-x-0 z-30 bg-surface border-t border-line grid grid-cols-4 pb-[env(safe-area-inset-bottom)] ${printPanel}`}
       >
-        {NAV.map((t) => (
+        {BAR.map((t) => {
+          const current = t.id === 'plongee' ? diveActive : tab === t.id;
+          return (
           <button
             key={t.id}
             type="button"
-            onClick={() => goTo(t.id)}
-            aria-current={tab === t.id ? 'page' : undefined}
-            className={`relative flex flex-col items-center justify-center gap-1 h-[4.25rem] text-sm ${tab === t.id ? 'text-brand font-bold' : 'text-muted font-medium'}`}
+            onClick={() => (t.id === 'plongee' ? setDiveSheet(true) : goTo(t.id))}
+            aria-current={current ? 'page' : undefined}
+            aria-haspopup={t.id === 'plongee' ? 'dialog' : undefined}
+            className={`relative flex flex-col items-center justify-center gap-1 h-[4.25rem] text-sm ${current ? 'text-brand font-bold' : 'text-muted font-medium'}`}
           >
             {/* L'écran courant : icône et libellé en marine gras, et un point marine sur l'icône. */}
             <span className="relative inline-flex items-center justify-center w-8 h-7">
               <TabIcon tab={t.id} picture={picture} name={displayName} large />
-              {tab === t.id && t.id !== 'messages' && <span aria-hidden className="absolute bottom-0 right-0 w-2 h-2 rounded-full bg-fill ring-2 ring-surface" />}
+              {current && t.id !== 'messages' && <span aria-hidden className="absolute bottom-0 right-0 w-2 h-2 rounded-full bg-fill ring-2 ring-surface" />}
               {t.id === 'messages' && unread > 0 && <UnreadBadge count={unread} floating />}
             </span>
             {t.label}
           </button>
-        ))}
+          );
+        })}
       </nav>
+      {diveSheet && <MenuSheet label="Plongée" items={diveItems} onClose={() => setDiveSheet(false)} />}
 
       {activeEvent && !panel && (
         <ErrorBoundary key={activeEvent.token} where="fiche de sortie" fallback={(e) => <PanelError error={e} onClose={() => setActiveEvent(null)} />}>
@@ -415,9 +434,13 @@ function PanelFallback() {
   );
 }
 
-function TabIcon({ tab, picture, name, large }: { tab: NavId; picture?: string; name: string; large?: boolean }) {
+/** La barre du bas (téléphone) : les onglets, et Plongée, qui ouvre son menu en panneau. */
+const BAR: { id: NavId | 'plongee'; label: string }[] = NAV.flatMap((t) => (t.id === 'agenda' ? [t, { id: 'plongee' as const, label: 'Plongée' }] : [t]));
+
+function TabIcon({ tab, picture, name, large }: { tab: NavId | 'plongee'; picture?: string; name: string; large?: boolean }) {
   const cls = large ? 'w-6 h-6' : 'w-5 h-5';
   if (tab === 'agenda') return <CalendarDays className={cls} />;
+  if (tab === 'plongee') return <Waves className={cls} />;
   if (tab === 'messages') return <MessageCircle className={cls} />;
   // Profil : la photo du membre quand VPDive en a une.
   return picture ? <Avatar name={name} picture={picture} size="sm" className={large ? 'w-6 h-6' : 'w-5 h-5'} /> : <UserRound className={cls} />;
