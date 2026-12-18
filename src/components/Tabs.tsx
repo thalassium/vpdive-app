@@ -8,7 +8,7 @@ import type { KeyboardEvent, ReactNode } from 'react';
  * (aria-controls) et le panneau dit son onglet (aria-labelledby).
  *
  * Même allure partout : chaque onglet porte l'utilitaire `tab-pill` (discret,
- * pilule rose pleine quand il est choisi, d'après aria-selected) ; `className`
+ * pilule marine pleine quand il est choisi, d'après aria-selected) ; `className`
  * s'y ajoute (marges, taille), `pill={false}` l'enlève.
  *
  *   const id = useId();

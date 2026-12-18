@@ -57,7 +57,7 @@ export function PalanqueeCard({
       <header className={`flex flex-wrap items-center justify-between gap-3 gap-y-1 px-4 py-3 border-b border-line ${issues.length ? 'bg-danger-soft' : ''}`}>
         <div className="flex items-center gap-2 min-w-0">
           {/* Numéro de palanquée sur un pavillon Alpha : le repère du club */}
-          <span className="alpha h-8 shrink-0 pl-2 bg-pink text-on-pink text-sm font-bold tabular-nums inline-flex items-center">P{index}</span>
+          <span className="alpha h-8 shrink-0 pl-2 bg-fill text-on-fill text-sm font-bold tabular-nums inline-flex items-center">P{index}</span>
           <span className="min-w-0">
             {locked || hasStudent(p) ? (
               <span className="block font-semibold text-ink" title={locked ? undefined : 'Un élève en formation (FN#) : palanquée de formation'}>
@@ -165,7 +165,7 @@ function GuideRow({
   return (
     <li className={`-mx-2 px-2 py-1.5 rounded-lg flex items-center gap-2 ${g ? 'bg-raised border border-line' : missingTone}`}>
       <span className={`chip min-w-16 ${g ? 'text-brand' : teaching ? 'bg-danger-soft text-danger' : 'text-muted'}`}>
-        <Star className={`w-3 h-3 text-pink ${g ? 'fill-current' : ''}`} />
+        <Star className={`w-3 h-3 text-brand ${g ? 'fill-current' : ''}`} />
         {g ? guideLabel(g, p) : role}
       </span>
       {g && <OutingMemberAvatar id={g.id} name={g.name} picture={g.picture} size="md" mobile="icon" />}

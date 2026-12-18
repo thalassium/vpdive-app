@@ -63,7 +63,7 @@ export function NewPalanqueeDialog({ plan, diving, onCreate, onClose }: { plan: 
 
   return createPortal(
     <Dialog label="new-palanquee" onClose={onClose} titleId={titleId} layer="z-[75]" backdropClassName="print:hidden" className="sm:max-w-xl h-dvh sm:h-auto sm:max-h-[90vh]">
-      <header className="border-t-[3px] border-pink border-b border-line px-5 sm:px-6 py-3.5 shrink-0 flex items-center gap-3">
+      <header className="border-t-[3px] border-brand border-b border-line px-5 sm:px-6 py-3.5 shrink-0 flex items-center gap-3">
         <Users className="w-6 h-6 text-brand shrink-0" />
         <h2 id={titleId} className="text-xl font-semibold text-brand flex-1 min-w-0">
           Nouvelle palanquée

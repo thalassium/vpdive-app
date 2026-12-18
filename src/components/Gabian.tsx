@@ -2,10 +2,10 @@
  * Le gabian (goéland leucophée, Larus michahellis), l'oiseau du port de la
  * Pointe Rouge et l'emblème de gabian.app. Dessiné à la main, en deux couleurs
  * du thème :
- *   marine (currentColor : text-brand, bleu clair en thème sombre)  le trait,
+ *   marine (currentColor : text-brand)  le trait,
  *     les pointes d'ailes, l'œil, et une teinte du même pour le dos (bec sans tache)
  *   rose (l'accent du site)  le bec, les pattes, le cercle de l'œil
- * Le corps prend le fond (var(--surface)) : le gabian suit le thème clair ou sombre.
+ * Le corps prend le fond (var(--surface)), comme les cartes.
  *
  * La mandibule inférieure est à part : `open` ouvre le bec, `animate` le fait
  * crier en boucle (animation de chargement ; immobile si l'appareil demande

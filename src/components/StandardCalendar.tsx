@@ -21,6 +21,8 @@ const eventDay = (ev: CalendarEvent) => ymd(new Date(ev.start));
 const timeOf = (ev: CalendarEvent) =>
   ev.allDay ? 'Journée' : new Date(ev.start).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
 const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? 's' : ''}`;
+/** Le port du club, sous le mois. */
+const HOME_PORT = 'Marseille - Port de la Pointe Rouge';
 
 /**
  * Météo de l'agenda = celle de l'onglet Météo : Pointe Rouge (le port, SPOTS[0]),
@@ -133,6 +135,9 @@ export function StandardCalendar({ month, onMonthChange, events, isLoading, erro
   const counted = viewMode === 'list' ? listDays.flatMap((d) => byDay[d] ?? []) : filtered.filter((e) => inMonth(eventDay(e)));
   const shownCount = counted.length;
   const registeredCount = counted.filter((e) => e.registered).length;
+  /** Inscriptions sur le bouton « Mes sorties » : celles que la liste montrerait (depuis la veille pour le mois en cours). */
+  const mineDays = new Set(listDaysOf(events.filter((e) => e.registered).map(eventDay), year, m, todayStr));
+  const mineCount = events.filter((e) => e.registered && mineDays.has(eventDay(e))).length;
   const firstLoad = isLoading && events.length === 0;
   const nextMonth = () => onMonthChange(new Date(year, m + 1, 1));
   const empty = (
@@ -151,60 +156,62 @@ export function StandardCalendar({ month, onMonthChange, events, isLoading, erro
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10">
-      {/* Month (the page title, fixed width so the arrows stay put) + filters */}
-      <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
-        <div className="self-start inline-flex items-center gap-1 rounded-lg border border-field-border bg-surface p-1">
-          <IconButton label="Mois précédent" onClick={() => onMonthChange(new Date(year, m - 1, 1))}>
-            <ChevronLeft className="w-5 h-5" />
-          </IconButton>
-          <h1 aria-live="polite" className="w-48 sm:w-56 text-center text-2xl font-semibold text-brand tracking-normal">
-            {MONTHS[m]} <span className="font-normal text-muted">{year}</span>
+      {/* Le mois (titre de la page) dans sa carte, le port du club dessous ; les flèches aux bords. */}
+      <div className="card flex items-center gap-1 sm:gap-2 px-1 sm:px-4 py-4 sm:py-5">
+        <IconButton label="Mois précédent" onClick={() => onMonthChange(new Date(year, m - 1, 1))}>
+          <ChevronLeft className="w-6 h-6" />
+        </IconButton>
+        <div className="flex-1 min-w-0 text-center">
+          <h1 aria-live="polite" className="text-[1.75rem] sm:text-3xl font-bold text-brand leading-tight">
+            {MONTHS[m]} {year}
           </h1>
-          <IconButton label="Mois suivant" onClick={nextMonth}>
-            <ChevronRight className="w-5 h-5" />
-          </IconButton>
+          <p className="mt-1 text-[0.9375rem] text-muted truncate">{HOME_PORT}</p>
         </div>
-        <div className="flex items-center gap-2 sm:ml-auto">
-          <div className="inline-flex rounded-lg border border-field-border bg-surface p-1">
-            {(['list', 'month'] as const).map((mode) => (
-              <button
-                key={mode}
-                onClick={() => setViewMode(mode)}
-                aria-pressed={viewMode === mode}
-                className="tab-pill px-3 min-[375px]:px-4 rounded-md"
-              >
-                {mode === 'month' ? 'Mois' : 'Liste'}
-              </button>
-            ))}
-          </div>
-          <button
-            onClick={() => setOnlyMine((v) => !v)}
-            aria-pressed={onlyMine}
-            className={`btn btn-quiet h-11 min-w-0 px-3 min-[375px]:px-4 flex-1 sm:flex-none text-sm ${
-              onlyMine ? 'bg-ok-soft border-ok text-ok hover:bg-ok-soft' : ''
-            }`}
-          >
-            {onlyMine && <Check className="w-4 h-4 shrink-0" strokeWidth={2.5} />}
-            <span className="truncate">Mes sorties</span>
-          </button>
-          <button
-            onClick={onRefresh}
-            disabled={isLoading}
-            aria-busy={isLoading}
-            aria-label="Actualiser depuis VPDive"
-            title="Actualiser depuis VPDive"
-            className="icon-btn h-11 w-11 border border-field-border bg-surface disabled:opacity-50"
-          >
-            <RefreshCw aria-hidden className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
-          </button>
-        </div>
+        <IconButton label="Mois suivant" onClick={nextMonth}>
+          <ChevronRight className="w-6 h-6" />
+        </IconButton>
       </div>
-      <p className="mt-2.5 px-1 text-sm text-muted min-h-5">
+
+      {/* Filtres : vue (pilule marine pour la vue choisie), Mes sorties (avec le nombre d'inscriptions), actualiser. */}
+      <div className="mt-4 flex items-center gap-2 sm:gap-3">
+        <div className="inline-flex shrink-0 rounded-full bg-tint p-1">
+          {(['list', 'month'] as const).map((mode) => (
+            <button key={mode} onClick={() => setViewMode(mode)} aria-pressed={viewMode === mode} className="tab-pill h-10 sm:h-10 px-3.5 min-[400px]:px-6 text-base">
+              {mode === 'month' ? 'Mois' : 'Liste'}
+            </button>
+          ))}
+        </div>
+        <button
+          onClick={() => setOnlyMine((v) => !v)}
+          aria-pressed={onlyMine}
+          className={`btn h-12 max-sm:h-12 min-w-0 px-2.5 gap-2 flex-1 sm:flex-none sm:px-5 text-base border ${
+            onlyMine ? 'bg-fill text-on-fill border-fill hover:bg-fill-hover' : 'bg-surface text-brand border-field-border/45 hover:bg-raised'
+          }`}
+        >
+          <span className="truncate">Mes sorties</span>
+          {mineCount > 0 && (
+            <span className={`min-w-6 h-6 px-1.5 rounded-full text-sm font-bold tabular-nums inline-flex items-center justify-center ${onlyMine ? 'bg-surface text-brand' : 'bg-tint text-brand'}`}>
+              {mineCount}
+            </span>
+          )}
+        </button>
+        <button
+          onClick={onRefresh}
+          disabled={isLoading}
+          aria-busy={isLoading}
+          aria-label="Actualiser depuis VPDive"
+          title="Actualiser depuis VPDive"
+          className="icon-btn-ring w-12 h-12 max-[380px]:w-11 max-[380px]:h-11 disabled:opacity-50"
+        >
+          <RefreshCw aria-hidden className={`w-5 h-5 ${isLoading ? 'animate-spin' : ''}`} />
+        </button>
+      </div>
+      <p className="mt-4 px-1 text-ok font-medium min-h-6">
         {!firstLoad && !error && (
           <>
             {plural(shownCount, onlyMine ? 'inscription' : 'sortie')}
             {viewMode === 'list' && isCurrentMonth && shownCount > 0 && ' à partir d’hier'}
-            {registeredCount > 0 && !onlyMine && <span className="text-ok font-medium"> · {plural(registeredCount, 'inscription')}</span>}
+            {registeredCount > 0 && !onlyMine && <> • {plural(registeredCount, 'inscription')}</>}
           </>
         )}
       </p>
@@ -259,7 +266,7 @@ export function StandardCalendar({ month, onMonthChange, events, isLoading, erro
                     <div className="flex items-center justify-between max-sm:justify-center">
                       <span
                         className={`text-sm tabular-nums w-7 h-7 flex items-center justify-center rounded-full ${
-                          isToday ? 'bg-pink text-on-pink font-bold' : day.inMonth ? 'text-ink font-medium' : 'text-muted'
+                          isToday ? 'bg-fill text-on-fill font-bold' : day.inMonth ? 'text-ink font-medium' : 'text-muted'
                         }`}
                       >
                         {day.day}
@@ -310,9 +317,9 @@ export function StandardCalendar({ month, onMonthChange, events, isLoading, erro
             <section className="sm:hidden mt-5" aria-live="polite">
               <DayHeading date={selectedDay} wind={weatherOf(selectedDay)} today={selectedDay === todayStr} />
               {(byDay[selectedDay] ?? []).length ? (
-                <div className="card divide-y divide-line overflow-hidden">
+                <div className="space-y-3">
                   {(byDay[selectedDay] ?? []).map((ev) => (
-                    <EventRow key={ev.token} ev={ev} onClick={() => onOpenEvent(ev)} />
+                    <EventCard key={ev.token} ev={ev} today={selectedDay === todayStr} onClick={() => onOpenEvent(ev)} />
                   ))}
                 </div>
               ) : (
@@ -336,7 +343,7 @@ function IconButton({ label, onClick, children }: { label: string; onClick: () =
       onClick={onClick}
       aria-label={label}
       title={label}
-      className="icon-btn sm:w-9 sm:h-9 text-brand"
+      className="icon-btn text-brand"
     >
       {children}
     </button>
@@ -344,13 +351,10 @@ function IconButton({ label, onClick, children }: { label: string; onClick: () =
 }
 
 /**
- * L'agenda en lignes, comme les vues « planning » des agendas mobiles : une
- * colonne de date par jour, puis une ligne par sortie (heure, titre, un seul
- * état). Le lieu et le détail sont dans la fiche, à un tap.
- *
- * Deux poids de filet disent la hiérarchie sans titre : un filet plein entre
- * les jours, un filet atténué entre les sorties d'un même jour ; la gouttière
- * de date, légèrement teintée, tient le jour d'un seul bloc.
+ * L'agenda en cartes : une carte par sortie, la date à gauche (jour de la
+ * semaine, numéro, vent de la journée), puis l'heure, le titre et le type
+ * d'activité, et à droite un seul état : inscrit, ou les places restantes
+ * avec leur jauge. Le lieu et le détail sont dans la fiche, à un tap.
  */
 export function AgendaList({
   dates,
@@ -366,65 +370,28 @@ export function AgendaList({
   onOpenEvent: (ev: CalendarEvent) => void;
 }) {
   return (
-    <div className="card divide-y divide-line overflow-hidden">
-      {dates.map((date) => {
-        const d = new Date(`${date}T12:00:00`);
-        const wind = weatherOf(date);
-        const today = date === todayStr;
-        return (
-          <section
-            key={date}
-            aria-label={longDay(date)}
-            className="grid grid-cols-[3.25rem_1fr] sm:grid-cols-[10.25rem_1fr]"
-          >
-            {/* Gouttière du jour : la date, et le vent de la journée à côté (en dessous sur téléphone, faute de place). */}
-            <div className="flex flex-col sm:flex-row items-center sm:items-start gap-1 sm:gap-3 pt-2.5 pb-2 sm:pl-3 sm:pr-2 border-r border-line bg-raised/60">
-              <div className="flex flex-col items-center gap-1 shrink-0">
-                <span className="text-sm text-muted leading-none">{d.toLocaleDateString('fr-FR', { weekday: 'short' })}</span>
-                <span
-                  className={`w-8 h-8 inline-flex items-center justify-center rounded-full text-xl font-semibold tabular-nums leading-none ${
-                    today ? 'bg-pink text-on-pink' : 'text-brand'
-                  }`}
-                >
-                  {d.getDate()}
-                </span>
-              </div>
-              {wind && <DayWind wind={wind} />}
-            </div>
-            <div className="min-w-0 divide-y divide-line/60">
-              {(byDay[date] ?? []).map((ev) => (
-                <EventRow key={ev.token} ev={ev} onClick={() => onOpenEvent(ev)} />
-              ))}
-            </div>
-          </section>
-        );
-      })}
+    <div className="space-y-3">
+      {dates.map((date) => (
+        <section key={date} aria-label={longDay(date)} className="space-y-3">
+          {(byDay[date] ?? []).map((ev) => (
+            <EventCard key={ev.token} ev={ev} today={date === todayStr} wind={weatherOf(date)} onClick={() => onOpenEvent(ev)} />
+          ))}
+        </section>
+      ))}
     </div>
   );
 }
 
 /**
- * La météo de la journée (6 h – 21 h, comme l'onglet Météo), pour information :
- * vent, direction, rafales du pire créneau. En vigilance (vent, rafales ou
- * vagues : lib/marine.ts), en orange avec ⚠️, en rouge au-delà.
- * Ordinateur : deux lignes à côté de la date. Téléphone : « 18/25 » sous la
- * date, sans la direction (dans l'infobulle et l'écran Météo).
+ * La météo de la journée (6 h – 21 h, comme l'onglet Météo), sous la date : « 18/25 nd »
+ * (vent / rafales du pire créneau). En vigilance (vent, rafales ou vagues : lib/marine.ts),
+ * en orange avec ⚠️, en rouge au-delà ; la direction est dans l'infobulle et l'écran Météo.
  */
 function DayWind({ wind }: { wind: DayWeather }) {
-  const warn = wind.level !== 'ok';
   return (
-    <span title={weatherText(wind)} className={`text-sm tabular-nums leading-tight ${weatherTone(wind)}`}>
-      <span className="sm:hidden inline-flex items-center gap-0.5 text-xs">
-        {warn && <WindWarning />}
-        {wind.wind}/{wind.gusts}
-      </span>
-      <span className="hidden sm:flex flex-col gap-0.5 pt-0.5">
-        <span className="inline-flex items-center gap-1 whitespace-nowrap">
-          {warn ? <WindWarning /> : <Wind className="w-3.5 h-3.5 shrink-0" aria-hidden />}
-          {wind.wind} nd {wind.dir}
-        </span>
-        <span className="whitespace-nowrap">raf. {wind.gusts} nd</span>
-      </span>
+    <span title={weatherText(wind)} className={`mt-1.5 inline-flex items-center gap-0.5 text-xs tabular-nums whitespace-nowrap ${weatherTone(wind)}`}>
+      {wind.level !== 'ok' ? <WindWarning /> : <Wind className="w-3 h-3 shrink-0" aria-hidden />}
+      {wind.wind}/{wind.gusts} nd
     </span>
   );
 }
@@ -435,7 +402,7 @@ function DayHeading({ date, wind, today }: { date: string; wind: DayWeather | nu
     <div className="flex items-center justify-between gap-2 mb-2 px-1">
       <h2 className="text-lg font-semibold text-brand first-letter:uppercase flex items-center gap-2">
         {longDay(date)}
-        {today && <span className="alpha bg-pink text-on-pink text-sm font-semibold pl-2 py-0.5">Aujourd’hui</span>}
+        {today && <span className="alpha bg-fill text-on-fill text-sm font-semibold pl-2 py-0.5">Aujourd’hui</span>}
       </h2>
       {wind && (
         <span
@@ -450,16 +417,16 @@ function DayHeading({ date, wind, today }: { date: string; wind: DayWeather | nu
   );
 }
 
-/** Pendant le premier chargement : des lignes à la forme de l'agenda. */
+/** Pendant le premier chargement : des cartes à la forme de l'agenda. */
 function Skeletons() {
   return (
-    <div className="card divide-y divide-line overflow-hidden animate-pulse" aria-hidden>
+    <div className="space-y-3 animate-pulse" aria-hidden>
       {[0, 1, 2].map((i) => (
-        <div key={i} className="grid grid-cols-[3.25rem_1fr] sm:grid-cols-[10.25rem_1fr] h-24">
-          <div className="border-r border-line bg-raised/60" />
-          <div className="p-3 space-y-3">
+        <div key={i} className="card h-[6.5rem] flex items-center gap-4 px-4">
+          <div className="w-10 h-12 rounded-lg bg-tint" />
+          <div className="flex-1 space-y-3">
             <div className="h-4 w-3/4 rounded-md bg-tint" />
-            <div className="h-4 w-1/2 rounded-md bg-tint" />
+            <div className="h-4 w-1/3 rounded-md bg-tint" />
           </div>
         </div>
       ))}
@@ -467,52 +434,96 @@ function Skeletons() {
   );
 }
 
-/** L'état qui décide, en une ligne : annulée, inscrit, en liste d'attente, complet, ou places restantes. */
-function rowStatus(ev: CalendarEvent): { text: string; tone: 'ok' | 'warn' | 'muted' | 'cancelled' } | null {
-  if (ev.cancelled) return { text: 'Annulée', tone: 'cancelled' };
-  if (ev.onWaitingList) return { text: 'Liste d’attente', tone: 'warn' };
-  if (ev.registered) return { text: 'Inscrit', tone: 'ok' };
+/**
+ * Places d'une sortie : le texte (« 15 pl. disponibles », « Complet ») et, si VPDive donne la
+ * capacité, la jauge des inscrits. Jauge en vert d'eau, en ambre passé 60 %, en corail à deux
+ * places ou moins ; ses chiffres en warn / danger, lisibles (la jauge, elle, est décorative).
+ */
+function spots(ev: CalendarEvent): { text: string; fill: number | null; bar: string; tone: string } | null {
   if (ev.availableSpots === null) return null;
-  if (ev.availableSpots === 0) return { text: 'Complet', tone: 'warn' };
-  return { text: `${ev.availableSpots} pl.`, tone: ev.availableSpots <= 2 ? 'warn' : 'muted' };
+  const max = ev.maxParticipants;
+  const left = ev.availableSpots;
+  const fill = max ? Math.min(1, Math.max(0, ev.registeredCount / max)) : null;
+  const tight = left <= 2;
+  const busy = fill !== null && fill >= 0.6;
+  return {
+    text: left === 0 ? (ev.hasWaitingList ? 'Complet · attente' : 'Complet') : `${left} pl. disponible${left > 1 ? 's' : ''}`,
+    fill,
+    bar: tight ? 'bg-gauge-high' : busy ? 'bg-gauge-mid' : 'bg-ok',
+    tone: tight ? 'text-danger' : busy ? 'text-warn' : 'text-muted',
+  };
 }
 
-/** Une sortie, une ligne : heure, titre (deux lignes au plus), un état. Le tap ouvre la fiche. */
-export function EventRow({ ev, onClick }: { ev: CalendarEvent; onClick: () => void }) {
-  const status = rowStatus(ev);
+/** Une sortie, une carte. Le tap ouvre la fiche. */
+export function EventCard({ ev, today, wind, onClick }: { ev: CalendarEvent; today?: boolean; wind?: DayWeather | null; onClick: () => void }) {
+  const d = new Date(ev.start);
+  const kind = ev.type?.name || ev.activity?.name || '';
+  const s = spots(ev);
   return (
     <button
       onClick={onClick}
       data-event-card
       title={[ev.title, ev.location].filter(Boolean).join(' — ')}
-      className={`w-full flex items-center gap-2.5 sm:gap-3 pl-2.5 pr-3 sm:pr-4 py-2.5 text-left hover:bg-raised focus-visible:bg-raised transition-colors ${
-        ev.cancelled ? 'bg-raised/60' : ''
-      }`}
+      className={`card relative w-full overflow-hidden text-left flex items-stretch transition-colors hover:border-field-border focus-visible:border-brand ${ev.cancelled ? 'bg-raised/60' : ''}`}
     >
-      {/* Couleur de l'activité, telle que le club la règle dans VPDive ; grisée pour une sortie annulée */}
-      <span aria-hidden className={`self-stretch w-[3px] shrink-0 rounded-full ${ev.cancelled ? 'opacity-30' : ''}`} style={{ backgroundColor: ev.color }} />
-      <span className={`w-[3.25rem] shrink-0 tabular-nums font-semibold ${ev.cancelled ? 'text-muted' : 'text-brand'} ${ev.allDay ? 'text-sm' : 'text-base'}`}>
-        {timeOf(ev)}
+      {/* Inscrit : un liseré vert d'eau sur le bord gauche */}
+      {ev.registered && !ev.cancelled && <span aria-hidden className="absolute inset-y-0 left-0 w-1.5 bg-ok" />}
+
+      {/* La date : jour de la semaine, numéro (sur pastille marine aujourd'hui), vent de la journée */}
+      <span className="w-16 sm:w-24 shrink-0 my-3 flex flex-col items-center justify-center gap-0.5 border-r border-line">
+        <span className="text-sm text-muted uppercase leading-none">{d.toLocaleDateString('fr-FR', { weekday: 'short' }).replace('.', '')}</span>
+        <span
+          className={`text-[1.75rem] font-bold tabular-nums leading-none mt-1 ${today ? 'w-10 h-10 rounded-full bg-fill text-on-fill inline-flex items-center justify-center text-xl' : 'text-brand'}`}
+        >
+          {d.getDate()}
+        </span>
+        {today && <span className="sr-only">Aujourd’hui</span>}
+        {wind && <DayWind wind={wind} />}
       </span>
-      <span className="flex-1 min-w-0">
-        <span className={`block font-medium leading-snug line-clamp-2 ${ev.cancelled ? 'text-muted line-through decoration-muted/50' : 'text-ink'}`}>{ev.title}</span>
-        {ev.location && <span className="hidden lg:block text-sm text-muted truncate">{ev.location}</span>}
-      </span>
-      {status &&
-        (status.tone === 'cancelled' ? (
-          <span className="shrink-0 rounded-md border border-line bg-surface px-1.5 text-sm font-semibold text-muted whitespace-nowrap">{status.text}</span>
-        ) : status.tone === 'ok' ? (
-          <span className="shrink-0 inline-flex items-center gap-1 text-sm font-semibold text-ok">
-            <Check className="w-4 h-4" strokeWidth={3} />
-            {/* Sur téléphone, la coche seule : la place va au titre. */}
-            <span className="sr-only sm:not-sr-only">{status.text}</span>
+
+      <span className="flex-1 min-w-0 flex items-center gap-3 sm:gap-5 pl-3.5 pr-3 sm:px-5 py-4">
+        <span className={`shrink-0 tabular-nums font-bold ${ev.allDay ? 'text-sm w-14' : 'text-lg sm:text-xl'} ${ev.cancelled ? 'text-muted' : 'text-brand'}`}>{timeOf(ev)}</span>
+        <span className="flex-1 min-w-0">
+          <span className={`block font-bold leading-snug line-clamp-2 sm:text-lg ${ev.cancelled ? 'text-muted line-through decoration-muted/50' : 'text-ink'}`}>{ev.title}</span>
+          {kind && (
+            <span className="mt-1.5 inline-flex items-center gap-1.5 max-w-full px-2 py-0.5 rounded-md border border-field-border/45 text-sm text-ink">
+              {/* Couleur de l'activité, telle que le club la règle dans VPDive */}
+              <span aria-hidden className={`w-2 h-2 shrink-0 rounded-full ${ev.cancelled ? 'opacity-40' : ''}`} style={{ backgroundColor: ev.color }} />
+              <span className="truncate">{kind}</span>
+            </span>
+          )}
+        </span>
+
+        {ev.cancelled ? (
+          <span className="shrink-0 rounded-full border border-line bg-surface px-3 py-1 text-sm font-semibold text-muted">Annulée</span>
+        ) : ev.registered ? (
+          <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-ok-soft text-ok px-3 py-1.5 text-sm font-semibold">
+            <Check className="w-4 h-4" strokeWidth={2.5} /> Inscrit
           </span>
+        ) : ev.onWaitingList ? (
+          <span className="shrink-0 rounded-full bg-warn-soft text-warn px-3 py-1.5 text-sm font-semibold">Liste d’attente</span>
         ) : (
-          <span className={`shrink-0 text-sm tabular-nums whitespace-nowrap ${status.tone === 'warn' ? 'text-warn font-semibold' : 'text-muted'}`}>{status.text}</span>
-        ))}
+          s && (
+            <span className="shrink-0 w-[5.5rem] min-[400px]:w-[6.75rem] sm:w-36 text-right">
+              <span className={`block text-sm leading-tight ${s.fill === null ? s.tone : left0(ev) ? 'text-danger font-semibold' : 'text-ink'}`}>{s.text}</span>
+              {s.fill !== null && (
+                <span className="mt-2 flex items-center gap-2">
+                  <span aria-hidden className="flex-1 h-1.5 rounded-full bg-tint overflow-hidden">
+                    <span className={`block h-full rounded-full ${s.bar}`} style={{ width: `${Math.max(s.fill * 100, s.fill ? 6 : 0)}%` }} />
+                  </span>
+                  <span className={`text-sm tabular-nums font-medium ${s.tone}`}>
+                    {ev.registeredCount}/{ev.maxParticipants}
+                  </span>
+                </span>
+              )}
+            </span>
+          )
+        )}
+      </span>
     </button>
   );
 }
+const left0 = (ev: CalendarEvent) => ev.availableSpots === 0;
 
 /** Availability wording + tone, shared by cards and chips. */
 function availability(ev: CalendarEvent): { text: string; tone: 'ok' | 'warn' | 'muted' } | null {
@@ -528,7 +539,7 @@ function EventChip({ ev, onClick }: { ev: CalendarEvent; onClick: () => void }) 
       onClick={onClick}
       data-event-chip
       className={`relative w-full text-left pl-3 pr-2 py-1.5 rounded-lg overflow-hidden transition-colors block text-xs leading-snug ${
-        ev.cancelled ? 'bg-raised/60 hover:bg-raised' : ev.registered ? 'bg-ok-soft hover:brightness-95 dark:hover:brightness-125' : 'bg-raised hover:bg-tint'
+        ev.cancelled ? 'bg-raised/60 hover:bg-raised' : ev.registered ? 'bg-ok-soft hover:brightness-95' : 'bg-raised hover:bg-tint'
       }`}
     >
       <span aria-hidden className={`absolute inset-y-0 left-0 w-1 ${ev.cancelled ? 'opacity-30' : ''}`} style={{ backgroundColor: ev.color }} />

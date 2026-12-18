@@ -4,7 +4,6 @@ import { vpdive, type EmergencyContact, type MemberDocument, type MemberInfo, ty
 import { ymd } from '../../lib/dates';
 import type { Me } from '../../services/appApi';
 import { Avatar } from '../Avatar';
-import { ThemeToggle } from '../ThemeToggle';
 import { message } from '../../lib/errors';
 import { Failure } from '../Feedback';
 import { Box, DocumentList, InfoList, QualsList, Skeleton } from '../member/MemberBlocks';
@@ -222,11 +221,7 @@ export function ProfileView({
 
       {/* Réglages et compte */}
       <section className="mt-8 pt-5 border-t border-line space-y-4">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <ThemeToggle className="border border-field-border bg-surface" />
-            <span className="text-ink">Thème</span>
-          </div>
+        <div className="flex items-center justify-end gap-3">
           <button type="button" onClick={onLogout} className="btn btn-quiet text-danger">
             <LogOut className="w-4 h-4" />
             Se déconnecter

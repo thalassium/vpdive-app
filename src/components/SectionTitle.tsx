@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 
 /**
- * Titre de section : le bandeau rose (utilitaire `section-title`) qui ouvre un
+ * Titre de section : le bandeau marine (utilitaire `section-title`) qui ouvre un
  * bloc d'écran. Numéro d'étape dans une pastille marine (`step-dot`), compteur
  * « · N » en marine atténué, précision et actions à droite (sur téléphone, les
  * actions prennent la ligne suivante et se la partagent).

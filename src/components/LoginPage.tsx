@@ -3,7 +3,6 @@ import { AlertCircle, ArrowRight } from 'lucide-react';
 import { vpdive, type Session } from '../services/vpdive';
 import { Logo } from './Brand';
 import { Gabian } from './Gabian';
-import { ThemeToggle } from './ThemeToggle';
 import { SeaBackdrop } from './SeaBackdrop';
 import { message } from '../lib/errors';
 
@@ -19,9 +18,7 @@ export function LoginPage({ onLoginSuccess, notice }: LoginPageProps) {
     <div className="relative min-h-dvh flex flex-col">
       <SeaBackdrop rose="center" />
 
-      <div className="relative flex justify-end p-3">
-        <ThemeToggle />
-      </div>
+      <div className="h-8" />
 
       <main className="relative flex-1 flex items-center justify-center px-4 pb-10">
         <div className="w-full max-w-sm">

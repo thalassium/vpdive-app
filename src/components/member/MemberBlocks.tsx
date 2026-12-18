@@ -160,7 +160,7 @@ export function DocumentList({ documents }: { documents: MemberDocument[] }) {
 /**
  * Boîte dépliable du profil : un titre qui ouvre ou ferme son contenu
  * (élément <details>, accessible au clavier et au lecteur d'écran sans code).
- * Le titre est le bandeau rose des sections (section-title), texte et icônes en
+ * Le titre est le bandeau marine des sections (section-title), texte et icônes en
  * marine ; l'anneau de focus passe en marine, à l'intérieur (la carte rogne ce qui dépasse).
  */
 export function Box({ icon, title, count, defaultOpen, children }: { icon: ReactNode; title: string; count?: number; defaultOpen?: boolean; children: ReactNode }) {

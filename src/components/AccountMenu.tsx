@@ -91,11 +91,11 @@ export function AccountMenu({ name, email, picture, role, onProfile, onViewAs, o
         aria-controls={open ? menuId : undefined}
         aria-label={`Compte de ${name}`}
         title={name}
-        className="flex items-center gap-2 h-11 pl-1 pr-2 rounded-lg hover:bg-raised transition-colors min-w-0"
+        className="flex items-center gap-2 h-11 rounded-full sm:pr-3 hover:bg-raised transition-colors min-w-0"
       >
-        <Avatar name={name} picture={picture} />
+        <Avatar name={name} picture={picture} size="lg" />
         <span className="hidden sm:block text-sm font-medium text-ink truncate max-w-40">{name}</span>
-        <ChevronDown aria-hidden className="w-4 h-4 text-muted shrink-0" />
+        <ChevronDown aria-hidden className="hidden sm:block w-4 h-4 text-muted shrink-0" />
       </button>
 
       {open && (

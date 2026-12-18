@@ -154,7 +154,7 @@ function OutingButton({ event: e, active, onSelect }: { event: CalendarEvent; ac
       <span className="w-[5.75rem] shrink-0 whitespace-nowrap">
         <span className="block text-sm font-bold tabular-nums text-brand">{shortDay(e.start)}</span>
         <span className="block text-sm text-muted tabular-nums">
-          {isToday ? <span className="alpha inline-block bg-pink text-on-pink pl-1.5 text-xs font-semibold">Aujourd’hui</span> : timeLabel(e)}
+          {isToday ? <span className="alpha inline-block bg-fill text-on-fill pl-1.5 text-xs font-semibold">Aujourd’hui</span> : timeLabel(e)}
         </span>
       </span>
       <span className="flex-1 min-w-0">

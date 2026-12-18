@@ -28,7 +28,7 @@ export function ReconnectDialog({ notice, email, onReconnected, onLogout }: Prop
 
   return (
     <div className="fixed inset-0 z-[90] flex items-center justify-center bg-scrim p-4 animate-fade">
-      <div ref={ref} role="dialog" aria-modal="true" aria-labelledby={titleId} className="panel w-full max-w-sm border-t-[3px] border-t-pink p-6 animate-pop outline-none">
+      <div ref={ref} role="dialog" aria-modal="true" aria-labelledby={titleId} className="panel w-full max-w-sm border-t-[3px] border-t-brand p-6 animate-pop outline-none">
         <h2 id={titleId} className="text-xl font-semibold text-brand">
           Reconnexion
         </h2>

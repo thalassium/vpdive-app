@@ -147,7 +147,7 @@ export function DocsPanel({ me, onClose, onSessionLost }: Props) {
             </p>
           }
         >
-          {/* Onglets : les quatre étapes dans l'ordre, puis la relance. L'onglet choisi est la pilule rose (tab-pill) ;
+          {/* Onglets : les quatre étapes dans l'ordre, puis la relance. L'onglet choisi est la pilule marine (tab-pill) ;
               la première étape, prioritaire, se signale par sa pastille et son compteur en teinte d'alerte. */}
           {/* Activation au clavier par Entrée : ouvrir une étape lit beaucoup sur VPDive, les flèches ne font que s'y déplacer. */}
           <TabList
@@ -168,7 +168,7 @@ export function DocsPanel({ me, onClose, onSessionLost }: Props) {
                   onSelect={() => setChosenTab(key)}
                   className="px-3"
                 >
-                  {/* Pastille marine (step-dot) ; celle de l'étape 1, prioritaire, en teinte d'alerte sur fond opaque (lisible aussi sur la pilule rose). */}
+                  {/* Pastille marine (step-dot) ; celle de l'étape 1, prioritaire, en teinte d'alerte sur fond opaque (lisible aussi sur la pilule marine). */}
                   <span aria-hidden className={`step-dot w-5 h-5 text-xs ${first ? 'bg-surface text-warn border border-warn' : ''}`}>
                     {i + 1}
                   </span>

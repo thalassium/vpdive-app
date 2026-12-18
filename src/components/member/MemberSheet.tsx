@@ -173,7 +173,7 @@ function DiveSheet({ r }: { r: RosterEntry }) {
   );
 }
 
-/** Un bloc de la fiche : le bandeau rose du thème, puis son contenu dans une carte. */
+/** Un bloc de la fiche : le bandeau marine du thème, puis son contenu dans une carte. */
 function Section({ title, icon, count, children }: { title: string; icon: ReactNode; count?: number; children: ReactNode }) {
   return (
     <section className="card overflow-hidden">

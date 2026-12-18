@@ -64,7 +64,7 @@ export function QuickFixes(props: StepProps) {
               </>
             }
             actions={
-              // Croix en marine : le gris des icônes n'a que 2,7:1 sur le rose.
+              // Croix en blanc : le gris des icônes se perdrait sur le marine.
               <button type="button" onClick={() => setResults([])} className="icon-btn ml-auto -my-1 text-on-accent hover:text-on-accent hover:bg-surface/60" aria-label="Fermer le compte rendu">
                 <X className="w-4 h-4" />
               </button>
