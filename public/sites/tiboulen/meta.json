@@ -11,13 +11,13 @@
     "x": -0.2,
     "y": 0.4
   },
-  "min": -62,
+  "min": -62.01,
   "max": 30.51,
   "coverage": 67.6,
   "heading": {
     "trueNorthGrid": -1.659,
     "declination": 2.83,
-    "declinationDate": "2026-12-18",
+    "declinationDate": "2026-12-19",
     "declinationAnnual": 0.12,
     "model": "WMM-2025"
   },
@@ -49,8 +49,10 @@
   ],
   "credit": "Relief : Shom/IGN — Litto3D® PACA 2015 ; Shom, levés bathymétriques ; EMODnet Bathymetry",
   "surveys": [
+    "S184100100 (4 sondes, recalage -2.78 m)",
     "S189800700 (20 sondes, recalage -1.90 m)",
-    "S197701000 (15 sondes, recalage -1.14 m)"
+    "S197701000 (15 sondes, recalage -1.14 m)",
+    "S201300200_tiboulen (21 sondes, recalage -0.33 m)"
   ],
   "approx": [
     0,
