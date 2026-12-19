@@ -6,7 +6,7 @@
  *   npm run sites:build moyades    un site
  *
  * Pour chaque site : les paquets Litto3D (5 × 5 km) qui touchent la fenêtre sont pris dans
- * data/litto3d/<paquet>.7z (téléchargés s'ils manquent), extraits, et une fenêtre de 512 m centrée sur le site est copiée à 1 m, sans
+ * data/litto3d/<paquet>.7z (téléchargés s'ils manquent), extraits, et une fenêtre carrée (512 m, ou extent) centrée sur le site est copiée à 1 m, sans
  * rééchantillonnage, dans public/sites/<id>/terrain.bin (entiers 16 bits en cm, -32768 = non relevé)
  * avec public/sites/<id>/meta.json (repère, corrections de cap, repères, source).
  *
@@ -26,8 +26,6 @@ import { encodeRuns, NO_DATA } from '../src/lib/diveRoute';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const CACHE = join(ROOT, 'data', 'litto3d');
-const SIZE = 513; // points par côté : 512 m au pas de 1 m
-const HALF = (SIZE - 1) / 2;
 const PACK_URL = (pack: string) =>
   `https://services.data.shom.fr/x13f1b4faeszdyinv9zqxmx1/telechargement/prepackageGroup/LITTO3D_PACA_2015_PACK_DL/prepackage/${pack}/file/${pack}.7z`;
 const PRODUCT_PAGE = 'https://diffusion.shom.fr/donnees/altimetrie-littorale/litto3d-paca-2015.html';
@@ -43,6 +41,11 @@ const EMODNET_CREDIT = 'EMODnet Bathymetry';
 const BLEND = 60;
 /** Portée d'un point d'appui (bord du lidar ou sonde) dans le comblement. */
 const REACH = 150;
+/**
+ * Rayon (m) sur lequel une sonde isolée s'étale : sans lui, chaque sonde ferait une bosse ou un creux
+ * en cible. Le bord du lidar, dense, garde 2 m pour se raccorder sans marche.
+ */
+const SOUNDING_CORE = 15;
 
 /** La grille EMODnet (moyenne, en mètres, négative sous la mer) autour du site, échantillonnée en bilinéaire. */
 async function emodnet(site: DiveSite): Promise<(lon: number, lat: number) => number> {
@@ -98,7 +101,7 @@ async function emodnet(site: DiveSite): Promise<(lon: number, lat: number) => nu
  * Ouverte). Le zéro des cartes et les anciens plombs ne tombent pas pile sur le lidar : chaque levé est
  * recalé de son écart médian avec le lidar, mesuré là où les deux se recouvrent.
  */
-function readSoundings(grid: Int16Array, toCell: (lon: number, lat: number) => [number, number] | null): { list: Sounding[]; used: string[] } {
+function readSoundings(grid: Int16Array, size: number, toCell: (lon: number, lat: number) => [number, number] | null): { list: Sounding[]; used: string[] } {
   const list: Sounding[] = [];
   const used: string[] = [];
   if (!existsSync(LEVES)) return { list, used };
@@ -111,7 +114,7 @@ function readSoundings(grid: Int16Array, toCell: (lon: number, lat: number) => [
       const cell = toCell(lon, lat);
       if (!cell) continue;
       const [c, r] = cell;
-      const v = grid[r * SIZE + c]!;
+      const v = grid[r * size + c]!;
       if (v === NO_DATA) mine.push({ c, r, h: -d });
       else gaps.push(v / 100 + d);
     }
@@ -143,7 +146,7 @@ function fillGaps(grid: Int16Array, size: number, coarse: Float32Array, sounding
   const n = size * size;
   const approx = new Uint8Array(n);
   for (let k = 0; k < n; k++) if (grid[k] === NO_DATA) approx[k] = 1;
-  const ctrl: { c: number; r: number; off: number }[] = [];
+  const ctrl: { c: number; r: number; off: number; core2: number }[] = [];
   const taken = new Set<number>();
   for (let k = 0; k < n; k++) {
     if (approx[k]) continue;
@@ -153,11 +156,11 @@ function fillGaps(grid: Int16Array, size: number, coarse: Float32Array, sounding
     const bin = Math.floor(r / 8) * size + Math.floor(c / 8);
     if (!touches || taken.has(bin)) continue;
     taken.add(bin);
-    ctrl.push({ c, r, off: grid[k]! / 100 - coarse[k]! });
+    ctrl.push({ c, r, off: grid[k]! / 100 - coarse[k]!, core2: 4 });
   }
   for (const s of soundings) {
     const k = s.r * size + s.c;
-    if (approx[k]) ctrl.push({ c: s.c, r: s.r, off: s.h - coarse[k]! });
+    if (approx[k]) ctrl.push({ c: s.c, r: s.r, off: s.h - coarse[k]!, core2: SOUNDING_CORE ** 2 });
   }
   const w0 = 1 / (BLEND * BLEND);
   for (let k = 0; k < n; k++) {
@@ -169,7 +172,7 @@ function fillGaps(grid: Int16Array, size: number, coarse: Float32Array, sounding
     for (const p of ctrl) {
       const d2 = (p.c - c) ** 2 + (p.r - r) ** 2;
       if (d2 >= REACH * REACH) continue;
-      const w = (1 - Math.sqrt(d2) / REACH) ** 2 / (d2 + 4);
+      const w = (1 - Math.sqrt(d2) / REACH) ** 2 / (d2 + p.core2);
       sw += w;
       so += w * p.off;
     }
@@ -182,10 +185,10 @@ function fillGaps(grid: Int16Array, size: number, coarse: Float32Array, sounding
  * Les paquets Litto3D qui touchent la fenêtre du site. Un paquet couvre 5 × 5 km et porte le nom de
  * son coin nord-ouest en km Lambert-93 : x arrondi à 5 km en dessous, y à 5 km au-dessus (0890_6235).
  */
-function packsFor(sx: number, sy: number): string[] {
+function packsFor(sx: number, sy: number, half: number): string[] {
   const names = new Set<string>();
-  for (const dx of [-HALF - 1, HALF + 1]) {
-    for (const dy of [-HALF - 1, HALF + 1]) {
+  for (const dx of [-half - 1, half + 1]) {
+    for (const dy of [-half - 1, half + 1]) {
       const x = Math.floor((sx + dx) / 5000) * 5;
       const y = Math.floor((sy + dy) / 5000) * 5 + 5;
       names.add(`${String(x).padStart(4, '0')}_${y}`);
@@ -261,8 +264,10 @@ function values(file: string): Float64Array {
 }
 
 async function build(site: DiveSite) {
+  const SIZE = (site.extent ?? 512) + 1; // points par côté, au pas de 1 m
+  const HALF = (SIZE - 1) / 2;
   const [sx, sy] = toL93(site.lon, site.lat);
-  const packs = packsFor(sx, sy);
+  const packs = packsFor(sx, sy, HALF);
   const tiles: { file: string; h: AscHeader }[] = [];
   for (const pack of packs) {
     const archive = await packArchive(pack);
@@ -320,7 +325,7 @@ async function build(site: DiveSite) {
     const r = Math.round(maxY - y);
     return c < 0 || r < 0 || c >= SIZE || r >= SIZE ? null : [c, r];
   };
-  const soundings = readSoundings(grid, toCell);
+  const soundings = readSoundings(grid, SIZE, toCell);
   for (const u of soundings.used) console.log(`Levé ${u}`);
   const approx = fillGaps(grid, SIZE, coarse, soundings.list);
   for (let k = 0; k < grid.length; k++) {

@@ -11,13 +11,13 @@
     "x": 0,
     "y": 0
   },
-  "min": -65.93,
+  "min": -65.4,
   "max": 27.4,
   "coverage": 80,
   "heading": {
     "trueNorthGrid": -1.72,
     "declination": 2.84,
-    "declinationDate": "2026-12-18",
+    "declinationDate": "2026-12-19",
     "declinationAnnual": 0.12,
     "model": "WMM-2025"
   },

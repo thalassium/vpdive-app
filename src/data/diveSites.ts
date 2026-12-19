@@ -21,6 +21,8 @@ export interface DiveSite {
   lat: number;
   lon: number;
   markers: DiveMarker[];
+  /** Côté du carré modélisé, en mètres (puissance de 2) : 512 par défaut. */
+  extent?: number;
 }
 
 export const DIVE_SITES: DiveSite[] = [
@@ -41,6 +43,8 @@ export const DIVE_SITES: DiveSite[] = [
   {
     id: 'tiboulen',
     name: 'Tiboulen du Frioul',
+    // 1 km : le tombant nord-ouest et les lignes −40/−50 autour de l'îlot.
+    extent: 1024,
     lat: 43.2802,
     lon: 5.2864,
     // Bouées de surface de la Ville de Marseille (même fiche), au nord-ouest de l'îlot.
