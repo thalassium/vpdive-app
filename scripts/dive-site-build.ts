@@ -454,6 +454,114 @@ function sharpenCliffs(grid: Int16Array, size: number, approx: Uint8Array): Uint
   return changed;
 }
 
+/** Distance en mètres (chanfrein 1 / √2) au point du masque le plus proche, plafonnée à cap. */
+function distanceTo(mask: Uint8Array, size: number, cap: number): Float32Array {
+  const d = new Float32Array(size * size).fill(cap);
+  for (let k = 0; k < d.length; k++) if (mask[k]) d[k] = 0;
+  const D = Math.SQRT2;
+  for (let r = 0; r < size; r++) {
+    for (let c = 0; c < size; c++) {
+      const k = r * size + c;
+      let v = d[k]!;
+      if (c > 0) v = Math.min(v, d[k - 1]! + 1);
+      if (r > 0) {
+        v = Math.min(v, d[k - size]! + 1);
+        if (c > 0) v = Math.min(v, d[k - size - 1]! + D);
+        if (c < size - 1) v = Math.min(v, d[k - size + 1]! + D);
+      }
+      d[k] = v;
+    }
+  }
+  for (let r = size - 1; r >= 0; r--) {
+    for (let c = size - 1; c >= 0; c--) {
+      const k = r * size + c;
+      let v = d[k]!;
+      if (c < size - 1) v = Math.min(v, d[k + 1]! + 1);
+      if (r < size - 1) {
+        v = Math.min(v, d[k + size]! + 1);
+        if (c < size - 1) v = Math.min(v, d[k + size + 1]! + D);
+        if (c > 0) v = Math.min(v, d[k + size - 1]! + D);
+      }
+      d[k] = v;
+    }
+  }
+  return d;
+}
+
+/** Bande (en mètres de part et d'autre de la limite roche/sable) dont on lit le haut et le pied. */
+const EDGE_NEAR = 6;
+const EDGE_FAR = 30;
+/** Écart minimal entre la roche et le sable voisin pour y placer une paroi. */
+const EDGE_MIN = 3;
+
+/**
+ * Place les tombants sur la limite roche/sable de la carte des fonds (CARTHAM). Le relief ne dit pas
+ * où une paroi tombe (le lidar la lisse, les sondes sont trop espacées), mais la carte des fonds trace
+ * net le bord de la roche et du coralligène sur le sable. Là où la roche est plus haute que le sable
+ * voisin d'au moins EDGE_MIN mètres, entre 12 et 60 m de fond, la tendance du relief devient : replat
+ * de roche, paroi (≈ 70°) sur la limite, fond de sable. Le détail du relief (à moins de 6 m) est gardé.
+ * Renvoie le masque des points concernés.
+ */
+function habitatEdges(grid: Int16Array, size: number, habitat: Uint8Array): Uint8Array {
+  const n = size * size;
+  const h = new Float32Array(n);
+  for (let k = 0; k < n; k++) h[k] = grid[k]! / 100;
+  // Roche et coralligène, sans les taches de moins de quelques mètres.
+  const rawRock = new Float32Array(n);
+  const sand = new Uint8Array(n);
+  for (let k = 0; k < n; k++) {
+    const v = habitat[k]!;
+    if (v === HABITAT.rock || v === HABITAT.coralligenous) rawRock[k] = 1;
+    else if (v === HABITAT.sediment) sand[k] = 1;
+  }
+  const rockB = boxBlur(rawRock, size, 2);
+  const rock = new Uint8Array(n);
+  for (let k = 0; k < n; k++) rock[k] = rockB[k]! > 0.5 ? 1 : 0;
+  const cap = EDGE_FAR + 10;
+  const dRock = distanceTo(rock, size, cap);
+  const dSand = distanceTo(sand, size, cap);
+  // Distance signée à la limite : positive côté roche, négative côté sable.
+  const sd = new Float32Array(n);
+  for (let k = 0; k < n; k++) sd[k] = rock[k] ? dSand[k]! : sand[k] ? -dRock[k]! : NaN;
+
+  // Haut (roche) et pied (sable) : moyennes locales du relief dans une bande à 6–30 m de la limite.
+  const topS = new Float32Array(n);
+  const topW = new Float32Array(n);
+  const botS = new Float32Array(n);
+  const botW = new Float32Array(n);
+  for (let k = 0; k < n; k++) {
+    const s = sd[k]!;
+    if (s >= EDGE_NEAR && s <= EDGE_FAR) {
+      topS[k] = h[k]!;
+      topW[k] = 1;
+    } else if (s <= -EDGE_NEAR && s >= -EDGE_FAR) {
+      botS[k] = h[k]!;
+      botW[k] = 1;
+    }
+  }
+  const blur2 = (a: Float32Array) => boxBlur(boxBlur(a, size, 12), size, 12);
+  const [tS, tW, bS, bW] = [blur2(topS), blur2(topW), blur2(botS), blur2(botW)];
+  const trend = boxBlur(boxBlur(h, size, 3), size, 3);
+
+  const changed = new Uint8Array(n);
+  for (let k = 0; k < n; k++) {
+    const s = sd[k]!;
+    if (Number.isNaN(s) || Math.abs(s) > EDGE_FAR + 5 || tW[k]! < 0.02 || bW[k]! < 0.02) continue;
+    const top = tS[k]! / tW[k]!;
+    const bottom = bS[k]! / bW[k]!;
+    const drop = top - bottom;
+    if (drop < EDGE_MIN || -top < 12 || -bottom > 60) continue;
+    // Paroi à 70° : sa largeur au sol vaut ≈ 0,36 × sa hauteur.
+    const half = Math.max(0.75, 0.18 * drop);
+    const shape = bottom + drop * smoothstepJs(-half, half, s);
+    const w = (1 - smoothstepJs(EDGE_FAR - 5, EDGE_FAR + 5, Math.abs(s))) * Math.min(1, (drop - EDGE_MIN) / 3) * Math.min(1, Math.min(tW[k]!, bW[k]!) * 8);
+    const out = h[k]! + (shape - trend[k]!) * w;
+    if (w > 0.05) changed[k] = 1;
+    grid[k] = Math.round(out * 100);
+  }
+  return changed;
+}
+
 /** Moyenne glissante carrée de rayon r, en deux passes séparables. */
 function boxBlur(a: Float32Array, size: number, r: number): Float32Array {
   const tmp = new Float32Array(a.length);
@@ -630,14 +738,28 @@ async function build(site: DiveSite) {
   const soundings = readSoundings(grid, SIZE, toCell);
   for (const u of soundings.used) console.log(`Levé ${u}`);
   const approx = fillGaps(grid, SIZE, coarse, soundings.list);
-  const cliffs = sharpenCliffs(grid, SIZE, approx);
+  const habitat = await habitats(site, SIZE, minX, maxY);
+  // D'abord les tombants que trace la carte des fonds ; ailleurs, ceux que suggère le relief seul.
+  const before = grid.slice();
+  const edges = habitat ? habitatEdges(grid, SIZE, habitat) : new Uint8Array(grid.length);
+  // Le relief seul ne redresse pas ce que la carte des fonds a déjà placé.
+  const skip = approx.slice();
+  let onEdges = 0;
+  for (let k = 0; k < edges.length; k++) {
+    if (edges[k]) skip[k] = 1;
+    if (Math.abs(grid[k]! - before[k]!) > 30) {
+      onEdges++;
+      approx[k] = 1;
+    }
+  }
+  console.log(`Tombants sur la limite roche/sable : ${onEdges} m² modifiés.`);
+  const cliffs = sharpenCliffs(grid, SIZE, skip);
   let reshaped = 0;
   for (let k = 0; k < cliffs.length; k++) {
-    if (cliffs[k] && !approx[k]) reshaped++;
+    if (cliffs[k] && !skip[k]) reshaped++;
     if (cliffs[k]) approx[k] = 1;
   }
   console.log(`Tombants redressés : ${reshaped} m² de lidar.`);
-  const habitat = await habitats(site, SIZE, minX, maxY);
   if (habitat) {
     const counts = [0, 0, 0, 0, 0];
     for (const v of habitat) counts[v]!++;
