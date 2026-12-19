@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { BookOpenCheck, ClipboardList, Eye, CalendarDays, FileWarning, GraduationCap, MapPin, MessageCircle, Package, RefreshCw, Settings, UserRound, Users, Waves, Wind, BarChart3 } from 'lucide-react';
 import { Logo } from './components/Brand';
 import { LoginPage } from './components/LoginPage';
+import { PageTitleSlot } from './components/pageTitleSlot';
 import { StandardCalendar } from './components/StandardCalendar';
 import { EventBookingModal } from './components/EventBookingModal';
 import { SeaBackdrop } from './components/SeaBackdrop';
@@ -111,6 +112,8 @@ function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { ses
   const { month, setMonth, events, isLoading, error, loadEvents } = useAgenda(handleSessionLost);
   const [activeEvent, setActiveEvent] = useState<CalendarEvent | null>(null);
   const [diveSheet, setDiveSheet] = useState(false);
+  /** Téléphone : la place du titre de l'écran dans l'en-tête, à droite du logo. */
+  const [titleSlot, setTitleSlot] = useState<HTMLDivElement | null>(null);
   const [panel, setPanel] = useState<'dp' | 'weather' | 'material' | 'members' | 'docs' | 'stats' | 'training' | null>(null);
   const [dpEvent, setDpEvent] = useState<CalendarEvent | null>(null);
   const { me, meError, fetchMe, retryMe } = useMe(handleSessionLost);
@@ -163,12 +166,19 @@ function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { ses
   // Lues seulement pour eux (un membre aurait un refus) ; « voir comme » un membre les cache (isAdmin).
   const training = useTraining(!!me && realRole !== 'member', handleSessionLost);
   const canTrain = isAdmin;
-  const trainingItem = {
-    icon: <BookOpenCheck className="w-4 h-4" />,
-    label: 'Formations',
-    hint: training.todo > 0 ? `${training.todo} séance${training.todo > 1 ? 's' : ''} à remplir` : 'Fiches de suivi',
-    onClick: () => setPanel('training'),
-  };
+  const adminItems: HeaderMenuItem[] = [
+    { icon: <Users className="w-4 h-4" />, label: 'Gestion des membres', hint: realRole === 'superadmin' ? 'Rôles et doublons' : 'Doublons', onClick: () => setPanel('members') },
+    { icon: <FileWarning className="w-4 h-4" />, label: 'Gestion des adhésions', hint: 'HelloAsso, FFESSM, VPDive, relances', onClick: () => setPanel('docs') },
+    {
+      icon: <BookOpenCheck className="w-4 h-4" />,
+      label: 'Formations',
+      hint: training.todo > 0 ? `${training.todo} séance${training.todo > 1 ? 's' : ''} à remplir` : 'Fiches de suivi',
+      onClick: () => setPanel('training'),
+    },
+    ...(realRole === 'superadmin'
+      ? [{ icon: <BarChart3 className="w-4 h-4" />, label: 'Statistiques', hint: 'Sorties, plongeurs, niveaux, âges', onClick: () => setPanel('stats') }]
+      : []),
+  ];
 
   // Les autres écrans arrivent en tâche de fond, une fois l'agenda affiché : ceux que le rôle
   // permet d'ouvrir (l'administration et le menu DP seulement pour qui y a accès).
@@ -203,14 +213,16 @@ function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { ses
   return (
     // Fiche membre ouverte depuis n'importe quel nom : fiche complète pour un admin (rôle simulé compris).
     <MemberSheetProvider canOpen={canOpenMember(role)} onSessionLost={handleSessionLost}>
+    <PageTitleSlot value={titleSlot}>
     <div className="min-h-dvh text-ink flex flex-col font-sans">
       <SeaBackdrop boat />
       <header className={`sticky top-0 z-30 bg-surface border-b border-line ${printPanel}`}>
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-[4.75rem] gap-3">
+          <div className="flex items-center justify-between h-14 sm:h-[4.75rem] gap-3">
             <a href="https://www.septentrion-env.com/" target="_blank" rel="noreferrer" className="shrink-0" title="septentrion-env.com">
-              <Logo className="h-14" />
+              <Logo className="h-9 sm:h-14" />
             </a>
+            <div ref={setTitleSlot} className="sm:hidden flex-1 min-w-0 flex" />
 
             {/* Ordinateur et tablette : les onglets dans l'en-tête, sauf Profil, déjà au menu du compte à droite.
                 L'écran courant est la pilule marine (tab-pill, d'après aria-current). */}
@@ -235,20 +247,16 @@ function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { ses
               <div className="hidden sm:block">
                 <HeaderMenu icon={<Waves className="w-5 h-5" />} label="Plongée" active={diveActive} items={diveItems} />
               </div>
+              {/* Téléphone : le menu Admin est dans l'onglet Profil. */}
               {isAdmin && (
-                <HeaderMenu
-                  icon={<Settings className="w-5 h-5" />}
-                  label="Admin"
-                  active={panel === 'members' || panel === 'docs' || panel === 'stats' || panel === 'training'}
-                  items={[
-                    { icon: <Users className="w-4 h-4" />, label: 'Gestion des membres', hint: realRole === 'superadmin' ? 'Rôles et doublons' : 'Doublons', onClick: () => setPanel('members') },
-                    { icon: <FileWarning className="w-4 h-4" />, label: 'Gestion des adhésions', hint: 'HelloAsso, FFESSM, VPDive, relances', onClick: () => setPanel('docs') },
-                    trainingItem,
-                    ...(realRole === 'superadmin'
-                      ? [{ icon: <BarChart3 className="w-4 h-4" />, label: 'Statistiques', hint: 'Sorties, plongeurs, niveaux, âges', onClick: () => setPanel('stats') }]
-                      : []),
-                  ]}
-                />
+                <div className="hidden sm:block">
+                  <HeaderMenu
+                    icon={<Settings className="w-5 h-5" />}
+                    label="Admin"
+                    active={panel === 'members' || panel === 'docs' || panel === 'stats' || panel === 'training'}
+                    items={adminItems}
+                  />
+                </div>
               )}
               <div className="hidden sm:block">
                 <AccountMenu
@@ -329,6 +337,7 @@ function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { ses
                 picture={picture}
                 onPicture={setFetchedPicture}
                 role={realRole}
+                adminItems={isAdmin ? adminItems : undefined}
                 onViewAs={startViewAs}
                 onLogout={onLogout}
                 onSessionLost={handleSessionLost}
@@ -422,6 +431,7 @@ function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { ses
       </ErrorBoundary>
 
     </div>
+    </PageTitleSlot>
     </MemberSheetProvider>
   );
 }

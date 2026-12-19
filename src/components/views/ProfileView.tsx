@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { Award, ExternalLink, Eye, FolderOpen, IdCard, LogOut } from 'lucide-react';
+import { Award, ExternalLink, Eye, FolderOpen, IdCard, LogOut, Settings } from 'lucide-react';
+import type { HeaderMenuItem } from '../HeaderMenu';
+import { MENU_ITEM_CLS } from '../menuKeys';
 import { vpdive, type EmergencyContact, type MemberDocument, type MemberInfo, type Session } from '../../services/vpdive';
 import { ymd } from '../../lib/dates';
 import type { AppRole, Me } from '../../services/appApi';
@@ -114,6 +116,7 @@ export function ProfileView({
   picture,
   onPicture,
   role,
+  adminItems,
   onViewAs,
   onLogout,
   onSessionLost,
@@ -125,6 +128,8 @@ export function ProfileView({
   onPicture?: (picture: string) => void;
   /** Rôle réel dans l'appli (pas celui qu'on simule) : « Voir en tant que » pour un super-admin. */
   role: AppRole;
+  /** Téléphone : les écrans du menu Admin, qui n'a pas de place dans l'en-tête. */
+  adminItems?: HeaderMenuItem[];
   onViewAs: (pick: ViewAsPick) => void;
   onLogout: () => void;
   onSessionLost: (e: unknown) => boolean;
@@ -174,6 +179,23 @@ export function ProfileView({
       </div>
 
       <div className="mt-6 space-y-3">
+        {adminItems && adminItems.length > 0 && (
+          <div className="sm:hidden">
+            <Box icon={<Settings className="w-5 h-5" />} title="Admin">
+              <div className="py-1">
+                {adminItems.map((it) => (
+                  <button key={it.label} type="button" onClick={it.onClick} className={MENU_ITEM_CLS}>
+                    <span className="text-brand shrink-0">{it.icon}</span>
+                    <span className="min-w-0">
+                      <span className="block text-ink">{it.label}</span>
+                      {it.hint && <span className="block text-sm text-muted">{it.hint}</span>}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </Box>
+          </div>
+        )}
         {/* Mes infos : ce que VPDive sait de moi ; se modifie sur VPDive */}
         <Box icon={<IdCard className="w-5 h-5" />} title="Mes infos">
           {info === undefined ? (
