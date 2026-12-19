@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bearings, decodeRuns, decodeTerrain, depthAt, encodeRuns, gridBearing, heightAt, legs, NO_DATA, profile, summary, type Terrain } from './diveRoute';
+import { bearings, decodeRuns, decodeTerrain, decodeValueRuns, depthAt, encodeRuns, encodeValueRuns, gridBearing, heightAt, legs, NO_DATA, profile, summary, type Terrain } from './diveRoute';
 
 /** Petite grille 5 × 5 au pas de 1 m : le fond descend de 1 m par mètre vers l'est (x). */
 function slope(): Terrain {
@@ -77,4 +77,15 @@ test('masque des zones approchées : plages alternées, aller-retour', () => {
   assert.deepEqual(encodeRuns(Uint8Array.from([1, 1])), [0, 2]);
   const raw = Int16Array.from([100, -200, -300, -400]);
   assert.deepEqual([...decodeTerrain(raw.buffer, 2, 1, [3, 1]).approx!], [0, 0, 0, 1]);
+});
+
+test('carte des fonds : paires (valeur, longueur), aller-retour', () => {
+  const v = Uint8Array.from([1, 1, 4, 0, 0, 2]);
+  assert.deepEqual(encodeValueRuns(v), [1, 2, 4, 1, 0, 2, 2, 1]);
+  assert.deepEqual([...decodeValueRuns(encodeValueRuns(v), v.length)], [...v]);
+  assert.deepEqual(encodeValueRuns(new Uint8Array(0)), []);
+  const raw = Int16Array.from([100, -200, -300, -400]);
+  const t = decodeTerrain(raw.buffer, 2, 1, undefined, [0, 2, 4, 2]);
+  assert.deepEqual([...t.habitat!], [0, 0, 4, 4]);
+  assert.equal(t.approx, undefined);
 });

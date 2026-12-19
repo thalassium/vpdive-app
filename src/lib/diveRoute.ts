@@ -23,7 +23,12 @@ export interface Terrain {
   heights: Float32Array;
   /** 1 là où le relief est approché (source grossière, au-delà de la portée du lidar), 0 là où il est mesuré. */
   approx?: Uint8Array;
+  /** Nature du fond cartographiée, une valeur par point (voir HABITAT) ; absente sans carte des fonds. */
+  habitat?: Uint8Array;
 }
+
+/** Nature du fond, d'après la cartographie des habitats marins (meta.json : `habitat`). */
+export const HABITAT = { none: 0, sediment: 1, posidonia: 2, rock: 3, coralligenous: 4 } as const;
 
 /** Les corrections de cap d'un site, préparées avec ses données (meta.json). */
 export interface Heading {
@@ -126,12 +131,45 @@ export function summary(points: Pt[], t: Terrain) {
 
 /** Relief stocké (terrain.bin) : entiers 16 bits en centimètres, -32768 pour « non relevé ». */
 export const NO_DATA = -32768;
-export function decodeTerrain(buf: ArrayBuffer, size: number, spacing: number, approxRuns?: number[]): Terrain {
+export function decodeTerrain(buf: ArrayBuffer, size: number, spacing: number, approxRuns?: number[], habitatRuns?: number[]): Terrain {
   const raw = new Int16Array(buf);
   if (raw.length !== size * size) throw new Error(`Relief incomplet : ${raw.length} valeurs pour ${size * size}.`);
   const heights = new Float32Array(raw.length);
   for (let i = 0; i < raw.length; i++) heights[i] = raw[i] === NO_DATA ? NaN : raw[i]! / 100;
-  return { size, spacing, heights, ...(approxRuns ? { approx: decodeRuns(approxRuns, raw.length) } : {}) };
+  return {
+    size,
+    spacing,
+    heights,
+    ...(approxRuns ? { approx: decodeRuns(approxRuns, raw.length) } : {}),
+    ...(habitatRuns ? { habitat: decodeValueRuns(habitatRuns, raw.length) } : {}),
+  };
+}
+
+/**
+ * Grille de petites valeurs en paires (valeur, longueur) (meta.json : `habitat`).
+ * encodeValueRuns([1, 1, 4, 0]) = [1, 2, 4, 1, 0, 1].
+ */
+export function encodeValueRuns(values: Uint8Array): number[] {
+  const out: number[] = [];
+  for (let i = 0; i < values.length; ) {
+    const v = values[i]!;
+    let j = i + 1;
+    while (j < values.length && values[j] === v) j++;
+    out.push(v, j - i);
+    i = j;
+  }
+  return out;
+}
+
+export function decodeValueRuns(pairs: number[], length: number): Uint8Array {
+  const out = new Uint8Array(length);
+  let i = 0;
+  for (let k = 0; k + 1 < pairs.length; k += 2) {
+    const n = pairs[k + 1]!;
+    if (pairs[k]) out.fill(pairs[k]!, i, Math.min(length, i + n));
+    i += n;
+  }
+  return out;
 }
 
 /**

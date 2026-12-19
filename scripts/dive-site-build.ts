@@ -15,6 +15,10 @@
  * calé sur le bord du lidar (pas de marche au raccord) et sur les sondes des levés du Shom posés dans
  * data/leves/ (voir readSoundings). Ces zones sont marquées « approchées » (meta.json : approx) :
  * l'appli les montre comme telles.
+ *
+ * La nature du fond (sable, posidonie, roche, coralligène) vient de la cartographie des habitats
+ * marins du Parc national des Calanques (programme CARTHAM, diffusée par l'OFB, data/habitats/<id>.json),
+ * utilisée dans le cadre de la convention entre le club, le Parc et l'OFB ; citation obligatoire.
  */
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
@@ -22,7 +26,7 @@ import { execFileSync } from 'node:child_process';
 import proj4 from 'proj4';
 import geomagnetism from 'geomagnetism';
 import { DIVE_SITES, LITTO3D_CREDIT, type DiveSite } from '../src/data/diveSites';
-import { encodeRuns, NO_DATA } from '../src/lib/diveRoute';
+import { encodeRuns, encodeValueRuns, HABITAT, NO_DATA } from '../src/lib/diveRoute';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const CACHE = join(ROOT, 'data', 'litto3d');
@@ -37,6 +41,88 @@ const toWgs = (x: number, y: number) => proj4('EPSG:2154', 'EPSG:4326', [x, y]) 
 const EMODNET_CACHE = join(ROOT, 'data', 'emodnet');
 const LEVES = join(ROOT, 'data', 'leves');
 const EMODNET_CREDIT = 'EMODnet Bathymetry';
+const HABITATS = join(ROOT, 'data', 'habitats');
+const HABITAT_WFS =
+  'https://wxs.ofb.fr/geoserver/habitat/ows?service=WFS&version=2.0.0&request=GetFeature&typeNames=habitat:eco_med_n2000_dhff_mpnc_habitat_aamp_pol_3857&outputFormat=application/json';
+const HABITAT_CREDIT = 'Habitats : Programme CARTHAM, contrat AAMP-COMEX SA/GIS Posidonie, 2012';
+/** Citation exigée sur les cartes par le producteur (fiche OFB de la couche). */
+const HABITAT_CITATION =
+  'Programme CARTHAM, contrat AAMP-COMEX SA/GIS Posidonie, 2012 (selon les données SHOM, 2009 ; IGN, 2008 ; Bernard et al., 2003 (Conseil Général 13, GIS Posidonie & IFREMER) ; Cadiou et al., 2006 (contrat Office National des Forêts 13/84, GIS Posidonie/IFREMER/COM) ; Holon et Descamp, 2008 (Andromède Océanologie) ; Berne et al., 2001 (IFREMER) ; Le Suave et Normand, 1996 (IFREMER) ; Fourt et Goujard, 2011 (GIS Posidonie))';
+const toMerc = (x: number, y: number) => proj4('EPSG:2154', 'EPSG:3857', [x, y]) as [number, number];
+const mercToL93 = (x: number, y: number) => proj4('EPSG:3857', 'EPSG:2154', [x, y]) as [number, number];
+
+interface HabitatFeature {
+  properties: { lib_mnhn?: string | null; lib_ch2004?: string | null };
+  geometry: { type: 'Polygon' | 'MultiPolygon'; coordinates: number[][][] | number[][][][] } | null;
+}
+
+/** La classe de fond d'un polygone de la cartographie (libellés MNHN et Cahiers d'habitats). */
+function habitatClass(p: HabitatFeature['properties']): number {
+  const lib = `${p.lib_mnhn ?? ''} ${p.lib_ch2004 ?? ''}`;
+  if (/coralli/i.test(lib)) return HABITAT.coralligenous;
+  if (/posidoni/i.test(lib)) return HABITAT.posidonia;
+  if (/roche|algues infralittorales|algues photophiles/i.test(lib)) return HABITAT.rock;
+  return HABITAT.sediment;
+}
+
+/**
+ * La nature du fond sur la fenêtre, un octet par point (HABITAT), ou null hors de la carte.
+ * Les polygones sont peints par classe croissante : le coralligène, en petites taches, reste visible.
+ */
+async function habitats(site: DiveSite, size: number, minX: number, maxY: number): Promise<Uint8Array | null> {
+  mkdirSync(HABITATS, { recursive: true });
+  const file = join(HABITATS, `${site.id}.json`);
+  if (!existsSync(file)) {
+    const [x0, y0] = toMerc(minX - 50, maxY - size - 50);
+    const [x1, y1] = toMerc(minX + size + 50, maxY + 50);
+    console.log('Téléchargement de la carte des fonds (OFB)…');
+    const res = await fetch(`${HABITAT_WFS}&bbox=${[x0, y0, x1, y1].map(Math.round).join(',')},EPSG:3857`);
+    if (!res.ok) throw new Error(`Carte des fonds : HTTP ${res.status}`);
+    writeFileSync(file, await res.text());
+  }
+  const features = (JSON.parse(readFileSync(file, 'utf8')) as { features: HabitatFeature[] }).features;
+  if (!features.length) return null;
+  const grid = new Uint8Array(size * size);
+  const shapes = features
+    .filter((f) => f.geometry)
+    .map((f) => ({ k: habitatClass(f.properties), g: f.geometry! }))
+    .sort((a, b) => a.k - b.k);
+  for (const { k, g } of shapes) {
+    const polys = (g.type === 'Polygon' ? [g.coordinates] : g.coordinates) as number[][][][];
+    for (const poly of polys) {
+      // Anneaux en colonnes/lignes de la grille ; remplissage pair-impair, ligne par ligne (trous compris).
+      const rings = poly.map((ring) =>
+        ring.map(([x, y]) => {
+          const [e, n] = mercToL93(x!, y!);
+          return [e - minX, maxY - n] as const;
+        }),
+      );
+      let top = Infinity;
+      let bottom = -Infinity;
+      for (const ring of rings) {
+        for (const [, r] of ring) {
+          top = Math.min(top, r);
+          bottom = Math.max(bottom, r);
+        }
+      }
+      for (let r = Math.max(0, Math.ceil(top)); r <= Math.min(size - 1, Math.floor(bottom)); r++) {
+        const xs: number[] = [];
+        for (const ring of rings) {
+          for (let i = 0; i + 1 < ring.length; i++) {
+            const [xa, ya] = ring[i]!;
+            const [xb, yb] = ring[i + 1]!;
+            if (ya <= r !== yb <= r) xs.push(xa + ((r - ya) / (yb - ya)) * (xb - xa));
+          }
+        }
+        xs.sort((a, b) => a - b);
+        for (let i = 0; i + 1 < xs.length; i += 2) {
+          for (let c = Math.max(0, Math.ceil(xs[i]!)); c <= Math.min(size - 1, Math.floor(xs[i + 1]!)); c++) grid[r * size + c] = k;
+        }
+      }
+    }
+  }
+  return grid;
+}
 /** Sur combien de mètres l'écart entre lidar et EMODnet, mesuré au bord du lidar, s'efface. */
 const BLEND = 60;
 /** Portée d'un point d'appui (bord du lidar ou sonde) dans le comblement. */
@@ -328,6 +414,12 @@ async function build(site: DiveSite) {
   const soundings = readSoundings(grid, SIZE, toCell);
   for (const u of soundings.used) console.log(`Levé ${u}`);
   const approx = fillGaps(grid, SIZE, coarse, soundings.list);
+  const habitat = await habitats(site, SIZE, minX, maxY);
+  if (habitat) {
+    const counts = [0, 0, 0, 0, 0];
+    for (const v of habitat) counts[v]!++;
+    console.log(`Fonds : sédiment ${counts[1]} m², posidonie ${counts[2]} m², roche ${counts[3]} m², coralligène ${counts[4]} m², hors carte ${counts[0]} m².`);
+  }
   for (let k = 0; k < grid.length; k++) {
     min = Math.min(min, grid[k]! / 100);
     max = Math.max(max, grid[k]! / 100);
@@ -365,10 +457,12 @@ async function build(site: DiveSite) {
       model: 'WMM-2025',
     },
     markers: site.markers.map((m) => ({ label: m.label, kind: m.kind, ...local(m.lon, m.lat) })),
-    credit: `${LITTO3D_CREDIT} ; ${soundings.used.length ? 'Shom, levés bathymétriques ; ' : ''}${EMODNET_CREDIT}`,
+    credit: `${LITTO3D_CREDIT} ; ${soundings.used.length ? 'Shom, levés bathymétriques ; ' : ''}${EMODNET_CREDIT}${habitat ? ` · ${HABITAT_CREDIT}` : ''}`,
+    ...(habitat ? { habitatCitation: HABITAT_CITATION } : {}),
     surveys: soundings.used,
     approx: encodeRuns(approx),
-    licence: 'Litto3D : Licence Ouverte Etalab 2.0 ; EMODnet Bathymetry : CC BY 4.0',
+    ...(habitat ? { habitat: encodeValueRuns(habitat) } : {}),
+    licence: `Litto3D : Licence Ouverte Etalab 2.0 ; EMODnet Bathymetry : CC BY 4.0${habitat ? ' ; habitats CARTHAM : convention club – Parc national des Calanques – OFB, usage non commercial, citation obligatoire' : ''}`,
     packs,
   };
   writeFileSync(join(dir, 'meta.json'), JSON.stringify(meta, null, 2) + '\n');

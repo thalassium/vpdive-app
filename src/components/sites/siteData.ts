@@ -16,6 +16,8 @@ export interface SiteMeta {
   credit: string;
   /** Zones de relief approché, en plages alternées (voir encodeRuns) ; absent si tout est mesuré. */
   approx?: number[];
+  /** Nature du fond par point, en paires (valeur, longueur) (voir encodeValueRuns, HABITAT). */
+  habitat?: number[];
 }
 
 export interface SiteData {
@@ -27,7 +29,7 @@ export async function loadSite(id: string): Promise<SiteData> {
   const [m, t] = await Promise.all([fetch(`${import.meta.env.BASE_URL}sites/${id}/meta.json`), fetch(`${import.meta.env.BASE_URL}sites/${id}/terrain.bin`)]);
   if (!m.ok || !t.ok) throw new Error('Le relief de ce site n’est pas encore préparé.');
   const meta = (await m.json()) as SiteMeta;
-  return { meta, terrain: decodeTerrain(await t.arrayBuffer(), meta.size, meta.spacing, meta.approx) };
+  return { meta, terrain: decodeTerrain(await t.arrayBuffer(), meta.size, meta.spacing, meta.approx, meta.habitat) };
 }
 
 /** Les bouées du site ; sans bouée connue, le point du site tient lieu de mouillage. */

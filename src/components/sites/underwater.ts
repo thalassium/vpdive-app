@@ -11,6 +11,7 @@ import {
   LinearFilter,
   MeshLambertMaterial,
   RedFormat,
+  RGBAFormat,
   type Material,
   BackSide,
   BufferAttribute,
@@ -27,7 +28,7 @@ import {
   SRGBColorSpace,
   Vector3,
 } from 'three';
-import { heightAt, type Terrain } from '../../lib/diveRoute';
+import { HABITAT, heightAt, type Terrain } from '../../lib/diveRoute';
 
 /*
  * L'immersion : tout ce qui fait qu'on se sent sous l'eau, sans texture à télécharger.
@@ -193,6 +194,12 @@ export function seabedMaterial() {
       vec3 mapColor(vec3 n) {
         float d = -vPos.y;
         vec3 base = d > 0.0 ? seabed(d) : mix(vec3(0.80, 0.77, 0.70), vec3(0.60, 0.57, 0.52), clamp(vPos.y / 120.0, 0.0, 1.0));
+        // Carte des fonds : coralligène et herbier teintés par-dessus la profondeur (légende de l'écran).
+        vec4 hab = texture2D(uHabitat, (vPos.xz + uHalf) / (2.0 * uHalf));
+        if (d > 0.0) {
+          base = mix(base, vec3(0.70, 0.40, 0.86), hab.b * 0.6);
+          base = mix(base, vec3(0.25, 0.60, 0.28), hab.r * hab.a * 0.5);
+        }
         float light = 0.55 + 0.45 * max(dot(n, normalize(vec3(-0.5, 0.8, -0.35))), 0.0);
         vec3 col = base * light;
         if (d > 0.0) {
@@ -229,24 +236,35 @@ export function seabedMaterial() {
         vec3 algae = vec3(0.36, 0.38, 0.18) * (0.8 + 0.4 * grain);
         rock = mix(rock, algae, smoothstep(0.55, 0.95, n.y) * (1.0 - smoothstep(6.0, 18.0, d)) * 0.75);
 
-        // Coralligène des tombants profonds : encroûtements rose-violet, taches rouges et jaunes.
-        float cor = smoothstep(16.0, 26.0, d) * smoothstep(0.25, 0.55, slope);
+        // Carte des fonds (r : herbier, g : roche, b : coralligène, a : cartographié).
+        vec4 hab = texture2D(uHabitat, (vPos.xz + uHalf) / (2.0 * uHalf));
+        float known = hab.a;
+
+        // Coralligène : sur les tombants profonds, ou là où la carte le place (encroûtements rose-violet,
+        // taches rouges et jaunes).
+        float corSlope = smoothstep(16.0, 26.0, d) * smoothstep(0.25, 0.55, slope);
+        float cor = mix(corSlope, max(corSlope * hab.g, hab.b * smoothstep(6.0, 14.0, d)), known);
         vec3 corCol = mix(vec3(0.58, 0.36, 0.43), vec3(0.42, 0.30, 0.47), noise(vPos * 0.8));
-        corCol = mix(corCol, vec3(0.80, 0.20, 0.14), smoothstep(0.76, 0.84, noise(vPos * 3.1)));
-        corCol = mix(corCol, vec3(0.88, 0.70, 0.22), smoothstep(0.82, 0.9, noise(vPos * 4.7 + 13.0)));
+        // Taches sur un repère tourné et déformé : pas de carrés alignés sur la grille du bruit, vus de près.
+        vec3 q = vec3(vPos.x * 0.8 - vPos.z * 0.6, vPos.y, vPos.x * 0.6 + vPos.z * 0.8);
+        q += noise(q * 0.7) * 1.5;
+        corCol = mix(corCol, vec3(0.80, 0.20, 0.14), smoothstep(0.74, 0.84, noise(q * 2.6)));
+        corCol = mix(corCol, vec3(0.88, 0.70, 0.22), smoothstep(0.8, 0.9, noise(q * 3.9 + 13.0)));
         rock = mix(rock, corCol, cor * 0.85);
 
         // Fonds plats : sable ridé, ou herbier de posidonie par taches entre 3 et 30 m.
         vec3 sand = vec3(0.86, 0.80, 0.66) * (0.88 + 0.2 * noise(vPos * vec3(3.0, 0.5, 3.0)));
         sand *= 0.93 + 0.07 * sin(vPos.x * 2.2 + vPos.z * 0.8 + noise(vPos * 0.3) * 6.0);
-        float meadow = texture2D(uHabitat, (vPos.xz + uHalf) / (2.0 * uHalf)).r;
+        float meadow = hab.r;
         vec3 posi = mix(vec3(0.09, 0.16, 0.07), vec3(0.21, 0.30, 0.12), noise(vPos * vec3(7.0, 1.0, 7.0)));
         vec3 soft = mix(sand, posi, meadow);
-        float flatness = 1.0 - smoothstep(0.12, 0.32, slope);
-        vec3 albedo = mix(rock, soft, flatness);
+        float steep = smoothstep(0.12, 0.32, slope);
+        // Cartographié : la roche là où la carte la met ; ailleurs, seules les fortes pentes hors herbier.
+        float rocky = mix(steep, max(hab.g, steep * (1.0 - hab.r) * 0.6), known);
+        vec3 albedo = mix(soft, rock, rocky);
         if (vPos.y > 0.0) albedo = mix(vec3(0.62, 0.58, 0.52), vec3(0.78, 0.74, 0.67), grain);
-        // Fond approché : la forme du relief, sans habillage (ni herbier, ni coralligène).
-        albedo = mix(albedo, vec3(0.56, 0.54, 0.5) * (0.85 + 0.25 * grain), 1.0 - vSurveyed);
+        // Fond approché et non cartographié : la forme du relief, sans habillage.
+        albedo = mix(albedo, vec3(0.56, 0.54, 0.5) * (0.85 + 0.25 * grain), (1.0 - vSurveyed) * (1.0 - known));
 
         // La lumière vient de la surface et s'éteint avec la profondeur, le rouge en premier.
         // Soleil un peu rasant (nord-ouest) pour que le relief se lise ; ombre douce des creux.
@@ -440,7 +458,9 @@ function gorgonTexture() {
 
 /**
  * Les gorgones : sur les tombants (pente > 40°) entre 22 et 45 m, un éventail tous les 2 m environ,
- * planté perpendiculairement à la paroi. Un seul maillage pour toutes (instances).
+ * planté perpendiculairement à la paroi ; et sur le coralligène de la carte des fonds, même là où le
+ * relief est approché (trop lisse pour montrer la paroi). Pas sur le sable ni l'herbier cartographiés.
+ * Un seul maillage pour toutes (instances).
  */
 export function gorgons(t: Terrain, maxCount = 3500): InstancedMesh | null {
   const half = ((t.size - 1) * t.spacing) / 2;
@@ -449,8 +469,12 @@ export function gorgons(t: Terrain, maxCount = 3500): InstancedMesh | null {
   const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
   for (let row = 2; row < t.size - 2; row += 2) {
     for (let col = 2; col < t.size - 2; col += 2) {
-      const h = t.heights[row * t.size + col]!;
-      if (Number.isNaN(h) || t.approx?.[row * t.size + col] || h > -22 || h < -45) continue;
+      const k = row * t.size + col;
+      const h = t.heights[k]!;
+      const kind = t.habitat?.[k] ?? HABITAT.none;
+      const mapped = kind === HABITAT.coralligenous && h < -12 && h > -60;
+      if (Number.isNaN(h) || kind === HABITAT.sediment || kind === HABITAT.posidonia) continue;
+      if (!mapped && (t.approx?.[k] || h > -22 || h < -45)) continue;
       const e = t.heights[row * t.size + col + 1]!;
       const w = t.heights[row * t.size + col - 1]!;
       const so = t.heights[(row + 1) * t.size + col]!;
@@ -459,9 +483,10 @@ export function gorgons(t: Terrain, maxCount = 3500): InstancedMesh | null {
       const gx = (e - w) / (2 * t.spacing);
       const gz = (so - no) / (2 * t.spacing);
       const g = Math.hypot(gx, gz);
-      if (g < 0.85 || rnd() > 0.55) continue;
-      // Vers le large : à l'opposé de la montée du relief.
-      const out = new Vector3(-gx / g, 0, -gz / g);
+      if ((!mapped && g < 0.85) || rnd() > (mapped ? 0.4 : 0.55)) continue;
+      // Vers le large : à l'opposé de la montée du relief (au hasard sur un fond presque plat).
+      const a = rnd() * Math.PI * 2;
+      const out = g > 0.05 ? new Vector3(-gx / g, 0, -gz / g) : new Vector3(Math.cos(a), 0, Math.sin(a));
       const x = col * t.spacing - half + (rnd() - 0.5) * 1.5;
       const z = row * t.spacing - half + (rnd() - 0.5) * 1.5;
       const y = heightAt(t, { x, y: -z });
@@ -540,26 +565,37 @@ function slopeAt(t: Terrain, row: number, col: number) {
 }
 
 /**
- * Carte des herbiers (une valeur par mètre) : la posidonie pousse sur les fonds meubles presque
- * plats, entre 3 et 30 m, par grandes taches séparées de sable (les « intermattes »).
- * Illustration : la vraie cartographie des herbiers (Medtrix, DONIA) pourra la remplacer.
+ * La nature du fond, une valeur par mètre : r herbier, g roche, b coralligène, a cartographié.
+ * Avec la carte des fonds du site (t.habitat), elle la suit ; sans carte, la posidonie est
+ * illustrée sur les fonds meubles presque plats, entre 3 et 30 m, par grandes taches séparées de
+ * sable (les « intermattes »), et roche et coralligène se déduisent de la pente dans le shader.
  */
 export function habitatTexture(t: Terrain): DataTexture {
-  const data = new Uint8Array(t.size * t.size);
+  const data = new Uint8Array(t.size * t.size * 4);
   const half = ((t.size - 1) * t.spacing) / 2;
   for (let row = 0; row < t.size; row++) {
     for (let col = 0; col < t.size; col++) {
-      const h = t.heights[row * t.size + col]!;
-      if (Number.isNaN(h) || t.approx?.[row * t.size + col]) continue;
+      const k = row * t.size + col;
+      const h = t.heights[k]!;
+      if (Number.isNaN(h)) continue;
       const d = -h;
+      const kind = t.habitat?.[k] ?? HABITAT.none;
+      if (kind !== HABITAT.none) {
+        data[4 * k] = kind === HABITAT.posidonia && d > 0.5 ? 255 : 0;
+        data[4 * k + 1] = kind === HABITAT.rock || kind === HABITAT.coralligenous ? 255 : 0;
+        data[4 * k + 2] = kind === HABITAT.coralligenous ? 255 : 0;
+        data[4 * k + 3] = 255;
+        continue;
+      }
+      if (t.approx?.[k]) continue;
       const { slope } = slopeAt(t, row, col);
       const x = col * t.spacing - half;
       const z = row * t.spacing - half;
       const m = smooth(0.47, 0.55, fbm2(x * 0.035, z * 0.035)) * (1 - smooth(26, 33, d)) * smooth(1.5, 4, d) * (1 - smooth(0.12, 0.3, slope));
-      data[row * t.size + col] = Math.round(m * 255);
+      data[4 * k] = Math.round(m * 255);
     }
   }
-  const tex = new DataTexture(data, t.size, t.size, RedFormat);
+  const tex = new DataTexture(data, t.size, t.size, RGBAFormat);
   tex.magFilter = LinearFilter;
   tex.minFilter = LinearFilter;
   tex.needsUpdate = true;
@@ -648,24 +684,30 @@ export function posidoniaMaterials(habitat: DataTexture, half: number, layers = 
  * Des blocs et galets sur les fonds rocheux, de 30 cm à 1,8 m : le relief à l'échelle du plongeur,
  * que la grille d'un mètre ne peut pas montrer. Un seul maillage pour tous (instances).
  */
-export function boulders(t: Terrain, maxCount = 7000): InstancedMesh | null {
+export function boulders(t: Terrain, maxCount = 9000): InstancedMesh | null {
   const half = ((t.size - 1) * t.spacing) / 2;
   let s = 23;
   const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
   const spots: { p: Vector3; size: number }[] = [];
   for (let row = 1; row < t.size - 1; row++) {
     for (let col = 1; col < t.size - 1; col++) {
-      const h = t.heights[row * t.size + col]!;
-      if (Number.isNaN(h) || t.approx?.[row * t.size + col] || h > -0.8) continue;
+      const k = row * t.size + col;
+      const h = t.heights[k]!;
+      const kind = t.habitat?.[k] ?? HABITAT.none;
+      // Roche et coralligène de la carte : des blocs, même sur le relief approché (trop lisse pour les montrer).
+      const outcrop = kind === HABITAT.rock || kind === HABITAT.coralligenous;
+      if (Number.isNaN(h) || h > -0.8 || (t.approx?.[k] && !outcrop)) continue;
       const { slope } = slopeAt(t, row, col);
       // Éboulis au pied des pentes et sur les fonds rocheux ; presque rien sur le sable plat.
       const x = col * t.spacing - half + (rnd() - 0.5);
       const z = row * t.spacing - half + (rnd() - 0.5);
-      const rocky = smooth(0.15, 0.6, slope) + 0.25 * smooth(0.55, 0.7, fbm2(x * 0.05 + 40, z * 0.05));
+      let rocky = smooth(0.15, 0.6, slope) + 0.25 * smooth(0.55, 0.7, fbm2(x * 0.05 + 40, z * 0.05));
+      if (outcrop) rocky = Math.max(rocky, 0.55);
+      else if (kind !== HABITAT.none) rocky *= 0.3;
       if (rnd() > rocky * 0.28) continue;
       const y = heightAt(t, { x, y: -z });
       if (y === null) continue;
-      spots.push({ p: new Vector3(x, y, z), size: 0.3 + Math.pow(rnd(), 2.2) * 1.5 });
+      spots.push({ p: new Vector3(x, y, z), size: 0.3 + Math.pow(rnd(), 2.2) * (outcrop ? 2 : 1.5) });
     }
   }
   if (!spots.length) return null;

@@ -229,7 +229,7 @@ function SiteExplorer({ site, onSite }: { site: DiveSite; onSite: (id: string) =
           </div>
         )}
 
-        {data && view === 'top' && !tracing && follow === null && <DepthLegend credit={data.meta.credit} />}
+        {data && view === 'top' && !tracing && follow === null && <DepthLegend credit={data.meta.credit} habitats={!!data.meta.habitat} />}
         {data && view === 'dive' && (
           <>
             <p className="absolute top-3 left-1/2 -translate-x-1/2 rounded-full bg-black/35 px-3 py-1 text-lg font-bold text-white tabular-nums pointer-events-none">
@@ -239,7 +239,7 @@ function SiteExplorer({ site, onSite }: { site: DiveSite; onSite: (id: string) =
               <Minimap terrain={data.terrain} buoys={buoys} chosen={buoy} route={route} telemetry={telemetry} onOpen={() => (setFollow(null), setView('top'))} />
             </div>
             {!tracing && follow === null && (
-              <p className="absolute left-1/2 -translate-x-1/2 bottom-1 max-w-[11rem] text-center text-[0.625rem] leading-tight text-white/80 pointer-events-none">{data.meta.credit}</p>
+              <p className="absolute left-1/2 -translate-x-1/2 bottom-1 max-w-[11rem] text-center text-[0.625rem] leading-tight text-white/80 pointer-events-none">{data.meta.credit.split(' · ')[0]}</p>
             )}
           </>
         )}
@@ -297,7 +297,7 @@ function ToolButton({ label, onClick, active, disabled, onFill, children }: { la
 }
 
 /** Légende des profondeurs, mêmes couleurs que le fond (SiteScene), et la source du relief. */
-function DepthLegend({ credit }: { credit: string }) {
+function DepthLegend({ credit, habitats }: { credit: string; habitats: boolean }) {
   return (
     <div className="absolute left-3 bottom-3 pointer-events-none">
       <div className="rounded-xl bg-surface/90 px-2.5 py-1.5 shadow-card">
@@ -308,6 +308,18 @@ function DepthLegend({ credit }: { credit: string }) {
           <span>40</span>
           <span>60 m</span>
         </div>
+        {habitats && (
+          <div className="mt-1 flex gap-3 text-[0.6875rem] text-muted">
+            <span className="flex items-center gap-1">
+              <span className="size-2.5 rounded-sm" style={{ background: '#a868d6' }} />
+              Coralligène
+            </span>
+            <span className="flex items-center gap-1">
+              <span className="size-2.5 rounded-sm" style={{ background: '#3f9a48' }} />
+              Posidonie
+            </span>
+          </div>
+        )}
       </div>
       <p className="mt-1 text-[0.625rem] text-muted">{credit}</p>
     </div>
