@@ -55,6 +55,20 @@ export const DIVE_SITES: DiveSite[] = [
       { label: 'Est', lat: 43.2805167, lon: 5.2873, kind: 'buoy' }, // 43°16.831' N / 5°17.238' E
     ],
   },
+  {
+    id: 'pierre-a-joseph',
+    name: 'Pierre à Joseph',
+    // 1 km : le sud de l'île de Plane, avec les Arches de Plane et la Grotte à Pérez voisines.
+    extent: 1024,
+    lat: 43.1856167,
+    lon: 5.3904222,
+    // Bouées de la Ville de Marseille (même fiche) : deux saisonnières, une de surface.
+    markers: [
+      { label: 'Saisonnière ouest', lat: 43.1853, lon: 5.3898, kind: 'buoy' }, // 43°11.118' N / 5°23.388' E
+      { label: 'Saisonnière est', lat: 43.1858667, lon: 5.39105, kind: 'buoy' }, // 43°11.152' N / 5°23.463' E
+      { label: 'Surface', lat: 43.1856833, lon: 5.3904167, kind: 'buoy' }, // 43°11.141' N / 5°23.425' E
+    ],
+  },
 ];
 
 export const LITTO3D_CREDIT = 'Relief : Shom/IGN — Litto3D® PACA 2015';
