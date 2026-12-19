@@ -8,9 +8,9 @@ import { ROV_CEILING, type RovState } from './rovState';
 import type { CameraState } from './SiteScene';
 
 /** Vitesse de pointe en m/s, pivot en rad/s, montée/descente en m/s. */
-const SPEED = 12;
+const SPEED = 18;
 const TURN = 1.6;
-const LIFT = 7.2;
+const LIFT = 10.8;
 /** Avance et montée prennent leur régime en un quart de seconde, le pivot presque aussitôt. */
 const RESPONSE = 4.5;
 const TURN_RESPONSE = 14;

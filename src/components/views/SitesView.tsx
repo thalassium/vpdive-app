@@ -102,12 +102,14 @@ function SiteExplorer({ site, onSite }: { site: DiveSite; onSite: (id: string) =
   const legList = useMemo(() => (data ? legs(route, data.terrain, data.meta.heading) : []), [route, data]);
   const totals = useMemo(() => (data ? summary(route, data.terrain) : null), [route, data]);
   const addPoint = useCallback((p: Pt) => setRoute((r) => [...r, p]), []);
+  // La même bouée choisie à nouveau : le ROV y retourne (comme Recentrer) ; une autre : il y est posé.
   const pickBuoy = useCallback((i: number) => {
+    if (i === buoy) setResetKey((k) => k + 1);
     setBuoy(i);
     setFollow(null);
     setTracing(false);
     setView('dive');
-  }, []);
+  }, [buoy]);
   const buoys = useMemo(() => (data ? siteBuoys(data.meta) : []), [data]);
   const current = follow !== null ? legList[follow] : undefined;
 

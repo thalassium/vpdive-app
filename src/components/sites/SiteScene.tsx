@@ -10,7 +10,7 @@ import { RovRig } from './Rov';
 import { newRovState, ROV_CEILING, type RovState } from './rovState';
 import { siteBuoys, type SiteData } from './siteData';
 import { terrainGeometry, toScene } from './terrainMesh';
-import { bindTerrain, boulders, disposeMesh, gorgons, habitatTexture, heightTexture, marineSnow, posidoniaMaterials, seabedMaterial, setDiveMode, surfaceMaterial, tickWater, waterDomeMaterial } from './underwater';
+import { bindTerrain, boulders, contourLabels, disposeLabels, disposeMesh, gorgons, habitatTexture, heightTexture, marineSnow, posidoniaMaterials, seabedMaterial, setDiveMode, surfaceMaterial, tickWater, waterDomeMaterial } from './underwater';
 
 /** 'dive' : sous l'eau, à hauteur de plongeur. 'top' : la carte vue de dessus, pour tracer. */
 export type SceneView = 'dive' | 'top';
@@ -75,6 +75,8 @@ function Scene({ data, view, route, tracing, onAddPoint, followLeg, resetKey, on
   const snow = useMemo(() => marineSnow(), []);
   const fans = useMemo(() => gorgons(terrain), [terrain]);
   const rocks = useMemo(() => boulders(terrain), [terrain]);
+  const depthTags = useMemo(() => contourLabels(terrain), [terrain]);
+  useEffect(() => () => disposeLabels(depthTags), [depthTags]);
   const half = ((meta.size - 1) * meta.spacing) / 2;
   const habitat = useMemo(() => habitatTexture(terrain), [terrain]);
   const heights = useMemo(() => heightTexture(terrain), [terrain]);
@@ -110,13 +112,19 @@ function Scene({ data, view, route, tracing, onAddPoint, followLeg, resetKey, on
   const start = buoys[Math.min(buoy, buoys.length - 1)]!;
   const rovRef = useRef<RovState>(newRovState());
   const startRef = useRef<Pt | null>(null);
+  const askedRef = useRef<{ resetKey: number; followLeg: number | null } | null>(null);
 
   // Où va le ROV : à la bouée choisie (Recentrer y ramène), ou derrière le départ du segment suivi.
-  // Une autre bouée choisie : il y est posé d'un coup ; sinon il s'y rend.
+  // Une autre bouée choisie : il y est posé d'un coup ; sinon il s'y rend. Passer par la carte et
+  // revenir ne le déplace pas : il reprend là où on l'a laissé.
   useEffect(() => {
     if (!dive) return;
+    const asked = askedRef.current;
+    const same = rovRef.current.placed && startRef.current === start;
+    if (same && asked && asked.resetKey === resetKey && asked.followLeg === followLeg) return;
+    askedRef.current = { resetKey, followLeg };
     const goal = rovGoal(ground, start, route, followLeg);
-    if (rovRef.current.placed && startRef.current === start) rovRef.current.goal = goal;
+    if (same) rovRef.current.goal = goal;
     else Object.assign(rovRef.current, { pos: goal.pos.clone(), heading: goal.heading, speed: 0, yawRate: 0, vy: 0, goal: null, placed: true });
     startRef.current = start;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- relancé par la vue, Recentrer, le segment suivi et la bouée
@@ -175,6 +183,7 @@ function Scene({ data, view, route, tracing, onAddPoint, followLeg, resetKey, on
           <points ref={snowRef} geometry={snow.geometry} material={snow.material} frustumCulled={false} renderOrder={3} />
           {fans && <primitive object={fans} />}
           {rocks && <primitive object={rocks} />}
+          <primitive object={depthTags} />
           {meadow.map((m, i) => (
             <mesh key={i} geometry={geometry} material={m} renderOrder={1} />
           ))}

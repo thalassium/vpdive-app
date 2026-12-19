@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Minus, Plus } from 'lucide-react';
 import type { Pt, Terrain } from '../../lib/diveRoute';
 import type { Telemetry } from './pilot';
 
-/** Côté de la zone montrée autour du ROV, en mètres. */
-const VIEW = 120;
+/** Côtés possibles de la zone montrée autour du ROV, en mètres (boutons − / +) ; 160 au départ. */
+const VIEWS = [80, 160, 320] as const;
 
 // Mêmes couleurs de profondeur que la carte 3D (seabed() dans underwater.ts).
 const RAMP: [number, [number, number, number]][] = [
@@ -29,7 +30,7 @@ function depthColor(d: number): [number, number, number] {
 
 /**
  * Tout le site vu de dessus, nord en haut, un pixel par point de la grille : couleurs de profondeur,
- * relief ombré, isobathes tous les 10 m.
+ * relief ombré, isobathes blanches tous les 10 m (comme celles du fond en immersion).
  */
 function baseImage(t: Terrain): HTMLCanvasElement {
   const BASE = t.size;
@@ -55,10 +56,15 @@ function baseImage(t: Terrain): HTMLCanvasElement {
       const hy = (at(i, j - 1) ?? h) - (at(i, j + 1) ?? h);
       const shade = Math.max(0.55, Math.min(1.2, 0.9 + (-hx * 0.6 + hy * 0.6) / (2 * m)));
       let c: [number, number, number] = h >= 0 ? [0.74, 0.7, 0.63] : depthColor(-h);
-      const ring = Math.floor(h / 10) !== Math.floor((at(i + 1, j) ?? h) / 10) || Math.floor(h / 10) !== Math.floor((at(i, j + 1) ?? h) / 10);
-      if (h < 0 && ring) c = [c[0] * 0.65, c[1] * 0.65, c[2] * 0.65];
       // Fond approché (au-delà de la portée du lidar) : hachures claires.
       if (t.approx?.[j * BASE + i] && (i + j) % 6 < 3) c = [c[0] * 0.6 + 0.37, c[1] * 0.6 + 0.38, c[2] * 0.6 + 0.38];
+      // Isobathe tous les 10 m, sur 2 à 3 points de large pour rester visible une fois réduite.
+      const band = Math.floor(h / 10);
+      const ring = [at(i + 1, j), at(i - 1, j), at(i, j + 1), at(i, j - 1), at(i + 2, j), at(i, j + 2)].some((v) => v !== null && Math.floor(v / 10) !== band);
+      if (h < 0 && ring) {
+        img.data.set([255, 255, 255], o);
+        continue;
+      }
       img.data.set([c[0] * shade * 255, c[1] * shade * 255, c[2] * shade * 255], o);
     }
   }
@@ -87,6 +93,8 @@ export function Minimap({
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const base = useMemo(() => baseImage(terrain), [terrain]);
+  const [zoom, setZoom] = useState(1);
+  const VIEW = VIEWS[zoom]!;
 
   useEffect(() => {
     let raf = 0;
@@ -149,14 +157,36 @@ export function Minimap({
     };
     draw();
     return () => cancelAnimationFrame(raf);
-  }, [base, route, buoys, chosen, telemetry, terrain.size, terrain.spacing]);
+  }, [base, route, buoys, chosen, telemetry, terrain.size, terrain.spacing, VIEW]);
 
   return (
-    <button type="button" onClick={onOpen} aria-label="Ouvrir la carte" className="relative block w-[6.5rem] h-[6.5rem] sm:w-36 sm:h-36 overflow-hidden rounded-2xl border-2 border-white/90 shadow-card">
-      <canvas ref={canvasRef} className="w-full h-full block" />
-      <span aria-hidden className="absolute top-0.5 left-1/2 -translate-x-1/2 text-[0.6875rem] font-bold text-white [text-shadow:0_1px_2px_rgb(0_0_0/0.6)]">
-        N
-      </span>
-    </button>
+    <div className="relative w-[7.8rem] h-[7.8rem] sm:w-[10.8rem] sm:h-[10.8rem]">
+      <button type="button" onClick={onOpen} aria-label="Ouvrir la carte" className="relative block w-full h-full overflow-hidden rounded-2xl border-2 border-white/90 shadow-card">
+        <canvas ref={canvasRef} className="w-full h-full block" />
+        <span aria-hidden className="absolute top-0.5 left-1/2 -translate-x-1/2 text-[0.6875rem] font-bold text-white [text-shadow:0_1px_2px_rgb(0_0_0/0.6)]">
+          N
+        </span>
+      </button>
+      <div className="absolute bottom-1 left-1 flex rounded-full bg-surface/90 shadow-card">
+        <button
+          type="button"
+          aria-label="Dézoomer la mini-carte"
+          disabled={zoom === VIEWS.length - 1}
+          onClick={() => setZoom((z) => Math.min(VIEWS.length - 1, z + 1))}
+          className="grid place-items-center size-7 rounded-full text-brand disabled:opacity-35"
+        >
+          <Minus className="w-4 h-4" />
+        </button>
+        <button
+          type="button"
+          aria-label="Zoomer la mini-carte"
+          disabled={zoom === 0}
+          onClick={() => setZoom((z) => Math.max(0, z - 1))}
+          className="grid place-items-center size-7 rounded-full text-brand disabled:opacity-35"
+        >
+          <Plus className="w-4 h-4" />
+        </button>
+      </div>
+    </div>
   );
 }

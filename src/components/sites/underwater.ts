@@ -19,6 +19,9 @@ import {
   CanvasTexture,
   Color,
   DoubleSide,
+  Group,
+  Sprite,
+  SpriteMaterial,
   InstancedMesh,
   Matrix4,
   MeshBasicMaterial,
@@ -177,6 +180,13 @@ export function seabedMaterial() {
         float w = fwidth(f);
         return 1.0 - smoothstep(0.0, w * 1.5, abs(fract(f - 0.5) - 0.5));
       }
+      // Trait d'épaisseur fixe à l'écran (px pixels environ), lisible sur le plat comme sur les parois.
+      float contourPx(float h, float step, float px) {
+        float f = h / step;
+        float w = max(fwidth(f), 1e-4);
+        float dist = abs(fract(f - 0.5) - 0.5) / w;
+        return 1.0 - smoothstep(px * 0.5, px * 0.5 + 1.0, dist);
+      }
 
       // Relief fin (fissures, blocs) qui n'existe pas dans le maillage à 1 m : il bosselle la lumière.
       vec3 bump(vec3 n, float h) {
@@ -229,9 +239,9 @@ export function seabedMaterial() {
         float h2 = noise(vPos * 2.3);
         vec3 n = bump(n0, h1 * 1.4 + h2 * 0.3);
 
-        // Roche : grain, creux plus sombres, algues sur les faces tournées vers la lumière près de la surface.
+        // Pierre : grain, creux plus sombres, algues sur les faces tournées vers la lumière près de la surface.
         float grain = fbm(vPos * 1.3);
-        vec3 rock = mix(vec3(0.38, 0.36, 0.33), vec3(0.62, 0.59, 0.53), grain);
+        vec3 rock = mix(vec3(0.44, 0.43, 0.41), vec3(0.66, 0.65, 0.62), grain);
         rock *= 0.7 + 0.55 * smoothstep(0.3, 0.7, h1);
         vec3 algae = vec3(0.36, 0.38, 0.18) * (0.8 + 0.4 * grain);
         rock = mix(rock, algae, smoothstep(0.55, 0.95, n.y) * (1.0 - smoothstep(6.0, 18.0, d)) * 0.75);
@@ -243,28 +253,28 @@ export function seabedMaterial() {
         // Coralligène : sur les tombants profonds, ou là où la carte le place (encroûtements rose-violet,
         // taches rouges et jaunes).
         float corSlope = smoothstep(16.0, 26.0, d) * smoothstep(0.25, 0.55, slope);
-        float cor = mix(corSlope, max(corSlope * hab.g, hab.b * smoothstep(6.0, 14.0, d)), known);
+        float cor = mix(corSlope, max(corSlope * hab.g, hab.b * smoothstep(6.0, 14.0, d)), known) * 0.35;
         vec3 corCol = mix(vec3(0.58, 0.36, 0.43), vec3(0.42, 0.30, 0.47), noise(vPos * 0.8));
         // Taches sur un repère tourné et déformé : pas de carrés alignés sur la grille du bruit, vus de près.
         vec3 q = vec3(vPos.x * 0.8 - vPos.z * 0.6, vPos.y, vPos.x * 0.6 + vPos.z * 0.8);
         q += noise(q * 0.7) * 1.5;
         corCol = mix(corCol, vec3(0.80, 0.20, 0.14), smoothstep(0.74, 0.84, noise(q * 2.6)));
         corCol = mix(corCol, vec3(0.88, 0.70, 0.22), smoothstep(0.8, 0.9, noise(q * 3.9 + 13.0)));
-        rock = mix(rock, corCol, cor * 0.85);
+        rock = mix(rock, corCol, cor);
 
         // Fonds plats : sable ridé, ou herbier de posidonie par taches entre 3 et 30 m.
         vec3 sand = vec3(0.86, 0.80, 0.66) * (0.88 + 0.2 * noise(vPos * vec3(3.0, 0.5, 3.0)));
         sand *= 0.93 + 0.07 * sin(vPos.x * 2.2 + vPos.z * 0.8 + noise(vPos * 0.3) * 6.0);
         float meadow = hab.r;
         vec3 posi = mix(vec3(0.09, 0.16, 0.07), vec3(0.21, 0.30, 0.12), noise(vPos * vec3(7.0, 1.0, 7.0)));
-        vec3 soft = mix(sand, posi, meadow);
-        float steep = smoothstep(0.12, 0.32, slope);
-        // Cartographié : la roche là où la carte la met ; ailleurs, seules les fortes pentes hors herbier.
-        float rocky = mix(steep, max(hab.g, steep * (1.0 - hab.r) * 0.6), known);
+        vec3 soft = mix(sand, posi, meadow * 0.8);
+        // Couleurs de base lisibles : le plat en sable, les pentes en pierre (le relief seul en décide) ;
+        // la carte des fonds ne fait que teinter (herbier, coralligène) et poser blocs et gorgones.
+        float rocky = smoothstep(0.14, 0.36, slope);
         vec3 albedo = mix(soft, rock, rocky);
+        // Les taches de coralligène se lisent aussi sur le plat, discrètement.
+        albedo = mix(albedo, corCol, hab.b * known * 0.25 * (1.0 - rocky));
         if (vPos.y > 0.0) albedo = mix(vec3(0.62, 0.58, 0.52), vec3(0.78, 0.74, 0.67), grain);
-        // Fond approché et non cartographié : la forme du relief, sans habillage.
-        albedo = mix(albedo, vec3(0.56, 0.54, 0.5) * (0.85 + 0.25 * grain), (1.0 - vSurveyed) * (1.0 - known));
 
         // La lumière vient de la surface et s'éteint avec la profondeur, le rouge en premier.
         // Soleil un peu rasant (nord-ouest) pour que le relief se lise ; ombre douce des creux.
@@ -276,11 +286,11 @@ export function seabedMaterial() {
         float cavity = 0.55 + 0.45 * smoothstep(0.25, 0.7, h1);
         float ca = caustic(vPos.xz * 0.16, uTime * 0.45) * max(n.y, 0.0) * exp(-d / 8.0);
         vec3 lit = albedo * down * (amb + diff * 1.15) * cavity + vec3(0.8, 0.95, 1.0) * ca * 0.3;
-        // Isobathes discrètes tous les 5 m (plus marquées tous les 10 m), pour lire la profondeur.
+        // Isobathes blanches tous les 5 m (un peu plus épaisses tous les 10 m), cotées par des étiquettes.
         if (vPos.y < 0.0) {
-          float minor = contour(vPos.y, 5.0);
-          float major = contour(vPos.y, 10.0);
-          lit = mix(lit, vec3(0.95, 0.98, 1.0), max(minor * 0.22, major * 0.45));
+          float minor = contourPx(vPos.y, 5.0, 2.5);
+          float major = contourPx(vPos.y, 10.0, 3.5);
+          lit = mix(lit, vec3(1.0), max(minor * 0.75, major * 0.9));
         }
         return underwater(lit, length(vPos - uCam));
       }
@@ -800,4 +810,89 @@ export function tickWater(
     else waterColor(depth, m.fog.color, true);
   }
   m.dome3d?.position.copy(cam);
+}
+
+/* ---------- Cotes des isobathes en immersion ---------- */
+
+/**
+ * Des points sur chaque isobathe de `step` mètres, espacés d'au moins `gap` mètres sur une même
+ * courbe (et de 10 m de toute autre cote), en coordonnées du site (x est, y nord).
+ */
+export function contourLabelSpots(t: Terrain, step = 5, gap = 45, max = 400): { depth: number; x: number; y: number; z: number }[] {
+  const half = ((t.size - 1) * t.spacing) / 2;
+  const spots: { depth: number; x: number; y: number; z: number }[] = [];
+  const stride = 2;
+  const far = (x: number, y: number, depth: number) =>
+    spots.every((s) => {
+      const d2 = (s.x - x) ** 2 + (s.y - y) ** 2;
+      return d2 > (s.depth === depth ? gap * gap : 100);
+    });
+  for (let row = 0; row + stride < t.size && spots.length < max; row += stride) {
+    for (let col = 0; col + stride < t.size && spots.length < max; col += stride) {
+      const h0 = t.heights[row * t.size + col]!;
+      // Vers l'est puis vers le sud : les courbes de toutes orientations sont croisées.
+      for (const [dr, dc] of [[0, stride], [stride, 0]] as const) {
+        const h1 = t.heights[(row + dr) * t.size + col + dc]!;
+        if (Number.isNaN(h0) || Number.isNaN(h1) || Math.max(h0, h1) >= 0) continue;
+        const lo = Math.min(h0, h1);
+        const hi = Math.max(h0, h1);
+        for (let level = Math.ceil(lo / step) * step; level < hi; level += step) {
+          if (level >= 0) continue;
+          const k = (level - h0) / (h1 - h0);
+          const x = (col + k * dc) * t.spacing - half;
+          const y = half - (row + k * dr) * t.spacing;
+          if (far(x, y, -level)) spots.push({ depth: -level, x, y, z: level });
+        }
+      }
+    }
+  }
+  return spots;
+}
+
+function labelTexture(text: string): CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 96;
+  const ctx = c.getContext('2d')!;
+  ctx.font = '700 64px Inter, system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 12;
+  ctx.strokeStyle = 'rgba(1, 35, 98, 0.85)';
+  ctx.strokeText(text, 128, 50);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText(text, 128, 50);
+  const tex = new CanvasTexture(c);
+  tex.colorSpace = SRGBColorSpace;
+  return tex;
+}
+
+/** Les cotes (« 20 m ») posées sur les isobathes blanches du fond, un peu au-dessus de la ligne. */
+export function contourLabels(t: Terrain): Group {
+  const group = new Group();
+  const materials = new Map<number, SpriteMaterial>();
+  for (const s of contourLabelSpots(t)) {
+    let mat = materials.get(s.depth);
+    if (!mat) {
+      mat = new SpriteMaterial({ map: labelTexture(`${s.depth} m`), transparent: true, depthWrite: false, fog: true });
+      materials.set(s.depth, mat);
+    }
+    const sprite = new Sprite(mat);
+    sprite.position.set(s.x, s.z + 1.1, -s.y);
+    sprite.scale.set(3.2, 1.2, 1);
+    group.add(sprite);
+  }
+  return group;
+}
+
+export function disposeLabels(group: Group) {
+  const seen = new Set<SpriteMaterial>();
+  group.traverse((o) => {
+    if (o instanceof Sprite && !seen.has(o.material)) {
+      seen.add(o.material);
+      o.material.map?.dispose();
+      o.material.dispose();
+    }
+  });
 }
