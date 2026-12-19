@@ -4922,6 +4922,25 @@
     ]
    }
   },
+  "/api/admin/textile/module/pilot-clubs": {
+   "put": {
+    "operationId": "adminSetModulePilotClubs",
+    "responses": {
+     "default": {
+      "description": ""
+     }
+    },
+    "security": [
+     {
+      "Bearer": []
+     }
+    ],
+    "summary": "Remplacer la liste des clubs pilotes (module ouvert entièrement pour eux au niveau « Clubs pilotes »), journalisé",
+    "tags": [
+     "Admin — Clubs et supervision"
+    ]
+   }
+  },
   "/api/admin/textile/module/retained-sends": {
    "get": {
     "operationId": "adminListRetainedSends",
