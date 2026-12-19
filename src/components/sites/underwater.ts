@@ -458,8 +458,8 @@ function gorgonTexture() {
 
 /**
  * Les gorgones : sur les tombants (pente > 40°) entre 22 et 45 m, un éventail tous les 2 m environ,
- * planté perpendiculairement à la paroi ; et sur le coralligène de la carte des fonds, même là où le
- * relief est approché (trop lisse pour montrer la paroi). Pas sur le sable ni l'herbier cartographiés.
+ * planté perpendiculairement à la paroi (tombants redressés compris) ; et sur le coralligène de la
+ * carte des fonds, même là où le relief approché est trop lisse pour montrer la paroi. Pas sur le sable ni l'herbier cartographiés.
  * Un seul maillage pour toutes (instances).
  */
 export function gorgons(t: Terrain, maxCount = 3500): InstancedMesh | null {
@@ -474,7 +474,8 @@ export function gorgons(t: Terrain, maxCount = 3500): InstancedMesh | null {
       const kind = t.habitat?.[k] ?? HABITAT.none;
       const mapped = kind === HABITAT.coralligenous && h < -12 && h > -60;
       if (Number.isNaN(h) || kind === HABITAT.sediment || kind === HABITAT.posidonia) continue;
-      if (!mapped && (t.approx?.[k] || h > -22 || h < -45)) continue;
+      // Le relief approché compte aussi : il porte les tombants redressés (pente forte exigée plus bas).
+      if (!mapped && (h > -22 || h < -45)) continue;
       const e = t.heights[row * t.size + col + 1]!;
       const w = t.heights[row * t.size + col - 1]!;
       const so = t.heights[(row + 1) * t.size + col]!;

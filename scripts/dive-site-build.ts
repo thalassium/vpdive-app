@@ -132,6 +132,15 @@ const REACH = 150;
  * en cible. Le bord du lidar, dense, garde 2 m pour se raccorder sans marche.
  */
 const SOUNDING_CORE = 15;
+/** Sur combien de mètres vers l'intérieur du lidar on mesure la pente au bord. */
+const EDGE_RUN = 6;
+/** Pente prolongée au-delà du bord (tangente) : au moins 35°, au plus 70°. */
+const WALL_MIN = 0.7;
+const WALL_MAX = 2.75;
+/** Tombants redressés : entre ces profondeurs, d'au moins CLIFF_MIN mètres de haut. */
+const CLIFF_TOP = 15;
+const CLIFF_BOTTOM = 50;
+const CLIFF_MIN = 6;
 
 /** La grille EMODnet (moyenne, en mètres, négative sous la mer) autour du site, échantillonnée en bilinéaire. */
 async function emodnet(site: DiveSite): Promise<(lon: number, lat: number) => number> {
@@ -221,39 +230,71 @@ interface Sounding {
 }
 
 /**
- * Comble les trous du lidar. Points d'appui : le bord du lidar (son altitude exacte, un point tous les
- * 8 m environ, pour ne pas écraser les sondes) et les sondes des levés du Shom tombées dans le trou.
- * Chaque point comblé prend la grille grossière, corrigée de l'écart (point d'appui − grille) des
- * points d'appui à moins de REACH mètres, pondéré par l'inverse du carré de la distance ; la grille
- * pèse comme un point d'appui à BLEND mètres : loin de toute mesure, on retrouve la grille.
+ * Comble les trous du lidar, en deux champs :
+ *
+ * - le raccord : la grille grossière corrigée de l'écart (point d'appui − grille) des points d'appui à
+ *   moins de REACH mètres, pondéré par l'inverse du carré de la distance ; points d'appui : le bord du
+ *   lidar (un point tous les 8 m) et les sondes des levés du Shom ; la grille pèse comme un point à
+ *   BLEND mètres. Loin de toute mesure, on retrouve la grille.
+ * - le fond : la même chose sans le bord du lidar (grille et sondes seules).
+ *
+ * Le lidar s'arrête souvent en haut d'un tombant (le fond y descend trop vite pour lui). Là où le fond
+ * est nettement plus bas que le bord, le raccord en ferait une rampe douce : on prolonge plutôt la pente
+ * mesurée au bord (au moins WALL_MIN) jusqu'au fond, puis on suit le fond. Ailleurs, le raccord.
  * Renvoie le masque des points comblés.
  */
 function fillGaps(grid: Int16Array, size: number, coarse: Float32Array, soundings: Sounding[]): Uint8Array {
   const n = size * size;
   const approx = new Uint8Array(n);
   for (let k = 0; k < n; k++) if (grid[k] === NO_DATA) approx[k] = 1;
-  const ctrl: { c: number; r: number; off: number; core2: number }[] = [];
-  const taken = new Set<number>();
-  for (let k = 0; k < n; k++) {
-    if (approx[k]) continue;
+  const h = (k: number) => grid[k]! / 100;
+  const isEdge = (k: number) => {
+    if (approx[k]) return false;
     const r = Math.floor(k / size);
     const c = k % size;
-    const touches = (c > 0 && approx[k - 1]) || (c < size - 1 && approx[k + 1]) || (r > 0 && approx[k - size]) || (r < size - 1 && approx[k + size]);
-    const bin = Math.floor(r / 8) * size + Math.floor(c / 8);
-    if (!touches || taken.has(bin)) continue;
-    taken.add(bin);
-    ctrl.push({ c, r, off: grid[k]! / 100 - coarse[k]!, core2: 4 });
+    return !!((c > 0 && approx[k - 1]) || (c < size - 1 && approx[k + 1]) || (r > 0 && approx[k - size]) || (r < size - 1 && approx[k + size]));
+  };
+
+  // Pente du lidar au bord : la plus forte descente moyenne sur EDGE_RUN mètres vers l'intérieur.
+  const edgeSlope = new Float32Array(n);
+  const edges: number[] = [];
+  for (let k = 0; k < n; k++) {
+    if (!isEdge(k)) continue;
+    edges.push(k);
+    const r = Math.floor(k / size);
+    const c = k % size;
+    let best = 0;
+    for (const [dr, dc] of [[0, 1], [0, -1], [1, 0], [-1, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]] as const) {
+      const step = Math.hypot(dr, dc);
+      const rr = r + dr * EDGE_RUN;
+      const cc = c + dc * EDGE_RUN;
+      if (rr < 0 || cc < 0 || rr >= size || cc >= size) continue;
+      const kk = rr * size + cc;
+      if (approx[kk]) continue;
+      best = Math.max(best, (h(kk) - h(k)) / (step * EDGE_RUN));
+    }
+    edgeSlope[k] = best;
   }
+
+  const ctrlEdge: { c: number; r: number; off: number; core2: number }[] = [];
+  const taken = new Set<number>();
+  for (const k of edges) {
+    const r = Math.floor(k / size);
+    const c = k % size;
+    const bin = Math.floor(r / 8) * size + Math.floor(c / 8);
+    if (taken.has(bin)) continue;
+    taken.add(bin);
+    ctrlEdge.push({ c, r, off: h(k) - coarse[k]!, core2: 4 });
+  }
+  const ctrlSound: typeof ctrlEdge = [];
   for (const s of soundings) {
     const k = s.r * size + s.c;
-    if (approx[k]) ctrl.push({ c: s.c, r: s.r, off: s.h - coarse[k]!, core2: SOUNDING_CORE ** 2 });
+    if (approx[k]) ctrlSound.push({ c: s.c, r: s.r, off: s.h - coarse[k]!, core2: SOUNDING_CORE ** 2 });
   }
-  const w0 = 1 / (BLEND * BLEND);
-  for (let k = 0; k < n; k++) {
-    if (!approx[k]) continue;
+  const idw = (k: number, ctrl: typeof ctrlEdge) => {
     const r = Math.floor(k / size);
     const c = k % size;
-    let sw = w0;
+    let sw = 1 / (BLEND * BLEND);
     let so = 0;
     for (const p of ctrl) {
       const d2 = (p.c - c) ** 2 + (p.r - r) ** 2;
@@ -262,9 +303,184 @@ function fillGaps(grid: Int16Array, size: number, coarse: Float32Array, sounding
       sw += w;
       so += w * p.off;
     }
-    grid[k] = Math.round((coarse[k]! + so / sw) * 100);
+    return coarse[k]! + so / sw;
+  };
+
+  const ctrlAll = ctrlEdge.concat(ctrlSound);
+
+  // Bord du lidar le plus proche de chaque point (propagation en deux passes, distance euclidienne).
+  const src = new Int32Array(n).fill(-1);
+  const dist = new Float32Array(n).fill(Infinity);
+  for (const k of edges) {
+    src[k] = k;
+    dist[k] = 0;
   }
+  const relax = (k: number, kk: number) => {
+    const s = src[kk]!;
+    if (s < 0) return;
+    const d = Math.hypot(Math.floor(k / size) - Math.floor(s / size), (k % size) - (s % size));
+    if (d < dist[k]!) {
+      dist[k] = d;
+      src[k] = s;
+    }
+  };
+  for (let r = 0; r < size; r++) {
+    for (let c = 0; c < size; c++) {
+      const k = r * size + c;
+      if (c > 0) relax(k, k - 1);
+      if (r > 0) {
+        relax(k, k - size);
+        if (c > 0) relax(k, k - size - 1);
+        if (c < size - 1) relax(k, k - size + 1);
+      }
+    }
+  }
+  for (let r = size - 1; r >= 0; r--) {
+    for (let c = size - 1; c >= 0; c--) {
+      const k = r * size + c;
+      if (c < size - 1) relax(k, k + 1);
+      if (r < size - 1) {
+        relax(k, k + size);
+        if (c < size - 1) relax(k, k + size + 1);
+        if (c > 0) relax(k, k + size - 1);
+      }
+    }
+  }
+
+  for (let k = 0; k < n; k++) {
+    if (!approx[k]) continue;
+    const joint = idw(k, ctrlAll);
+    const e = src[k]!;
+    if (e < 0 || dist[k]! > REACH) {
+      grid[k] = Math.round(joint * 100);
+      continue;
+    }
+    const floor = idw(k, ctrlSound);
+    const top = h(e);
+    // Un tombant seulement si le fond est nettement sous le bord du lidar.
+    const drop = smoothstepJs(1, 4, top - floor);
+    const wall = top - Math.max(WALL_MIN, Math.min(WALL_MAX, edgeSlope[e]!)) * dist[k]!;
+    const cliff = softMax(wall, floor, 1.5);
+    grid[k] = Math.round((joint + (cliff - joint) * drop) * 100);
+  }
+  // Le bord du lidar le plus proche change d'un point à l'autre : un léger lissage efface les coutures.
+  const filled = new Float32Array(n);
+  for (let k = 0; k < n; k++) filled[k] = h(k);
+  const soft = boxBlur(boxBlur(filled, size, 3), size, 3);
+  for (let k = 0; k < n; k++) if (approx[k] && dist[k]! > 2) grid[k] = Math.round(soft[k]! * 100);
   return approx;
+}
+
+function smoothstepJs(a: number, b: number, x: number) {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+}
+
+/** Maximum adouci sur k mètres : le pied du tombant s'arrondit au lieu de faire un angle vif. */
+function softMax(a: number, b: number, k: number) {
+  const t = Math.min(1, Math.max(0, 0.5 + (a - b) / (2 * k)));
+  return b + (a - b) * t + k * t * (1 - t);
+}
+
+/**
+ * Redresse les tombants. Une paroi presque verticale renvoie peu d'échos au lidar : la grille du Shom
+ * (et le comblement au-delà) relient alors le haut et le pied par une rampe. Là où une pente moyenne
+ * sépare un replat au-dessus et un fond plus plat en dessous (au moins CLIFF_MIN mètres d'écart, entre
+ * CLIFF_TOP et CLIFF_BOTTOM de fond), la rampe devient replat, paroi (≈ 70°) à mi-hauteur, puis fond :
+ * la paroi suit la courbe de niveau du milieu de la rampe. Seules les rampes du lidar sont repérées.
+ * Renvoie le masque des points modifiés.
+ */
+function sharpenCliffs(grid: Int16Array, size: number, approx: Uint8Array): Uint8Array {
+  const n = size * size;
+  const h = new Float32Array(n);
+  for (let k = 0; k < n; k++) h[k] = grid[k]! / 100;
+  // Relief lissé sur 5 m pour la pente et sa direction (la grille de 1 m est bruitée).
+  const sm = boxBlur(h, size, 2);
+  const at = (a: Float32Array, r: number, c: number) => a[Math.min(size - 1, Math.max(0, Math.round(r))) * size + Math.min(size - 1, Math.max(0, Math.round(c)))]!;
+  const grad = (r: number, c: number) => {
+    const gx = (at(sm, r, c + 2) - at(sm, r, c - 2)) / 4;
+    const gy = (at(sm, r + 2, c) - at(sm, r - 2, c)) / 4;
+    return { gx, gy, s: Math.hypot(gx, gy) };
+  };
+  // Haut et pied estimés point par point, puis lissés sur une dizaine de mètres : la paroi reste continue.
+  const topV = new Float32Array(n);
+  const botV = new Float32Array(n);
+  const valid = new Float32Array(n);
+  for (let r = 3; r < size - 3; r++) {
+    for (let c = 3; c < size - 3; c++) {
+      const k = r * size + c;
+      const d = -h[k]!;
+      // Les rampes du lidar seulement : le relief comblé n'a pas la finesse pour placer une paroi.
+      if (approx[k] || d < CLIFF_TOP || d > CLIFF_BOTTOM) continue;
+      const { gx, gy, s } = grad(r, c);
+      if (s < 0.3 || s > 1.6) continue;
+      // Vers le haut (sens du gradient) jusqu'au replat, vers le bas jusqu'au fond plus plat.
+      const ux = gx / s;
+      const uy = gy / s;
+      let top = NaN;
+      let bottom = NaN;
+      for (let t = 3; t <= 30 && Number.isNaN(top); t++) if (grad(r + uy * t, c + ux * t).s < 0.45 * s) top = at(sm, r + uy * t, c + ux * t);
+      for (let t = 3; t <= 30 && Number.isNaN(bottom); t++) if (grad(r - uy * t, c - ux * t).s < 0.45 * s) bottom = at(sm, r - uy * t, c - ux * t);
+      if (Number.isNaN(top) || Number.isNaN(bottom) || top - bottom < CLIFF_MIN || -bottom > CLIFF_BOTTOM + 15) continue;
+      topV[k] = top;
+      botV[k] = bottom;
+      valid[k] = 1;
+    }
+  }
+  const vB = boxBlur(boxBlur(valid, size, 5), size, 5);
+  const tB = boxBlur(boxBlur(topV, size, 5), size, 5);
+  const bB = boxBlur(boxBlur(botV, size, 5), size, 5);
+
+  const out = new Float32Array(h);
+  const changed = new Uint8Array(n);
+  for (let k = 0; k < n; k++) {
+    if (vB[k]! < 0.05) continue;
+    const top = tB[k]! / vB[k]!;
+    const bottom = bB[k]! / vB[k]!;
+    const drop = top - bottom;
+    const hk = h[k]!;
+    if (drop < CLIFF_MIN || hk > top || hk < bottom) continue;
+    // Bande de hauteur de la paroi : sa largeur au sol vaut ≈ 0,36 × la hauteur (70°).
+    const s = Math.max(0.3, grad(Math.floor(k / size), k % size).s);
+    const mid = (top + bottom) / 2;
+    const half = Math.max(0.5, 0.18 * s * drop);
+    const t = Math.min(1, Math.max(0, (hk - (mid - half)) / (2 * half)));
+    const cliff = bottom + drop * t * t * (3 - 2 * t);
+    const w = Math.min(1, vB[k]! * 3) * Math.min(1, (drop - CLIFF_MIN) / 4);
+    out[k] = hk + (cliff - hk) * w;
+    if (Math.abs(out[k]! - hk) > 0.3) changed[k] = 1;
+  }
+  for (let k = 0; k < n; k++) grid[k] = Math.round(out[k]! * 100);
+  return changed;
+}
+
+/** Moyenne glissante carrée de rayon r, en deux passes séparables. */
+function boxBlur(a: Float32Array, size: number, r: number): Float32Array {
+  const tmp = new Float32Array(a.length);
+  const res = new Float32Array(a.length);
+  for (let row = 0; row < size; row++) {
+    for (let c = 0; c < size; c++) {
+      let s = 0;
+      let m = 0;
+      for (let j = Math.max(0, c - r); j <= Math.min(size - 1, c + r); j++) {
+        s += a[row * size + j]!;
+        m++;
+      }
+      tmp[row * size + c] = s / m;
+    }
+  }
+  for (let row = 0; row < size; row++) {
+    for (let c = 0; c < size; c++) {
+      let s = 0;
+      let m = 0;
+      for (let j = Math.max(0, row - r); j <= Math.min(size - 1, row + r); j++) {
+        s += tmp[j * size + c]!;
+        m++;
+      }
+      res[row * size + c] = s / m;
+    }
+  }
+  return res;
 }
 
 /**
@@ -414,6 +630,13 @@ async function build(site: DiveSite) {
   const soundings = readSoundings(grid, SIZE, toCell);
   for (const u of soundings.used) console.log(`Levé ${u}`);
   const approx = fillGaps(grid, SIZE, coarse, soundings.list);
+  const cliffs = sharpenCliffs(grid, SIZE, approx);
+  let reshaped = 0;
+  for (let k = 0; k < cliffs.length; k++) {
+    if (cliffs[k] && !approx[k]) reshaped++;
+    if (cliffs[k]) approx[k] = 1;
+  }
+  console.log(`Tombants redressés : ${reshaped} m² de lidar.`);
   const habitat = await habitats(site, SIZE, minX, maxY);
   if (habitat) {
     const counts = [0, 0, 0, 0, 0];
