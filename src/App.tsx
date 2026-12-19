@@ -149,14 +149,14 @@ function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { ses
     { icon: <GraduationCap className="w-4 h-4" />, label: 'Cours', onClick: () => goTo('cours') },
     { icon: <MapPin className="w-4 h-4" />, label: 'Sites de plongée', onClick: () => goTo('sites') },
     // Une liste d'inscrits illisible : on ne sait pas si le membre est DP, on le dit ici.
-    ...(dpUnchecked ? [{ icon: <RefreshCw className="w-4 h-4" />, label: `${DP_SCAN_FAILED}, réessayer`, group: manage, onClick: retryDp }] : []),
+    ...(dpUnchecked ? [{ icon: <RefreshCw className="w-4 h-4" />, label: `${DP_SCAN_FAILED}, réessayer`, group: manage, captain: true, onClick: retryDp }] : []),
     ...(canDp
       ? [
-          { icon: <ClipboardList className="w-4 h-4" />, label: 'DP', hint: 'Palanquées et fiches de sécurité', group: manage, onClick: () => setPanel('dp') },
-          { icon: <Wind className="w-4 h-4" />, label: 'Météo', hint: 'Vent, rafales, vagues, houle', group: manage, onClick: () => setPanel('weather') },
+          { icon: <ClipboardList className="w-4 h-4" />, label: 'DP', hint: 'Palanquées et fiches de sécurité', group: manage, captain: true, onClick: () => setPanel('dp') },
+          { icon: <Wind className="w-4 h-4" />, label: 'Météo', hint: 'Vent, rafales, vagues, houle', group: manage, captain: true, onClick: () => setPanel('weather') },
         ]
       : []),
-    ...(isAdmin ? [{ icon: <Package className="w-4 h-4" />, label: 'Matériel', hint: 'Gilets, combinaisons, bouteilles', group: manage, onClick: () => setPanel('material') }] : []),
+    ...(isAdmin ? [{ icon: <Package className="w-4 h-4" />, label: 'Matériel', hint: 'Gilets, combinaisons, bouteilles', group: manage, captain: true, onClick: () => setPanel('material') }] : []),
   ];
   const diveActive = isDiveScreen(tab) || panel === 'dp' || panel === 'weather' || panel === 'material';
   // Fiches de suivi de formation : admins et super-admins seulement (menu Admin), comme le serveur.

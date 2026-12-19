@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode, type Ref } from 'react';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, ShipWheel } from 'lucide-react';
 import { MENU_ITEM_CLS, menuKeys } from './menuKeys';
 import { usePopover } from '../hooks/usePopover';
 
@@ -9,16 +9,18 @@ export interface HeaderMenuItem {
   hint?: string;
   /** Section du menu : les éléments qui se suivent avec la même section sont réunis sous son intertitre. */
   group?: string;
+  /** Réservé aux admins (et au DP d'une sortie) : barre du capitaine et couleur dorée. */
+  captain?: boolean;
   onClick: () => void;
 }
 
 /** Les éléments à la suite, réunis par section. */
 function sections(items: HeaderMenuItem[]) {
-  const out: { group?: string; items: HeaderMenuItem[] }[] = [];
+  const out: { group?: string; captain?: boolean; items: HeaderMenuItem[] }[] = [];
   for (const it of items) {
     const last = out.at(-1);
     if (last && last.group === it.group) last.items.push(it);
-    else out.push({ group: it.group, items: [it] });
+    else out.push({ group: it.group, captain: it.captain, items: [it] });
   }
   return out;
 }
@@ -114,13 +116,14 @@ export function MenuList({
       {sections(items).map((s, i) => (
         <div key={s.group ?? i} role={s.group ? 'group' : undefined} aria-label={s.group} className={i > 0 ? 'mt-1 border-t border-line pt-1' : undefined}>
           {s.group && (
-            <p aria-hidden className="label px-4 pt-1.5 pb-1">
+            <p aria-hidden className={`px-4 pt-1.5 pb-1 ${s.captain ? 'flex items-center gap-1.5 text-sm font-semibold text-captain' : 'label'}`}>
+              {s.captain && <ShipWheel className="w-3.5 h-3.5 shrink-0" />}
               {s.group}
             </p>
           )}
           {s.items.map((it) => (
             <button key={it.label} type="button" role="menuitem" tabIndex={-1} onClick={() => onPick(it)} className={`${MENU_ITEM_CLS} text-ink`}>
-              <span className="text-brand shrink-0">{it.icon}</span>
+              <span className={`${it.captain ? 'text-captain' : 'text-brand'} shrink-0`}>{it.icon}</span>
               <span className="min-w-0">
                 <span className="block">{it.label}</span>
                 {it.hint && <span className="block text-sm text-muted">{it.hint}</span>}

@@ -126,6 +126,8 @@
   --color-on-pink: #012362;
   --color-green: #2cb763;
   --color-gorgon: #0c8aa3;
+  /* Menus réservés (admins, DP d'une sortie) : galon doré du capitaine. */
+  --color-captain: #8c6100;
 
   --animate-fade: fade 0.2s ease-out both;
   --animate-sheet: sheet 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both;
