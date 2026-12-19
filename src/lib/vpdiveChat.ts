@@ -130,6 +130,58 @@ export function parseThread(body: unknown, me: ChatMember, pictureUrl: (path: st
   };
 }
 
+/** Préfixe des conversations de groupe (sections VPDive) dans l'appli : « group:<jeton> ». */
+export const GROUP_PREFIX = 'group:';
+
+/**
+ * Fil d'une conversation de groupe (section VPDive) : /messaging/conversation/group/<jeton>,
+ * et ses membres (/messaging/groups/<jeton>/members : fullname, socket, avatar).
+ * Les membres y sont repérés par leur socket. L'auteur d'un message est lu dans
+ * les champs que VPDive est susceptible d'employer (socket, user, author, fullname).
+ */
+export function parseGroupThread(body: unknown, membersBody: unknown, me: ChatMember, pictureUrl: (path: string) => string): ChatThread {
+  const o = dataOf(body);
+  const members: ChatMember[] = listOf(dataOf(membersBody).members).map((m) => ({
+    uct: m.me === true ? me.uct : str(m.socket) || str(m.fullname),
+    name: m.me === true ? me.name : str(m.fullname),
+    picture: str(m.avatar) ? pictureUrl(str(m.avatar)) : '',
+  }));
+  if (!members.some((m) => m.uct === me.uct)) members.push(me);
+  const authorOf = (m: Json): string => {
+    if (m.own === true) return me.uct;
+    const who = obj(m.user) ?? obj(m.author) ?? obj(m.sender) ?? {};
+    const socket = str(m.socket) || str(who.socket) || str(who.token);
+    const name = str(m.fullname) || str(m.author_name) || str(who.fullname) || str(who.name);
+    const known = members.find((x) => (socket && x.uct === socket) || (name && x.name === name));
+    if (known) return known.uct;
+    const key = socket || name || 'inconnu';
+    members.push({ uct: key, name: name || 'Membre', picture: str(m.avatar) ? pictureUrl(str(m.avatar)) : '' });
+    return key;
+  };
+  const messages = listOf(o.items)
+    .filter((m) => (m.kind === undefined || m.kind === 'message') && m.deleted !== true)
+    .map((m): ChatMessage & { ts: number } => {
+      const files = Array.isArray(m.files) ? m.files.length : 0;
+      const text = htmlToText(str(m.text)) || (files ? `📎 ${files > 1 ? `${files} pièces jointes` : 'pièce jointe'}` : '');
+      const at = isoOf(m.timestamp, m.date);
+      return { id: str(m.token) || at, from: authorOf(m), text, at, ts: Number(m.timestamp) || 0 };
+    })
+    .sort((a, b) => a.ts - b.ts)
+    .map(({ ts: _ts, ...m }) => m);
+  const last = messages[messages.length - 1] ?? null;
+  return {
+    id: `${GROUP_PREFIX}${str(o.token) || str(o.group_token)}`,
+    kind: 'group',
+    title: str(o.title),
+    members,
+    last,
+    unread: false,
+    updatedAt: last?.at ?? '',
+    messages,
+    canRespond: o.can_respond !== false && o.is_close !== true && o.is_member !== false,
+  };
+}
+
 /**
  * Nombre de conversations non lues : { data: { messages, groups } } de
  * /messaging/counters. Seules les conversations à deux comptent : l'écran

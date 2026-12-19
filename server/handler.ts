@@ -79,6 +79,8 @@
  *   club:<id>:brevet-map             correspondance des brevets
  *   club:<id>:fiche:<fiche>          fiche de suivi de formation d'un élève [3 ans après le dernier enregistrement]
  *   club:<id>:fiches                 résumé de chaque fiche de suivi (liste, séances à remplir, qui la voit)
+ *   club:<id>:club-events, groups, calendar-feeds, ical-token:*, my-outings:*, ical:*
+ *                                    agenda participatif et groupes de travail (server/communityRoutes.ts)
  *   santa:*                          Secret Santa (server/santa.ts) [120 jours]
  *   <clé>:lock                      verrou le temps d'une lecture-modification-écriture
  *   app:helloasso-token              jeton HelloAsso en cours [le temps de sa validité]
@@ -107,6 +109,8 @@ import {
   type FicheSession,
   type OutingSession,
 } from './training.js';
+
+import { communityAction, icalFeed } from './communityRoutes.js';
 
 export { acquireLock };
 
@@ -530,6 +534,8 @@ export interface Deps {
   identify(request: Request): Promise<Caller>;
   isDpOf(caller: Caller, eventToken: string): Promise<boolean>;
   store(): Store;
+  /** Lecture d'un agenda importé (iCal) ; par défaut, en ligne. */
+  fetchFeed?: (url: string) => Promise<string>;
 }
 
 export const handle = (request: Request): Promise<Response> => handleWith(request, { identify, isDpOf, store: getStore });
@@ -548,6 +554,9 @@ export async function handleWith(request: Request, deps: Deps): Promise<Response
       if (text.length > 20_000) throw new HttpError(413, 'Demande trop grosse.');
       return json(await santa(deps.store(), parseBody(text)));
     }
+
+    // Flux « Mes événements » : public, lu par Google Agenda ou l'iPhone avec le jeton secret du membre.
+    if (action === 'ical' && request.method === 'GET') return await icalFeed(withRetention(deps.store()), url.searchParams.get('t') ?? '', url.origin);
 
     const caller = await deps.identify(request);
 
@@ -603,6 +612,10 @@ export async function handleWith(request: Request, deps: Deps): Promise<Response
     if (action === 'me' && request.method === 'GET') {
       return json({ id: caller.id, uct: caller.uct, email: caller.email, name: caller.name, vpdiveAdmin: caller.vpdiveAdmin, role });
     }
+
+    // Agenda participatif, groupes de travail, agendas importés (server/communityRoutes.ts).
+    const community = await communityAction(action ?? '', { request, url, store, caller, role, updateShared, parseBody, fetchFeed: deps.fetchFeed });
+    if (community) return community;
 
     if (action === 'roles' && request.method === 'GET') {
       if (role === 'member') throw new HttpError(403, 'Réservé aux admins.');

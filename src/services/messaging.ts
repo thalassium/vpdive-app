@@ -6,6 +6,8 @@ import {
   oldestShown,
   parseConversations,
   parseThread,
+  parseGroupThread,
+  GROUP_PREFIX,
   reachesCutoff,
   unreadCount,
   type ChatMember,
@@ -87,10 +89,27 @@ export const messaging = {
   async chat(id: string, me: Me): Promise<ChatThread> {
     const draft = drafts.get(id);
     if (draft) return draft;
+    if (id.startsWith(GROUP_PREFIX)) {
+      const token = id.slice(GROUP_PREFIX.length);
+      const [body, members] = await Promise.all([vpdive.messageThread(token, 'group'), vpdive.messageGroupMembers(token)]);
+      return parseGroupThread(body, members, meMember(me), pictureUrl);
+    }
     const thread = parseThread(await vpdive.messageThread(id), meMember(me), pictureUrl, ownList().find((c) => c.id === id) ?? null);
     // Le fil dit qui a écrit le dernier message, et l'ouvrir le marque lu.
     lastList = lastList.map((c) => (c.id === id ? { ...c, unread: false, last: thread.last ?? c.last } : c));
     return thread;
+  },
+
+  /** Conversation de groupe (section VPDive), pour l'ouvrir depuis un groupe de travail. */
+  group(token: string, title: string, me: Me): ChatSummary {
+    return { id: `${GROUP_PREFIX}${token}`, kind: 'group', title, members: [meMember(me)], last: null, unread: false, updatedAt: '' };
+  },
+
+  /** Sections VPDive dont on fait partie (jeton, nom), pour relier un groupe de travail. */
+  async sections(): Promise<{ token: string; name: string }[]> {
+    const body = (await vpdive.messageGroups()) as { data?: { items?: unknown } };
+    const items = Array.isArray(body?.data?.items) ? (body.data.items as Record<string, unknown>[]) : [];
+    return items.flatMap((g) => (typeof g.token === 'string' && typeof g.name === 'string' ? [{ token: g.token, name: g.name }] : []));
   },
 
   /** Brouillon de conversation avec une personne (socket utilisateur VPDive) ; la conversation existante si elle est connue. */
@@ -118,6 +137,10 @@ export const messaging = {
    * nouvelle conversation (relue une seconde fois après 1 s).
    */
   async send(id: string, text: string, me: Me): Promise<string | null> {
+    if (id.startsWith(GROUP_PREFIX)) {
+      await vpdive.messageReply(id.slice(GROUP_PREFIX.length), text, 'group');
+      return id;
+    }
     if (!id.startsWith(NEW)) {
       await vpdive.messageReply(id, text);
       return id;

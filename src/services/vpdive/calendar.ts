@@ -48,6 +48,10 @@ export interface CalendarEvent {
   onWaitingList: boolean;
   /** Sortie annulée : « [ANNULÉE] » (ou « annul… ») dans le titre, convention du club (lib/agenda.ts). */
   cancelled: boolean;
+  /** Hors VPDive : événement proposé dans l'appli (club) ou lu dans un agenda importé (external). */
+  source?: 'club' | 'external';
+  /** Événement du club pas encore validé, ou refusé. */
+  pending?: 'pending' | 'refused';
 }
 
 export interface RoleOption {

@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { BookOpenCheck, ClipboardList, Eye, CalendarDays, FileWarning, GraduationCap, MapPin, MessageCircle, Package, RefreshCw, Settings, UserRound, Users, Waves, Wind, BarChart3 } from 'lucide-react';
+import { BookOpenCheck, ClipboardList, Eye, CalendarDays, CalendarSync, FileWarning, GraduationCap, Handshake, MapPin, MessageCircle, Package, RefreshCw, Settings, UserRound, Users, Waves, Wind, BarChart3 } from 'lucide-react';
 import { Logo } from './components/Brand';
 import { LoginPage } from './components/LoginPage';
 import { PageTitleSlot } from './components/pageTitleSlot';
@@ -30,6 +30,14 @@ import { useUnread } from './hooks/useUnread';
 import { useTraining } from './hooks/useTraining';
 import { useTab, NAV, isDiveScreen, type NavId } from './hooks/useTab';
 import { useAgenda } from './hooks/useAgenda';
+import { useClubAgenda } from './hooks/useClubAgenda';
+import { ClubEventDialog, ExternalEventDialog } from './components/agenda/ClubEventDialog';
+import { EventForm } from './components/agenda/EventForm';
+import { ReviewDialog } from './components/agenda/ReviewDialog';
+import { SubscribeDialog } from './components/agenda/SubscribeDialog';
+import { CLUB_PREFIX, EXTERNAL_PREFIX } from './lib/clubAgenda';
+import { GROUP_PREFIX, type ChatSummary } from './lib/vpdiveChat';
+import type { ClubEvent, ExternalEvent, WorkGroup } from './services/communityApi';
 import { MemberSheetProvider } from './components/member/MemberSheetContext';
 import { MemberSheetButton } from './components/member/MemberLink';
 import { canOpenMember } from './lib/memberSheet';
@@ -45,6 +53,10 @@ const screens = {
   members: () => import('./components/MembersPanel'),
   training: () => import('./components/training/TrainingPanel'),
   messages: () => import('./components/views/MessagesView'),
+  engagement: () => import('./components/views/EngagementView'),
+  groups: () => import('./components/engagement/GroupDialog'),
+  groupForm: () => import('./components/engagement/GroupForm'),
+  feeds: () => import('./components/admin/CalendarFeedsPanel'),
   profile: () => import('./components/views/ProfileView'),
 };
 const DpPanel = lazy(() => screens.dp().then((m) => ({ default: m.DpPanel })));
@@ -56,14 +68,18 @@ const MembersPanel = lazy(() => screens.members().then((m) => ({ default: m.Memb
 const TrainingPanel = lazy(() => screens.training().then((m) => ({ default: m.TrainingPanel })));
 const MessagesView = lazy(() => screens.messages().then((m) => ({ default: m.MessagesView })));
 const ProfileView = lazy(() => screens.profile().then((m) => ({ default: m.ProfileView })));
+const EngagementView = lazy(() => screens.engagement().then((m) => ({ default: m.EngagementView })));
+const GroupDialog = lazy(() => screens.groups().then((m) => ({ default: m.GroupDialog })));
+const GroupForm = lazy(() => screens.groupForm().then((m) => ({ default: m.GroupForm })));
+const CalendarFeedsPanel = lazy(() => screens.feeds().then((m) => ({ default: m.CalendarFeedsPanel })));
 
 type Screen = keyof typeof screens;
 
 /** Les écrans qu'un rôle peut ouvrir : seuls ceux-là sont préchargés (un membre ne télécharge pas l'administration). */
 function screensFor(role: AppRole, isDp: boolean): Screen[] {
-  const list: Screen[] = ['messages', 'profile'];
+  const list: Screen[] = ['messages', 'profile', 'engagement', 'groups'];
   if (role !== 'member' || isDp) list.push('dp', 'weather');
-  if (role !== 'member') list.push('material', 'docs', 'members', 'training');
+  if (role !== 'member') list.push('material', 'docs', 'members', 'training', 'groupForm', 'feeds');
   if (role === 'superadmin') list.push('stats');
   return list;
 }
@@ -109,12 +125,23 @@ export default function App() {
 
 /** Tout ce qui dépend d'une session connectée : état, appels VPDive et écran principal. */
 function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { session: Session; onLogout: () => void; onSessionLost: (e: unknown) => boolean }) {
-  const { month, setMonth, events, isLoading, error, loadEvents } = useAgenda(handleSessionLost);
+  const { month, setMonth, events: vpdiveEvents, loadedRange, isLoading, error, loadEvents } = useAgenda(handleSessionLost);
   const [activeEvent, setActiveEvent] = useState<CalendarEvent | null>(null);
   const [diveSheet, setDiveSheet] = useState(false);
   /** Téléphone : la place du titre de l'écran dans l'en-tête, à droite du logo. */
   const [titleSlot, setTitleSlot] = useState<HTMLDivElement | null>(null);
-  const [panel, setPanel] = useState<'dp' | 'weather' | 'material' | 'members' | 'docs' | 'stats' | 'training' | null>(null);
+  const [panel, setPanel] = useState<'dp' | 'weather' | 'material' | 'members' | 'docs' | 'stats' | 'training' | 'feeds' | null>(null);
+  /** Agenda participatif : fiche d'un événement du club (par son id) ou d'un agenda importé, formulaire, validation, abonnement. */
+  const [clubOpen, setClubOpen] = useState<string | null>(null);
+  const [externalOpen, setExternalOpen] = useState<ExternalEvent | null>(null);
+  const [eventForm, setEventForm] = useState<{ event: ClubEvent | null; day: string | null; groupId: string | null } | null>(null);
+  const [reviewing, setReviewing] = useState(false);
+  const [subscribing, setSubscribing] = useState(false);
+  /** Engagement : groupe ouvert (par son id), formulaire de groupe (null : nouveau). */
+  const [groupOpen, setGroupOpen] = useState<string | null>(null);
+  const [groupForm, setGroupForm] = useState<{ group: WorkGroup | null } | null>(null);
+  /** Discussion d'un groupe à ouvrir dans la Messagerie. */
+  const [chatTarget, setChatTarget] = useState<ChatSummary | null>(null);
   const [dpEvent, setDpEvent] = useState<CalendarEvent | null>(null);
   const { me, meError, fetchMe, retryMe } = useMe(handleSessionLost);
   /** Photo relue sur VPDive pour les sessions enregistrées avant que la session la garde. */
@@ -138,6 +165,26 @@ function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { ses
   const role = viewAs?.role ?? realRole;
   const isAdmin = role === 'admin' || role === 'superadmin';
   const dp = useDpEvents(session, me?.role === 'member', handleSessionLost);
+  const club = useClubAgenda(month, { events: vpdiveEvents, loadedRange }, me, isAdmin, handleSessionLost);
+  const events = club.events;
+  const meRef = { uct: me?.uct ?? '', name: `${session.firstName} ${session.lastName}`.trim() || session.email };
+  const groups = club.groups ?? [];
+  /** Groupes qu'on peut choisir comme organisateur d'un événement : tous pour un admin, les siens sinon. */
+  const formGroups = isAdmin ? groups : groups.filter((g) => g.members.some((m) => m.uct === meRef.uct));
+  const openEvent = (ev: CalendarEvent) => {
+    if (ev.source === 'club') setClubOpen(ev.token.slice(CLUB_PREFIX.length));
+    else if (ev.source === 'external') setExternalOpen(club.external.find((x) => `${EXTERNAL_PREFIX}${x.id}` === ev.token) ?? null);
+    else setActiveEvent(ev);
+  };
+  /** La fiche ouverte suit les relectures (validation, inscription) ; un événement vu depuis un groupe, hors du mois, reste tel quel. */
+  const [clubSnapshot, setClubSnapshot] = useState<ClubEvent | null>(null);
+  const clubEvent = clubOpen ? (club.clubEvents.find((e) => e.id === clubOpen) ?? (clubSnapshot?.id === clubOpen ? clubSnapshot : null)) : null;
+  const openGroup = groupOpen ? groups.find((g) => g.id === groupOpen) ?? null : null;
+  const discuss = (section: { token: string; name: string }) => {
+    setGroupOpen(null);
+    setChatTarget({ id: `${GROUP_PREFIX}${section.token}`, kind: 'group', title: section.name, members: [{ ...meRef, picture: '' }], last: null, unread: false, updatedAt: '' });
+    goTo('messages');
+  };
   /** Sorties où le membre connecté est DP (jetons) ; null tant qu'on ne les connaît pas (ou pas membre simple). */
   const dpEvents = dp.dpEvents;
   const isDp = dp.isDp;
@@ -175,6 +222,7 @@ function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { ses
       hint: training.todo > 0 ? `${training.todo} séance${training.todo > 1 ? 's' : ''} à remplir` : 'Fiches de suivi',
       onClick: () => setPanel('training'),
     },
+    { icon: <CalendarSync className="w-4 h-4" />, label: 'Agendas importés', hint: 'Google Agenda et autres', onClick: () => setPanel('feeds') },
     ...(realRole === 'superadmin'
       ? [{ icon: <BarChart3 className="w-4 h-4" />, label: 'Statistiques', hint: 'Sorties, plongeurs, niveaux, âges', onClick: () => setPanel('stats') }]
       : []),
@@ -253,7 +301,7 @@ function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { ses
                   <HeaderMenu
                     icon={<Settings className="w-5 h-5" />}
                     label="Admin"
-                    active={panel === 'members' || panel === 'docs' || panel === 'stats' || panel === 'training'}
+                    active={panel === 'members' || panel === 'docs' || panel === 'stats' || panel === 'training' || panel === 'feeds'}
                     items={adminItems}
                   />
                 </div>
@@ -311,15 +359,40 @@ function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { ses
                 events={events}
                 isLoading={isLoading}
                 error={error}
-                onRefresh={() => void loadEvents(true)}
-                onOpenEvent={setActiveEvent}
+                onRefresh={() => {
+                  void loadEvents(true);
+                  void club.reloadClub();
+                }}
+                onOpenEvent={openEvent}
+                onPropose={me ? (day) => setEventForm({ event: null, day, groupId: null }) : undefined}
+                pendingCount={club.pending.length}
+                onReview={() => setReviewing(true)}
+                onSubscribe={me ? () => setSubscribing(true) : undefined}
+                failedFeeds={club.failed}
               />
             )}
             {(tab === 'cours' || tab === 'environnement') && <PlaceholderView screen={tab} />}
             {tab === 'sites' && <SitesView />}
+            {tab === 'engagement' && (
+              <EngagementView
+                groups={club.groups}
+                error={club.groupsError}
+                me={meRef}
+                admin={isAdmin}
+                onRetry={() => void club.reloadGroups()}
+                onOpen={(g) => setGroupOpen(g.id)}
+                onCreate={() => setGroupForm({ group: null })}
+              />
+            )}
             {tab === 'messages' &&
               (me ? (
-                <MessagesView me={{ uct: me.uct, name: displayName, picture: picture ?? '' }} onSessionLost={handleSessionLost} onRead={refreshUnread} />
+                <MessagesView
+                  me={{ uct: me.uct, name: displayName, picture: picture ?? '' }}
+                  onSessionLost={handleSessionLost}
+                  onRead={refreshUnread}
+                  initialChat={chatTarget}
+                  onInitialOpened={() => setChatTarget(null)}
+                />
               ) : meError ? (
                 <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8 flex flex-wrap items-center gap-3 text-sm">
                   <span className="text-danger">{meError}</span>
@@ -369,12 +442,53 @@ function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { ses
               {current && t.id !== 'messages' && <span aria-hidden className="absolute bottom-0 right-0 w-2 h-2 rounded-full bg-fill ring-2 ring-surface" />}
               {t.id === 'messages' && unread > 0 && <UnreadBadge count={unread} floating />}
             </span>
-            {t.label}
+            {/* Six onglets : les icônes seules ; le nom de l'onglet courant sous son icône. */}
+            {current ? <span className="leading-none">{t.label}</span> : <span className="sr-only">{t.label}</span>}
           </button>
           );
         })}
       </nav>
       {diveSheet && <MenuSheet label="Plongée" items={diveItems} onClose={() => setDiveSheet(false)} />}
+
+      {/* Agenda participatif */}
+      {reviewing && !clubEvent && (
+        <ReviewDialog
+          events={club.pending}
+          onOpen={(e) => {
+            setClubSnapshot(e);
+            setClubOpen(e.id);
+          }}
+          onClose={() => setReviewing(false)}
+        />
+      )}
+      {clubEvent && !eventForm && (
+        <ClubEventDialog
+          event={clubEvent}
+          me={meRef}
+          admin={isAdmin}
+          groups={groups}
+          onClose={() => setClubOpen(null)}
+          onEdit={() => setEventForm({ event: clubEvent, day: null, groupId: clubEvent.groupId })}
+          onChanged={() => void club.reloadClub()}
+        />
+      )}
+      {externalOpen && <ExternalEventDialog event={externalOpen} onClose={() => setExternalOpen(null)} />}
+      {eventForm && (
+        <EventForm
+          event={eventForm.event}
+          day={eventForm.day}
+          groupId={eventForm.groupId}
+          groups={formGroups}
+          admin={isAdmin}
+          onClose={() => setEventForm(null)}
+          onSaved={(saved) => {
+            setEventForm(null);
+            if (saved) setClubSnapshot(saved);
+            void club.reloadClub();
+          }}
+        />
+      )}
+      {subscribing && <SubscribeDialog onClose={() => setSubscribing(false)} onSessionLost={handleSessionLost} />}
 
       {activeEvent && !panel && (
         <ErrorBoundary key={activeEvent.token} where="fiche de sortie" fallback={(e) => <PanelError error={e} onClose={() => setActiveEvent(null)} />}>
@@ -424,6 +538,34 @@ function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { ses
               onSessionLost={handleSessionLost}
             />
           )}
+          {panel === 'feeds' && isAdmin && <CalendarFeedsPanel onClose={() => setPanel(null)} onChanged={() => void club.reloadClub()} onSessionLost={handleSessionLost} />}
+          {openGroup && !groupForm && !eventForm && !clubEvent && (
+            <GroupDialog
+              group={openGroup}
+              me={meRef}
+              admin={isAdmin}
+              onClose={() => setGroupOpen(null)}
+              onGroups={club.setGroups}
+              onEdit={() => setGroupForm({ group: openGroup })}
+              onDiscuss={discuss}
+              onPropose={() => setEventForm({ event: null, day: null, groupId: openGroup.id })}
+              onOpenEvent={(e) => {
+                setClubSnapshot(e);
+                setClubOpen(e.id);
+              }}
+              onSessionLost={handleSessionLost}
+            />
+          )}
+          {groupForm && isAdmin && (
+            <GroupForm
+              group={groupForm.group}
+              onClose={() => setGroupForm(null)}
+              onSaved={(list) => {
+                club.setGroups(list);
+                setGroupForm(null);
+              }}
+            />
+          )}
           {panel === 'docs' && isAdmin && me && (
             <DocsPanel me={{ uct: me.uct, name: displayName, picture: picture ?? '' }} onClose={() => setPanel(null)} onSessionLost={handleSessionLost} />
           )}
@@ -455,6 +597,7 @@ function TabIcon({ tab, picture, name, large }: { tab: NavId | 'plongee'; pictur
   if (tab === 'agenda') return <CalendarDays className={cls} />;
   if (tab === 'plongee') return <Waves className={cls} />;
   if (tab === 'environnement') return <Gorgon className={`${cls} text-gorgon`} />;
+  if (tab === 'engagement') return <Handshake className={cls} />;
   if (tab === 'messages') return <MessageCircle className={cls} />;
   // Profil : la photo du membre quand VPDive en a une.
   return picture ? <Avatar name={name} picture={picture} size="sm" className={large ? 'w-6 h-6' : 'w-5 h-5'} /> : <UserRound className={cls} />;

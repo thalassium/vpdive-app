@@ -17,9 +17,19 @@ export function messageList(page = 0): Promise<Json> {
   return request(`/messaging/discussions?page=${page}`);
 }
 
-/** Fil d'une conversation, par son jeton : les derniers messages (page 0). */
-export function messageThread(conversation: string): Promise<Json> {
-  return request(`/messaging/conversation/discussion/${encodeURIComponent(conversation)}`);
+/** Fil d'une conversation, par son jeton : les derniers messages (page 0). Groupe : view 'group'. */
+export function messageThread(conversation: string, view: 'discussion' | 'group' = 'discussion'): Promise<Json> {
+  return request(`/messaging/conversation/${view}/${encodeURIComponent(conversation)}`);
+}
+
+/** Conversations de groupe (sections VPDive) dont la personne connectée fait partie. */
+export function messageGroups(): Promise<Json> {
+  return request('/messaging/groups');
+}
+
+/** Membres d'une conversation de groupe : fullname, socket, avatar. */
+export function messageGroupMembers(group: string): Promise<Json> {
+  return request(`/messaging/groups/${encodeURIComponent(group)}/members`);
 }
 
 /** Compteurs de non-lus : { data: { messages, groups } }. */
@@ -32,10 +42,10 @@ function refused(res: Json): boolean {
 }
 
 /** Répond dans une conversation existante. */
-export async function messageReply(conversation: string, text: string): Promise<void> {
+export async function messageReply(conversation: string, text: string, view: 'discussion' | 'group' = 'discussion'): Promise<void> {
   const form = new FormData();
   form.append('token', conversation);
-  form.append('view', 'discussion');
+  form.append('view', view);
   form.append('message', text);
   const res = await request('/messaging/send', { method: 'POST', body: form });
   if (refused(res)) throw new VpDiveError(str(res.message) || 'Le message n’a pas été envoyé.', 0);

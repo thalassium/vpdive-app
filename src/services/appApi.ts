@@ -122,6 +122,9 @@ async function call<T>(query: string, init: { method?: 'GET' | 'POST'; body?: un
   return body;
 }
 
+/** Appel au serveur de l'appli, pour les autres clients (services/communityApi.ts). */
+export const appCall = call;
+
 export const appApi = {
   me: () => call<Me>('action=me'),
   roles: () => call<{ roles: RoleEntry[] }>('action=roles').then((r) => r.roles),

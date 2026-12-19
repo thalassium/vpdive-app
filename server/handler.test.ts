@@ -631,3 +631,48 @@ test('fiches de suivi : admins seulement, même pour un encadrant des séances',
   assert.equal(admin.status, 200);
   assert.deepEqual(((await admin.json()) as { fiches: { id: string }[] }).fiches.map((x) => x.id), [ID]);
 });
+
+// ── Agenda participatif, groupes de travail, flux d'abonnement (server/communityRoutes.ts) ──
+
+test('agenda participatif : un membre propose, un admin valide, le flux public le montre', async () => {
+  const store = memStore({ 'club:12:roles': rolesDoc({ superAdmins: [SUPER] }) });
+  const member = caller({ uct: PLAIN, name: 'Paul', email: 'paul@club.fr' });
+  const event = { title: 'Nettoyage', start: '2027-03-06T09:00:00.000Z', end: '2027-03-06T12:00:00.000Z' };
+
+  const proposed = await (await handleWith(req('POST', 'action=club_events', JSON.stringify({ op: 'propose', event })), deps(store, member))).json();
+  assert.equal(proposed.event.status, 'pending');
+
+  // Un membre ne valide pas, ne crée pas de groupe, ne voit pas les agendas importés.
+  assert.equal((await handleWith(req('POST', 'action=club_events', JSON.stringify({ op: 'review', id: proposed.event.id, approve: true })), deps(store, member))).status, 403);
+  assert.equal((await handleWith(req('POST', 'action=groups', JSON.stringify({ op: 'create', group: { name: 'Posidonie' } })), deps(store, member))).status, 403);
+  assert.equal((await handleWith(req('GET', 'action=calendar_feeds'), deps(store, member))).status, 403);
+
+  assert.equal((await handleWith(req('POST', 'action=club_events', JSON.stringify({ op: 'review', id: proposed.event.id, approve: true })), deps(store))).status, 200);
+
+  const { token } = await (await handleWith(req('GET', 'action=ical_link'), deps(store, member))).json();
+  assert.match(token, /^[\w-]{43}$/);
+  // Lien public : aucune session VPDive demandée.
+  const noSession: Deps = { ...deps(store, member), identify: async () => assert.fail('pas de session pour le flux') };
+  const feed = await handleWith(new Request(`http://localhost/api/app?action=ical&t=${token}`), noSession);
+  assert.equal(feed.status, 200);
+  assert.match(feed.headers.get('content-type') ?? '', /text\/calendar/);
+  assert.match(await feed.text(), /SUMMARY:Nettoyage/);
+
+  // Nouveau lien : l'ancien ne marche plus.
+  await handleWith(req('POST', 'action=ical_link', JSON.stringify({ op: 'reset' })), deps(store, member));
+  assert.equal((await handleWith(new Request(`http://localhost/api/app?action=ical&t=${token}`), noSession)).status, 404);
+});
+
+test('agendas importés : lus, filtrés sur la période, adresse jamais renvoyée', async () => {
+  const store = memStore({ 'club:12:roles': rolesDoc({ superAdmins: [SUPER] }) });
+  const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VEVENT', 'UID:a', 'DTSTART:20270306T090000Z', 'DTEND:20270306T100000Z', 'SUMMARY:AG du club', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+  const secret = 'https://calendar.google.com/calendar/ical/secret-1234/private-abcd/basic.ics';
+  const d: Deps = { ...deps(store), fetchFeed: async () => ics };
+  const added = await (await handleWith(req('POST', 'action=calendar_feeds', JSON.stringify({ op: 'add', name: 'Google du club', url: secret })), d)).json();
+  assert.equal(added.feeds[0].host, 'calendar.google.com');
+  assert.ok(!JSON.stringify(added).includes('secret-1234'));
+  const month = await (await handleWith(req('GET', 'action=club_events&from=2027-03-01&to=2027-03-31'), { ...d, identify: async () => caller({ uct: PLAIN }) })).json();
+  assert.deepEqual(month.external.map((e: { title: string; feedName: string }) => [e.title, e.feedName]), [['AG du club', 'Google du club']]);
+  const other = await (await handleWith(req('GET', 'action=club_events&from=2027-04-01&to=2027-04-30'), d)).json();
+  assert.equal(other.external.length, 0);
+});

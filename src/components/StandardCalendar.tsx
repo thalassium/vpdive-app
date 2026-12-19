@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { dayWeather, metres, type DayWeather, type Slot } from '../lib/marine';
 import { gridRange, listDaysOf } from '../lib/agenda';
-import { ChevronLeft, ChevronRight, Wind, RefreshCw, Check } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Wind, RefreshCw, Check, Plus, ClipboardCheck, Link2, List, CalendarDays } from 'lucide-react';
 import { CountBadge } from './CountBadge';
 import { Failure } from './Feedback';
 import { Page, PageHeader } from './Page';
@@ -18,6 +18,15 @@ interface Props {
   error: string | null;
   onRefresh: () => void;
   onOpenEvent: (ev: CalendarEvent) => void;
+  /** Proposer un événement (le jour choisi sur téléphone, s'il y en a un). */
+  onPropose?: (day: string | null) => void;
+  /** Admins : propositions qui attendent une validation. */
+  pendingCount?: number;
+  onReview?: () => void;
+  /** S'abonner à « Mes événements » depuis son agenda (Google, iPhone). */
+  onSubscribe?: () => void;
+  /** Agendas importés qui n'ont pas répondu. */
+  failedFeeds?: string[];
 }
 
 const eventDay = (ev: CalendarEvent) => ymd(new Date(ev.start));
@@ -63,7 +72,7 @@ const readView = (): 'month' | 'list' => {
   return isPhone() ? 'list' : 'month';
 };
 
-export function StandardCalendar({ month, onMonthChange, events, isLoading, error, onRefresh, onOpenEvent }: Props) {
+export function StandardCalendar({ month, onMonthChange, events, isLoading, error, onRefresh, onOpenEvent, onPropose, pendingCount = 0, onReview, onSubscribe, failedFeeds = [] }: Props) {
   // Météo : un bonus. Si Open-Meteo ne répond pas, l'agenda s'affiche sans le vent.
   const [slots, setSlots] = useState<Slot[] | null>(null);
   useEffect(() => {
@@ -142,7 +151,7 @@ export function StandardCalendar({ month, onMonthChange, events, isLoading, erro
   const empty = (
     <div className="py-14 text-center">
       <p className="text-muted">
-        {isCurrentMonth ? 'Plus aucune' : 'Aucune'} {onlyMine ? 'inscription' : 'sortie'} ce mois-ci.
+        {isCurrentMonth ? 'Plus aucun' : 'Aucun'} événement ce mois-ci.
       </p>
       <button type="button" onClick={nextMonth} className="btn btn-quiet mt-4">
         Voir le mois suivant <ChevronRight className="w-4 h-4" />
@@ -175,8 +184,17 @@ export function StandardCalendar({ month, onMonthChange, events, isLoading, erro
       <div className="mt-4 flex items-center gap-2 sm:gap-3">
         <div className="inline-flex shrink-0 rounded-full bg-tint p-1">
           {(['list', 'month'] as const).map((mode) => (
-            <button key={mode} onClick={() => setViewMode(mode)} aria-pressed={viewMode === mode} className="tab-pill h-9 min-[400px]:h-10 sm:h-10 px-2.5 min-[400px]:px-4 sm:px-6 text-[0.9375rem] min-[400px]:text-base">
-              {mode === 'month' ? 'Mois' : 'Liste'}
+            <button
+              key={mode}
+              onClick={() => setViewMode(mode)}
+              aria-pressed={viewMode === mode}
+              aria-label={mode === 'month' ? 'Mois' : 'Liste'}
+              title={mode === 'month' ? 'Mois' : 'Liste'}
+              className="tab-pill h-9 min-[400px]:h-10 sm:h-10 px-3 sm:px-6 text-[0.9375rem] min-[400px]:text-base"
+            >
+              {/* Téléphone : des icônes, la place va à « Mes événements ». */}
+              <span className="sm:hidden">{mode === 'month' ? <CalendarDays aria-hidden className="w-5 h-5" /> : <List aria-hidden className="w-5 h-5" />}</span>
+              <span aria-hidden className="max-sm:hidden">{mode === 'month' ? 'Mois' : 'Liste'}</span>
             </button>
           ))}
         </div>
@@ -187,7 +205,7 @@ export function StandardCalendar({ month, onMonthChange, events, isLoading, erro
             onlyMine ? 'bg-fill text-on-fill border-fill hover:bg-fill-hover' : 'bg-surface text-brand border-field-border/45 hover:bg-raised'
           }`}
         >
-          <span className="truncate">Mes sorties</span>
+          <span className="truncate">Mes événements</span>
           {mineCount > 0 && <CountBadge count={mineCount} tone={onlyMine ? 'surface' : 'soft'} />}
         </button>
         <button
@@ -196,11 +214,39 @@ export function StandardCalendar({ month, onMonthChange, events, isLoading, erro
           aria-busy={isLoading}
           aria-label="Actualiser depuis VPDive"
           title="Actualiser depuis VPDive"
-          className="icon-btn-ring w-11 h-11 min-[400px]:w-12 min-[400px]:h-12 disabled:opacity-50"
+          className="icon-btn-ring w-11 h-11 min-[400px]:w-12 min-[400px]:h-12 disabled:opacity-50 max-sm:hidden"
         >
           <RefreshCw aria-hidden className={`w-5 h-5 ${isLoading ? 'animate-spin' : ''}`} />
         </button>
+        {onPropose && (
+          <button
+            type="button"
+            onClick={() => onPropose(viewMode === 'month' ? selectedDay : null)}
+            aria-label="Proposer un événement"
+            title="Proposer un événement"
+            className="icon-btn-ring w-11 h-11 min-[400px]:w-12 min-[400px]:h-12 bg-fill text-on-fill border-fill hover:bg-fill-hover"
+          >
+            <Plus aria-hidden className="w-6 h-6" />
+          </button>
+        )}
       </div>
+
+      {(pendingCount > 0 && onReview) || (onlyMine && onSubscribe) ? (
+        <div className="mt-3 flex flex-wrap gap-2">
+          {pendingCount > 0 && onReview && (
+            <button type="button" onClick={onReview} className="btn btn-quiet sm:h-10 border-warn/40 bg-warn-soft text-warn hover:brightness-95">
+              <ClipboardCheck className="w-4 h-4" /> {pendingCount} à valider
+            </button>
+          )}
+          {onlyMine && onSubscribe && (
+            <button type="button" onClick={onSubscribe} className="btn btn-quiet sm:h-10">
+              <Link2 className="w-4 h-4" /> Ajouter à mon agenda
+            </button>
+          )}
+        </div>
+      ) : null}
+
+      {failedFeeds.length > 0 && <p className="mt-3 text-sm text-warn">Agenda injoignable : {failedFeeds.join(', ')}</p>}
 
       {error && (
         <div className="mt-5">
@@ -487,6 +533,10 @@ export function EventCard({ ev, today, wind, onClick }: { ev: CalendarEvent; tod
 
         {ev.cancelled ? (
           <span className="shrink-0 rounded-full border border-line bg-surface px-3 py-1 text-sm font-semibold text-muted">Annulée</span>
+        ) : ev.pending ? (
+          <span className={`shrink-0 rounded-full px-3 py-1.5 text-sm font-semibold ${ev.pending === 'refused' ? 'bg-danger-soft text-danger' : 'bg-warn-soft text-warn'}`}>
+            {ev.pending === 'refused' ? 'Refusé' : 'À valider'}
+          </span>
         ) : ev.registered ? (
           <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-ok-soft text-ok px-2.5 min-[400px]:px-3 py-1.5 text-sm font-semibold">
             <Check className="w-4 h-4" strokeWidth={2.5} /> Inscrit
@@ -538,6 +588,8 @@ function EventChip({ ev, onClick }: { ev: CalendarEvent; onClick: () => void }) 
         <span className="text-muted tabular-nums">{timeOf(ev)}</span>
         {ev.cancelled ? (
           <span className="font-semibold text-muted">Annulée</span>
+        ) : ev.pending ? (
+          <span className={`font-semibold ${ev.pending === 'refused' ? 'text-danger' : 'text-warn'}`}>{ev.pending === 'refused' ? 'refusé' : 'à valider'}</span>
         ) : ev.registered ? (
           <span className="font-semibold text-ok inline-flex items-center gap-0.5">
             <Check className="w-3 h-3" strokeWidth={3} /> Inscrit

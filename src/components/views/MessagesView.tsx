@@ -106,7 +106,20 @@ function ChatAvatar({ chat, me, size }: { chat: ChatSummary; me: Me; size: 'sm' 
 
 // ── Vue ─────────────────────────────────────────────────────────
 
-export function MessagesView({ me, onSessionLost, onRead }: { me: Me; onSessionLost: (e: unknown) => boolean; onRead: () => void }) {
+export function MessagesView({
+  me,
+  onSessionLost,
+  onRead,
+  initialChat = null,
+  onInitialOpened,
+}: {
+  me: Me;
+  onSessionLost: (e: unknown) => boolean;
+  onRead: () => void;
+  /** Conversation à ouvrir en arrivant (discussion d'un groupe de travail). */
+  initialChat?: ChatSummary | null;
+  onInitialOpened?: () => void;
+}) {
   const [chats, setChats] = useState<ChatSummary[] | null>(null);
   const [listError, setListError] = useState('');
   const [listLoading, setListLoading] = useState(true);
@@ -270,6 +283,19 @@ export function MessagesView({ me, onSessionLost, onRead }: { me: Me; onSessionL
     const ok = await loadThread(c.id);
     if (ok && openIdRef.current === c.id && !lostRef.current) onReadRef.current();
   };
+
+  // Conversation demandée de l'extérieur (groupe de travail) : ouverte une fois.
+  const openChatRef = useRef(openChat);
+  const onInitialOpenedRef = useRef(onInitialOpened);
+  useEffect(() => {
+    openChatRef.current = openChat;
+    onInitialOpenedRef.current = onInitialOpened;
+  });
+  useEffect(() => {
+    if (!initialChat) return;
+    void openChatRef.current(initialChat);
+    onInitialOpenedRef.current?.();
+  }, [initialChat]);
 
   const startComposing = () => {
     enterSubScreen();

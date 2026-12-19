@@ -1,0 +1,300 @@
+/**
+ * Routes de l'agenda participatif et des groupes de travail (server/community.ts).
+ *
+ *   GET  ?action=club_events&from=AAAA-MM-JJ&to=AAAA-MM-JJ   événements du club et des agendas importés
+ *   POST ?action=club_events {op: propose|edit|review|delete|join|leave, …}
+ *   GET  ?action=groups                                       groupes de travail
+ *   POST ?action=groups {op: create|update|delete|join|leave|remove, …}   create/update/delete/remove : admins
+ *   GET  ?action=calendar_feeds                               admins : agendas importés (adresse masquée)
+ *   POST ?action=calendar_feeds {op: add|remove, …}            admins
+ *   GET  ?action=ical_link                                    jeton du flux « Mes événements » (créé au besoin)
+ *   POST ?action=ical_link {op: 'reset'}                      nouveau jeton (l'ancien lien cesse de marcher)
+ *   POST ?action=my_outings {from, to, items}                 sorties VPDive où le membre est inscrit (pour son flux)
+ *   GET  ?action=ical&t=<jeton>                               public : le flux .ics du membre (abonnement)
+ *
+ * Stockage :
+ *   club:<id>:club-events              événements proposés et validés
+ *   club:<id>:groups                   groupes de travail
+ *   club:<id>:calendar-feeds           agendas importés (adresses secrètes)
+ *   club:<id>:calendar-cache:<feed>    événements lus dans un agenda importé [15 min]
+ *   club:<id>:my-outings:<uct>         sorties VPDive d'un membre, pour son flux [90 jours]
+ *   club:<id>:ical-token:<uct>         jeton du flux d'un membre
+ *   ical:<jeton>                       → { clubId, uct } (lecture publique du flux)
+ */
+import type { Caller } from './auth.js';
+import { HttpError } from './auth.js';
+import type { Store } from './store.js';
+import { parseIcs, writeIcs, type IcsEvent } from './ical.js';
+import {
+  InvalidInput,
+  addFeed,
+  createGroup,
+  deleteEvent,
+  deleteGroup,
+  editEvent,
+  eventFields,
+  externalView,
+  feedUrl,
+  feedView,
+  groupFields,
+  joinEvent,
+  joinGroup,
+  mergeOutings,
+  myFeed,
+  newSecret,
+  outingSnapshots,
+  proposeEvent,
+  removeMember,
+  reviewEvent,
+  updateGroup,
+  visibleEvents,
+  type CalendarFeed,
+  type EventsDoc,
+  type GroupsDoc,
+  type OutingSnapshot,
+  type Person,
+} from './community.js';
+
+type Role = 'superadmin' | 'admin' | 'member';
+
+export interface CommunityContext {
+  request: Request;
+  url: URL;
+  store: Store;
+  caller: Caller;
+  role: Role;
+  updateShared: <T>(store: Store, key: string, change: (current: T | null) => T) => Promise<T>;
+  parseBody: (text: string) => Record<string, unknown> | null;
+  /** Lecture d'un agenda importé (remplaçable dans les tests). */
+  fetchFeed?: (url: string) => Promise<string>;
+}
+
+const eventsKey = (club: string) => `club:${club}:club-events`;
+const groupsKey = (club: string) => `club:${club}:groups`;
+const feedsKey = (club: string) => `club:${club}:calendar-feeds`;
+const feedCacheKey = (club: string, feed: string) => `club:${club}:calendar-cache:${feed}`;
+const outingsKey = (club: string, uct: string) => `club:${club}:my-outings:${uct}`;
+const tokenKey = (club: string, uct: string) => `club:${club}:ical-token:${uct}`;
+const secretKey = (token: string) => `ical:${token}`;
+
+const FEED_CACHE_S = 900;
+const OUTINGS_TTL_S = 90 * 86_400;
+const MAX_FEED_BYTES = 4_000_000;
+const MAX_BODY = 60_000;
+
+export const COMMUNITY_ACTIONS = new Set(['club_events', 'groups', 'calendar_feeds', 'ical_link', 'my_outings']);
+
+const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+
+const YMD = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Lit un agenda en ligne : 8 s au plus, 4 Mo au plus, une redirection au plus (revérifiée). */
+export async function fetchFeedText(url: string): Promise<string> {
+  let target = url;
+  for (let hop = 0; hop < 2; hop++) {
+    const res = await fetch(target, { redirect: 'manual', signal: AbortSignal.timeout(8000), headers: { Accept: 'text/calendar, */*' } });
+    if (res.status >= 300 && res.status < 400) {
+      const loc = res.headers.get('location');
+      if (!loc) break;
+      target = feedUrl(new URL(loc, target).toString());
+      continue;
+    }
+    if (!res.ok) throw new HttpError(502, `L’agenda répond ${res.status}.`);
+    const len = Number(res.headers.get('content-length') ?? 0);
+    if (len > MAX_FEED_BYTES) throw new HttpError(502, 'Agenda trop gros.');
+    const body = await res.text();
+    if (body.length > MAX_FEED_BYTES) throw new HttpError(502, 'Agenda trop gros.');
+    if (!body.includes('BEGIN:VCALENDAR')) throw new HttpError(502, 'Ce lien ne mène pas à un agenda iCal.');
+    return body;
+  }
+  throw new HttpError(502, 'L’agenda redirige trop.');
+}
+
+/** Fenêtre gardée en cache pour un agenda importé : 3 mois en arrière, 15 en avant. */
+function cacheWindow(now = new Date()): [Date, Date] {
+  return [new Date(now.getFullYear(), now.getMonth() - 3, 1), new Date(now.getFullYear(), now.getMonth() + 15, 1)];
+}
+
+async function feedEvents(store: Store, club: string, feed: CalendarFeed, read: (url: string) => Promise<string>): Promise<IcsEvent[]> {
+  const cached = await store.get<IcsEvent[]>(feedCacheKey(club, feed.id));
+  if (cached) return cached;
+  const [from, to] = cacheWindow();
+  const events = parseIcs(await read(feed.url), from, to);
+  await store.set(feedCacheKey(club, feed.id), events, { ex: FEED_CACHE_S });
+  return events;
+}
+
+const overlaps = (e: IcsEvent, from: string, to: string) => e.end.slice(0, 10) >= from && e.start.slice(0, 10) <= to;
+
+/** Erreurs de saisie → 400 ; le reste remonte tel quel. */
+async function guard<T>(run: () => Promise<T> | T): Promise<T> {
+  try {
+    return await run();
+  } catch (e) {
+    if (e instanceof InvalidInput) throw new HttpError(400, e.message);
+    throw e;
+  }
+}
+
+async function readBody(ctx: CommunityContext): Promise<Record<string, unknown>> {
+  const text = await ctx.request.text();
+  if (text.length > MAX_BODY) throw new HttpError(413, 'Demande trop grosse.');
+  return ctx.parseBody(text) ?? {};
+}
+
+/** Les routes de l'agenda participatif et des groupes ; null si l'action n'en est pas une. */
+export async function communityAction(action: string, ctx: CommunityContext): Promise<Response | null> {
+  if (!COMMUNITY_ACTIONS.has(action)) return null;
+  const { request, url, store, caller, role } = ctx;
+  const club = caller.clubId;
+  const admin = role !== 'member';
+  const me: Person = { uct: caller.uct, name: caller.name || caller.email };
+  const read = ctx.fetchFeed ?? fetchFeedText;
+
+  if (action === 'club_events' && request.method === 'GET') {
+    const from = url.searchParams.get('from') ?? '';
+    const to = url.searchParams.get('to') ?? '';
+    if (!YMD.test(from) || !YMD.test(to) || to < from) throw new HttpError(400, 'Période illisible.');
+    const [events, feeds] = await Promise.all([store.get<EventsDoc>(eventsKey(club)), store.get<CalendarFeed[]>(feedsKey(club))]);
+    const external: ReturnType<typeof externalView> = [];
+    const failed: string[] = [];
+    // Un agenda importé qui ne répond pas n'empêche pas d'afficher les autres.
+    await Promise.all(
+      (feeds ?? []).map(async (f) => {
+        try {
+          external.push(...externalView(f, (await feedEvents(store, club, f, read)).filter((e) => overlaps(e, from, to))));
+        } catch {
+          failed.push(f.name);
+        }
+      }),
+    );
+    return json({
+      events: visibleEvents(events, new Date(`${from}T00:00:00Z`), new Date(`${to}T23:59:59Z`), me, admin),
+      external,
+      failed,
+    });
+  }
+
+  if (action === 'club_events' && request.method === 'POST') {
+    const body = await readBody(ctx);
+    const op = body.op;
+    let result: unknown = null;
+    await guard(() =>
+      ctx.updateShared<EventsDoc>(store, eventsKey(club), (doc) => {
+        if (op === 'propose') {
+          const r = proposeEvent(doc, eventFields(body.event), me, admin);
+          result = r.event;
+          return r.doc;
+        }
+        if (op === 'edit') return editEvent(doc, body.id, eventFields(body.event), me, admin);
+        if (op === 'review') {
+          if (!admin) throw new HttpError(403, 'Réservé aux admins.');
+          return reviewEvent(doc, body.id, body.approve === true, body.note, me);
+        }
+        if (op === 'delete') return deleteEvent(doc, body.id, me, admin);
+        if (op === 'join' || op === 'leave') return joinEvent(doc, body.id, me, op === 'join');
+        throw new HttpError(400, 'Opération inconnue.');
+      }),
+    );
+    return json({ ok: true, event: result });
+  }
+
+  if (action === 'groups' && request.method === 'GET') {
+    const groups = Object.values((await store.get<GroupsDoc>(groupsKey(club))) ?? {}).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+    return json({ groups });
+  }
+
+  if (action === 'groups' && request.method === 'POST') {
+    const body = await readBody(ctx);
+    const op = body.op;
+    const adminOps = ['create', 'update', 'delete', 'remove'];
+    if (typeof op === 'string' && adminOps.includes(op) && !admin) throw new HttpError(403, 'Réservé aux admins.');
+    const saved = await guard(() =>
+      ctx.updateShared<GroupsDoc>(store, groupsKey(club), (doc) => {
+        if (op === 'create') return createGroup(doc, groupFields(body.group), me).doc;
+        if (op === 'update') return updateGroup(doc, body.id, groupFields(body.group));
+        if (op === 'delete') return deleteGroup(doc, body.id);
+        if (op === 'remove') return removeMember(doc, body.id, body.uct);
+        if (op === 'join' || op === 'leave') return joinGroup(doc, body.id, me, op === 'join');
+        throw new HttpError(400, 'Opération inconnue.');
+      }),
+    );
+    return json({ groups: Object.values(saved).sort((a, b) => a.name.localeCompare(b.name, 'fr')) });
+  }
+
+  if (action === 'calendar_feeds') {
+    if (!admin) throw new HttpError(403, 'Réservé aux admins.');
+    if (request.method === 'GET') return json({ feeds: ((await store.get<CalendarFeed[]>(feedsKey(club))) ?? []).map(feedView) });
+    if (request.method === 'POST') {
+      const body = await readBody(ctx);
+      if (body.op === 'add') {
+        // Lu une première fois avant d'être gardé : une adresse fausse est refusée tout de suite.
+        const url0 = await guard(() => feedUrl(body.url));
+        let count: number;
+        try {
+          const [from, to] = cacheWindow();
+          count = parseIcs(await read(url0), from, to).length;
+        } catch (e) {
+          if (e instanceof HttpError) throw new HttpError(400, e.message);
+          throw new HttpError(400, 'Cet agenda est illisible.');
+        }
+        const list = await guard(() => ctx.updateShared<CalendarFeed[]>(store, feedsKey(club), (cur) => addFeed(cur, { ...body, url: url0 }, me.name).list));
+        return json({ feeds: list.map(feedView), count });
+      }
+      if (body.op === 'remove') {
+        const list = await ctx.updateShared<CalendarFeed[]>(store, feedsKey(club), (cur) => (cur ?? []).filter((f) => f.id !== body.id));
+        if (typeof body.id === 'string') await store.del(feedCacheKey(club, body.id));
+        return json({ feeds: list.map(feedView) });
+      }
+      throw new HttpError(400, 'Opération inconnue.');
+    }
+  }
+
+  if (action === 'ical_link') {
+    const current = await store.get<string>(tokenKey(club, caller.uct));
+    if (request.method === 'GET' && current) return json({ token: current });
+    if (request.method === 'POST' || request.method === 'GET') {
+      if (request.method === 'POST' && (await readBody(ctx)).op !== 'reset') throw new HttpError(400, 'Opération inconnue.');
+      if (current) await store.del(secretKey(current));
+      const token = newSecret();
+      await store.set(secretKey(token), { clubId: club, uct: caller.uct });
+      await store.set(tokenKey(club, caller.uct), token);
+      return json({ token });
+    }
+  }
+
+  if (action === 'my_outings' && request.method === 'POST') {
+    const body = await readBody(ctx);
+    const from = typeof body.from === 'string' ? body.from : '';
+    const to = typeof body.to === 'string' ? body.to : '';
+    if (!YMD.test(from) || !YMD.test(to)) throw new HttpError(400, 'Période illisible.');
+    const items = await guard(() => outingSnapshots(body.items));
+    const key = outingsKey(club, caller.uct);
+    await store.set(key, mergeOutings(await store.get<OutingSnapshot[]>(key), from, to, items), { ex: OUTINGS_TTL_S });
+    return json({ ok: true });
+  }
+
+  throw new HttpError(405, 'Méthode refusée.');
+}
+
+/** Le flux .ics d'un membre, par son jeton secret (route publique, sans session VPDive). */
+export async function icalFeed(store: Store, token: string, origin: string): Promise<Response> {
+  if (!/^[\w-]{40,60}$/.test(token)) return new Response('Lien inconnu.', { status: 404 });
+  const owner = await store.get<{ clubId: string; uct: string }>(secretKey(token));
+  if (!owner) return new Response('Lien inconnu ou remplacé.', { status: 404 });
+  const [outings, events, groups] = await Promise.all([
+    store.get<OutingSnapshot[]>(outingsKey(owner.clubId, owner.uct)),
+    store.get<EventsDoc>(eventsKey(owner.clubId)),
+    store.get<GroupsDoc>(groupsKey(owner.clubId)),
+  ]);
+  const body = writeIcs('Septentrion · Mes événements', myFeed(owner.uct, outings, events, groups, origin));
+  return new Response(body, {
+    status: 200,
+    headers: {
+      'Content-Type': 'text/calendar; charset=utf-8',
+      'Content-Disposition': 'inline; filename="septentrion.ics"',
+      'Cache-Control': 'private, max-age=300',
+      'X-Robots-Tag': 'noindex',
+    },
+  });
+}

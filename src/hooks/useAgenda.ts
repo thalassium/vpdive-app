@@ -10,6 +10,8 @@ const thisMonth = () => new Date(new Date().getFullYear(), new Date().getMonth()
 export function useAgenda(onSessionLost: (e: unknown) => boolean) {
   const [month, setMonth] = useState<Date>(thisMonth);
   const [events, setEvents] = useState<CalendarEvent[]>([]);
+  /** Période dont `events` vient vraiment (AAAA-MM-JJ) : null tant que rien n'est lu. */
+  const [loadedRange, setLoadedRange] = useState<[string, string] | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const loadId = useRef(0);
@@ -23,10 +25,14 @@ export function useAgenda(onSessionLost: (e: unknown) => boolean) {
       setError(null);
       try {
         const list = await vpdive.fetchEvents(ymd(start), ymd(end), { fresh, priority: 'high' });
-        if (id === loadId.current) setEvents(list);
+        if (id === loadId.current) {
+          setEvents(list);
+          setLoadedRange([ymd(start), ymd(end)]);
+        }
       } catch (e) {
         if (id !== loadId.current || onSessionLost(e)) return;
         setEvents([]);
+        setLoadedRange(null);
         setError(message(e));
       } finally {
         if (id === loadId.current) setIsLoading(false);
@@ -41,5 +47,5 @@ export function useAgenda(onSessionLost: (e: unknown) => boolean) {
     void loadEvents();
   }, [loadEvents]);
 
-  return { month, setMonth, events, isLoading, error, loadEvents };
+  return { month, setMonth, events, loadedRange, isLoading, error, loadEvents };
 }
