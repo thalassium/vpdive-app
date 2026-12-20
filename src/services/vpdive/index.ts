@@ -74,22 +74,16 @@ export const vpdive = {
   memberStatus,
 };
 
-export { VpDiveError, SessionExpiredError, FIREWALL_MESSAGE, isRateLimited, isNetwork, isSessionLost, isUnavailable, isAborted } from './transport';
-export type { ReadOptions, CallPace } from './transport';
+export { SessionExpiredError, isSessionLost, isUnavailable, isAborted } from './transport';
+export type { CallPace } from './transport';
 export { pictureUrl } from './parse';
 export type { Session } from './auth';
 export type {
-  Tag,
   CalendarEvent,
   RoleOption,
-  TariffOption,
-  MaterialChoice,
   MaterialOption,
   RosterEntry,
-  StaffEntry,
   EventDetail,
-  MyRegistration,
-  BookingRequest,
 } from './calendar';
 export type { MemberMatch, MemberInfo, EmergencyContact, MemberDocument, MemberProfile, MemberSheet } from './members';
 export type { PendingValidation } from './admin';

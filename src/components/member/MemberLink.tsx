@@ -114,13 +114,3 @@ export function OutingMemberAvatar({ id, name, picture, size, mobile }: { id: st
   const member = useOutingMember(id);
   return <MemberAvatar name={name} picture={picture} member={member} size={size} mobile={mobile} />;
 }
-
-/** Photo (avec l'icône « fiche ») et nom, là où le nom est un simple texte (classements, listes). */
-export function MemberName({ member, className = '' }: { member: MemberRef; className?: string }) {
-  return (
-    <span className={`inline-flex items-center gap-2 min-w-0 ${className}`}>
-      <MemberAvatar name={member.name} picture={member.picture} member={member} />
-      <span className="truncate text-ink">{member.name}</span>
-    </span>
-  );
-}

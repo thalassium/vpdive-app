@@ -2,6 +2,7 @@
 # Avant chaque push : main part en production sur Vercel dès le push, la CI ne vient qu'après.
 set -e
 npm run --silent lint
+npm run --silent knip
 npm run --silent typecheck
 if ! out=$(npm test --silent 2>&1); then
   echo "$out" | grep -E "^not ok|^  (error|expected|actual|location):" || echo "$out" | tail -20

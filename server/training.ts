@@ -303,9 +303,6 @@ export function summarize(f: Fiche): FicheSummary {
   };
 }
 
-/** L'appelant enseigne à cet élève : il est l'enseignant d'au moins une de ses séances. */
-export const teachesIn = (teachers: string[], ids: string[]): boolean => teachers.some((t) => ids.includes(t));
-
 /** Les évaluations telles qu'on les garde : identifiants de compétence connus de forme, codes connus ; une valeur vide retire l'évaluation. */
 function cleanEvals(input: unknown): Record<string, EvalCode> {
   const out: Record<string, EvalCode> = {};

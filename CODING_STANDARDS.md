@@ -1,6 +1,6 @@
 # Règles de code
 
-Lues à la relecture (`/code-review`). Ce qu'un outil vérifie (lint, types, code mort) n'est pas ici.
+Lues à la relecture (`/code-review`). Ce qu'un outil vérifie (lint, types, code mort avec `npm run knip`) n'est pas ici.
 
 ## Écrans
 
