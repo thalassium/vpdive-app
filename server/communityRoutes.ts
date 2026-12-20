@@ -15,6 +15,8 @@
  *   POST ?action=themes&op=cover {id, image|null}             super-admins : visuel d'un thème
  *   POST ?action=themes {op: rename, id, name}                super-admins : nom d'un thème (vide : celui de l'appli)
  *   GET  ?action=cover&theme=<thème>&v=<version>              visuel d'un thème (data URL, gardé en cache)
+ *   GET  ?action=push                                         clé publique des notifications (null : coupées)
+ *   POST ?action=push {op: subscribe, subscription} | {op: unsubscribe, endpoint}   appareils de l'appelant
  *   GET  ?action=thread&id=<projet>[&read=1]                  fil de discussion d'un projet ; read=1 : membres, le marque lu
  *   POST ?action=thread {op: post|delete, id, …}              écrire : membres du projet ; supprimer : auteur ou admin
  *   GET  ?action=calendar_feeds                               admins : agendas importés (adresse masquée)
@@ -32,6 +34,7 @@
  *   club:<id>:theme-cover:<thème>      visuel d'un thème
  *   club:<id>:thread:<projet>          fil de discussion d'un projet
  *   club:<id>:read:<uct>               marque de lecture de chaque groupe d'un membre [13 mois]
+ *   club:<id>:push:<uct>               appareils d'un membre abonnés aux notifications [13 mois après le dernier abonnement]
  *   club:<id>:calendar-feeds           agendas importés (adresses secrètes)
  *   club:<id>:calendar-cache:<feed>    événements lus dans un agenda importé [15 min]
  *   club:<id>:my-outings:<uct>         sorties VPDive d'un membre, pour son flux [90 jours]
@@ -41,6 +44,8 @@
 import type { Caller } from './auth.js';
 import { HttpError } from './auth.js';
 import type { Store } from './store.js';
+import { log } from './log.js';
+import { addSub, isGone, removeSubs, validSub, type PushPayload, type PushService, type SavedSub } from './push.js';
 import { parseIcs, writeIcs, type IcsEvent } from './ical.js';
 import {
   Forbidden,
@@ -106,6 +111,8 @@ export interface CommunityContext {
   parseBody: (text: string) => Record<string, unknown> | null;
   /** Lecture d'un agenda importé (remplaçable dans les tests). */
   fetchFeed?: (url: string) => Promise<string>;
+  /** Notifications web ; null sans clés VAPID (remplaçable dans les tests). */
+  push?: PushService | null;
 }
 
 const eventsKey = (club: string) => `club:${club}:club-events`;
@@ -115,6 +122,7 @@ const themeNamesKey = (club: string) => `club:${club}:theme-names`;
 const coverKey = (club: string, theme: string) => `club:${club}:theme-cover:${theme}`;
 const threadKey = (club: string, id: string) => `club:${club}:thread:${id}`;
 const readKey = (club: string, uct: string) => `club:${club}:read:${uct}`;
+const pushKey = (club: string, uct: string) => `club:${club}:push:${uct}`;
 const feedsKey = (club: string) => `club:${club}:calendar-feeds`;
 const feedCacheKey = (club: string, feed: string) => `club:${club}:calendar-cache:${feed}`;
 const outingsKey = (club: string, uct: string) => `club:${club}:my-outings:${uct}`;
@@ -128,7 +136,7 @@ const MAX_BODY = 60_000;
 /** Un visuel en data URL (community.ts MAX_COVER) et son enveloppe JSON. */
 const MAX_COVER_BODY = 420_000;
 
-export const COMMUNITY_ACTIONS = new Set(['club_events', 'groups', 'my_groups', 'themes', 'cover', 'thread', 'calendar_feeds', 'ical_link', 'my_outings']);
+export const COMMUNITY_ACTIONS = new Set(['club_events', 'groups', 'my_groups', 'themes', 'cover', 'thread', 'push', 'calendar_feeds', 'ical_link', 'my_outings']);
 
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 
@@ -210,6 +218,35 @@ async function markRead(ctx: CommunityContext, club: string, uct: string, id: st
       if (!(e instanceof HttpError && e.status === 409)) throw e;
     });
   return thread ?? [];
+}
+
+/**
+ * Prévient les autres membres du groupe d'un nouveau message, sur chacun de leurs appareils abonnés.
+ * Attendu avant de répondre (une fonction Vercel s'arrête après sa réponse) ; 5 s au plus par appareil.
+ * Un appareil que le service ne connaît plus est oublié ; un autre échec est seulement journalisé.
+ */
+async function notify(ctx: CommunityContext, club: string, g: WorkGroup, m: ThreadMessage): Promise<void> {
+  const { push, store } = ctx;
+  const others = g.members.filter((p) => p.uct !== m.by.uct);
+  if (!push || !others.length) return;
+  const lists = await store.getMany<SavedSub[]>(others.map((p) => pushKey(club, p.uct)));
+  const flat = m.text.replace(/\s+/g, ' ');
+  const body = `${m.by.name.split(' ')[0]} : ${flat.length > 140 ? `${flat.slice(0, 139)}…` : flat}`;
+  const payload = JSON.stringify({ title: g.name, body, group: g.id } satisfies PushPayload);
+  await Promise.all(
+    others.map(async (p, i) => {
+      const gone: string[] = [];
+      await Promise.all(
+        (lists[i] ?? []).map((s) =>
+          push.send(s, payload).catch((e: unknown) => {
+            if (isGone(e)) gone.push(s.endpoint);
+            else log('warn', { action: 'push', message: 'Notification non envoyée', status: (e as { statusCode?: number }).statusCode });
+          }),
+        ),
+      );
+      if (gone.length) await ctx.updateShared<SavedSub[]>(store, pushKey(club, p.uct), (cur) => removeSubs(cur, gone)).catch(() => {});
+    }),
+  );
 }
 
 /** Les routes de l'agenda participatif et des groupes ; null si l'action n'en est pas une. */
@@ -378,10 +415,34 @@ export async function communityAction(action: string, ctx: CommunityContext): Pr
     if (body.op === 'post') {
       if (!isMember(g, me.uct)) throw new HttpError(403, 'Rejoignez le projet pour y écrire.');
       list = await guard(() => ctx.updateShared<ThreadMessage[]>(store, threadKey(club, g.id), (cur) => postMessage(cur, body.text, me)));
+      const posted = list.at(-1);
+      if (posted) await notify(ctx, club, g, posted);
     } else if (body.op === 'delete') {
       list = await guard(() => ctx.updateShared<ThreadMessage[]>(store, threadKey(club, g.id), (cur) => deleteMessage(cur, body.message, me, admin)));
     } else throw new HttpError(400, 'Opération inconnue.');
     return json({ messages: list });
+  }
+
+  // Notifications web de cet appareil : la clé publique pour s'abonner, l'abonnement, le désabonnement.
+  if (action === 'push') {
+    if (request.method === 'GET') return json({ publicKey: ctx.push?.publicKey ?? null });
+    if (request.method === 'POST') {
+      const body = await readBody(ctx);
+      if (body.op === 'subscribe') {
+        if (!ctx.push) throw new HttpError(503, 'Les notifications ne sont pas disponibles.');
+        const sub = validSub(body.subscription);
+        if (!sub) throw new HttpError(400, 'Abonnement illisible.');
+        await ctx.updateShared<SavedSub[]>(store, pushKey(club, me.uct), (cur) => addSub(cur, sub));
+        return json({ ok: true });
+      }
+      if (body.op === 'unsubscribe') {
+        if (typeof body.endpoint !== 'string') throw new HttpError(400, 'Appareil inconnu.');
+        const endpoint = body.endpoint;
+        await ctx.updateShared<SavedSub[]>(store, pushKey(club, me.uct), (cur) => removeSubs(cur, [endpoint]));
+        return json({ ok: true });
+      }
+      throw new HttpError(400, 'Opération inconnue.');
+    }
   }
 
   if (action === 'calendar_feeds') {

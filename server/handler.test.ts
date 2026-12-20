@@ -849,3 +849,48 @@ test('groupes libres : créés depuis la Messagerie avec leurs membres, privés,
   assert.equal((await get(`action=thread&id=${id}`)).status, 200, 'fil effacé avec le groupe');
   assert.deepEqual((await (await get(`action=thread&id=${id}`)).json()).messages, []);
 });
+
+test('notifications : chaque message de groupe prévient les autres membres sur leurs appareils abonnés ; un appareil disparu est oublié', async () => {
+  const store = memStore();
+  const sent: { endpoint: string; payload: { title: string; body: string; group: string } }[] = [];
+  const gone = new Set<string>();
+  const push = {
+    publicKey: 'BPublic',
+    send: async (sub: { endpoint: string }, payload: string) => {
+      if (gone.has(sub.endpoint)) throw Object.assign(new Error('Gone'), { statusCode: 410 });
+      sent.push({ endpoint: sub.endpoint, payload: JSON.parse(payload) });
+    },
+  };
+  const paul = caller({ uct: PLAIN, name: 'Paul Martin', email: 'paul@club.fr' });
+  const zoe = caller({ uct: 'zoe-uct-'.padEnd(24, 'z'), name: 'Zoé Durand', email: 'zoe@club.fr' });
+  const max = caller({ uct: 'max-uct-'.padEnd(24, 'm'), name: 'Max', email: 'max@club.fr' });
+  const run = (method: 'GET' | 'POST', query: string, body: unknown, who: Caller) =>
+    handleWith(req(method, query, body === undefined ? undefined : JSON.stringify(body)), { ...deps(store, who), push });
+  const device = (name: string) => ({ endpoint: `https://push.example/${name}`, keys: { p256dh: 'BKey_abc-123', auth: 'auth_456' } });
+
+  assert.equal((await (await handleWith(req('GET', 'action=push'), deps(store, paul))).json()).publicKey, null, 'sans clés, coupées');
+  assert.equal((await (await run('GET', 'action=push', undefined, paul)).json()).publicKey, 'BPublic');
+  assert.equal((await run('POST', 'action=push', { op: 'subscribe', subscription: { endpoint: 'http://x', keys: {} } }, paul)).status, 400);
+  for (const [who, name] of [[paul, 'paul-phone'], [paul, 'paul-pc'], [zoe, 'zoe-phone'], [max, 'max-phone']] as const)
+    assert.equal((await run('POST', 'action=push', { op: 'subscribe', subscription: device(name) }, who)).status, 200);
+
+  const id = (await (await run('POST', 'action=groups', { op: 'create_chat', name: 'Bureau', members: [{ uct: zoe.uct, name: 'Zoé Durand' }] }, paul)).json()).id as string;
+  await run('POST', 'action=thread', { op: 'post', id, text: 'Réunion\n jeudi' }, zoe);
+  assert.deepEqual(sent.map((s) => s.endpoint).sort(), ['https://push.example/paul-pc', 'https://push.example/paul-phone'], 'ni l’auteure, ni qui n’est pas du groupe');
+  assert.deepEqual(sent[0]!.payload, { title: 'Bureau', body: 'Zoé : Réunion jeudi', group: id });
+
+  // Le téléphone de Paul a désinstallé l'appli : oublié au premier refus.
+  sent.length = 0;
+  gone.add('https://push.example/paul-phone');
+  await run('POST', 'action=thread', { op: 'post', id, text: 'Rappel' }, zoe);
+  gone.clear();
+  sent.length = 0;
+  await run('POST', 'action=thread', { op: 'post', id, text: 'Dernier rappel' }, zoe);
+  assert.deepEqual(sent.map((s) => s.endpoint), ['https://push.example/paul-pc']);
+
+  // Désabonné (interrupteur coupé ou déconnexion) : plus rien sur cet appareil.
+  await run('POST', 'action=push', { op: 'unsubscribe', endpoint: 'https://push.example/paul-pc' }, paul);
+  sent.length = 0;
+  await run('POST', 'action=thread', { op: 'post', id, text: 'Encore' }, zoe);
+  assert.deepEqual(sent, []);
+});

@@ -78,7 +78,7 @@
  *   club:<id>:brevet-map             correspondance des brevets
  *   club:<id>:fiche:<fiche>          fiche de suivi de formation d'un élève [3 ans après le dernier enregistrement]
  *   club:<id>:fiches                 résumé de chaque fiche de suivi (liste, séances à remplir, qui la voit)
- *   club:<id>:club-events, groups, calendar-feeds, ical-token:*, my-outings:*, read:*, ical:*
+ *   club:<id>:club-events, groups, calendar-feeds, ical-token:*, my-outings:*, read:*, push:*, ical:*
  *                                    agenda participatif et groupes de travail (server/communityRoutes.ts)
  *   santa:*                          Secret Santa (server/santa.ts) [120 jours]
  *   <clé>:lock                      verrou le temps d'une lecture-modification-écriture
@@ -110,6 +110,7 @@ import {
 } from './training.js';
 
 import { communityAction, icalFeed } from './communityRoutes.js';
+import { pushService, type PushService } from './push.js';
 
 export { acquireLock };
 
@@ -221,6 +222,7 @@ export const RETENTION: [RegExp, number][] = [
   [/^club:[^:]+:member-links$/, 395 * DAY_S], // rapprochements : refaits à chaque saison, ~13 mois
   [/^club:[^:]+:fiche:[^:]+$/, 1095 * DAY_S], // fiches de suivi de formation : 3 ans
   [/^club:[^:]+:read:[^:]+$/, 395 * DAY_S], // marques de lecture des groupes : ~13 mois après la dernière lecture
+  [/^club:[^:]+:push:[^:]+$/, 395 * DAY_S], // appareils abonnés aux notifications : ~13 mois après le dernier changement
 ];
 export const WRITES_MAX = 300;
 export const WRITES_TTL_S = 365 * DAY_S;
@@ -487,9 +489,12 @@ export interface Deps {
   store(): Store;
   /** Lecture d'un agenda importé (iCal) ; par défaut, en ligne. */
   fetchFeed?: (url: string) => Promise<string>;
+  /** Notifications web ; absentes : coupées. */
+  push?: PushService | null;
 }
 
-export const handle = (request: Request): Promise<Response> => handleWith(request, { identify, isDpOf, store: getStore });
+// Clés lues à chaque appel : en local, vite.config.ts les copie de .env.local après le chargement de ce module.
+export const handle = (request: Request): Promise<Response> => handleWith(request, { identify, isDpOf, store: getStore, push: pushService() });
 
 export async function handleWith(request: Request, deps: Deps): Promise<Response> {
   const started = Date.now();
@@ -564,7 +569,7 @@ export async function handleWith(request: Request, deps: Deps): Promise<Response
     }
 
     // Agenda participatif, groupes de travail, agendas importés (server/communityRoutes.ts).
-    const community = await communityAction(action ?? '', { request, url, store, caller, role, updateShared, parseBody, fetchFeed: deps.fetchFeed });
+    const community = await communityAction(action ?? '', { request, url, store, caller, role, updateShared, parseBody, fetchFeed: deps.fetchFeed, push: deps.push ?? null });
     if (community) return community;
 
     if (action === 'roles' && request.method === 'GET') {

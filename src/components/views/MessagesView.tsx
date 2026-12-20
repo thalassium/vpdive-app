@@ -117,7 +117,12 @@ export function MessagesView({
   me,
   admin,
   onRead,
+  openGroup: groupToOpen = null,
+  onGroupOpened,
 }: {
+  /** Groupe à ouvrir dès que la liste le connaît (tap sur une notification). */
+  openGroup?: string | null;
+  onGroupOpened?: () => void;
   me: Me;
   /** Admin : supprime tout message d'un groupe (le serveur vérifie). */
   admin: boolean;
@@ -248,6 +253,7 @@ export function MessagesView({
     };
   }, [loadList, session]);
 
+
   const openId = open?.id ?? null;
   const inbox = useMemo(() => mergeInbox(groups ?? [], chats ?? []), [groups, chats]);
 
@@ -289,6 +295,18 @@ export function MessagesView({
     if (isGabianGroup(c.id)) setGroups((list) => list && list.map((g) => (g.id === projectIdOf(c.id) ? { ...g, unread: 0 } : g)));
     if (await session.open(c)) notifyRead();
   };
+
+  // Groupe touché dans une notification : ouvert dès que la liste est là (plus membre : rien à ouvrir).
+  const openRef = useRef({ openChat, onGroupOpened });
+  useEffect(() => {
+    openRef.current = { openChat, onGroupOpened };
+  });
+  useEffect(() => {
+    if (!groupToOpen || !groups) return;
+    const g = groups.find((x) => x.id === groupToOpen);
+    if (g) void openRef.current.openChat(groupChat(g));
+    openRef.current.onGroupOpened?.();
+  }, [groupToOpen, groups]);
 
   const startComposing = (kind: 'chat' | 'group' = 'chat') => {
     enterSubScreen();

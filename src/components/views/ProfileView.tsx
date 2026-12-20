@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { Award, ExternalLink, Eye, FolderOpen, IdCard, LogOut, Settings } from 'lucide-react';
+import { Award, Bell, ExternalLink, Eye, FolderOpen, IdCard, LogOut, Settings } from 'lucide-react';
+import { disablePush, enablePush, isSubscribed, pushBlocker, type PushBlocker } from '../../lib/push';
 import type { HeaderMenuItem } from '../HeaderMenu';
 import { MENU_ITEM_CLS } from '../menuKeys';
 import { vpdive, isSessionLost, type EmergencyContact, type MemberDocument, type MemberInfo, type Session } from '../../services/vpdive';
@@ -268,6 +269,9 @@ export function ProfileView({
         )}
         <ul className="card divide-y divide-line overflow-hidden">
           <li>
+            <PushRow />
+          </li>
+          <li>
             <a href={VPDIVE_URL} target="_blank" rel="noreferrer" className={`${rowClass} text-ink`}>
               <ExternalLink className="w-5 h-5 text-muted" />
               Ouvrir mon profil sur VPDive
@@ -290,6 +294,74 @@ export function ProfileView({
         </ul>
       </section>
     </Page>
+  );
+}
+
+const BLOCKED: Record<PushBlocker, string> = {
+  'home-screen': 'Sur iPhone, ajoutez d’abord Gabian à l’écran d’accueil (Partager, puis « Sur l’écran d’accueil »).',
+  unsupported: 'Ce navigateur ne reçoit pas de notifications.',
+  denied: 'Les notifications sont bloquées pour Gabian dans les réglages du navigateur.',
+  'off-server': 'Les notifications ne sont pas encore disponibles.',
+};
+
+/** Notifications des messages de groupe sur cet appareil. */
+function PushRow() {
+  const [on, setOn] = useState<boolean | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [blocked, setBlocked] = useState<PushBlocker | null>(() => pushBlocker());
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let live = true;
+    void isSubscribed().then((v) => live && setOn(v), () => live && setOn(false));
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  const toggle = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      if (on) {
+        await disablePush();
+        setOn(false);
+      } else {
+        const why = await enablePush();
+        setBlocked(why);
+        setOn(!why);
+      }
+    } catch (e) {
+      if (!isSessionLost(e)) setError(message(e, 'Les notifications n’ont pas pu être activées.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const checked = !!on && !blocked;
+  return (
+    <div className="px-4 py-3">
+      <div className="flex items-center gap-3 min-h-6">
+        <Bell className="w-5 h-5 text-muted shrink-0" />
+        <span id="push-label" className="flex-1 font-medium text-ink">
+          Notifications des groupes
+        </span>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={checked}
+          aria-labelledby="push-label"
+          disabled={busy || on === null || (!!blocked && blocked !== 'off-server')}
+          onClick={() => void toggle()}
+          className="max-sm:min-h-11 max-sm:min-w-11 inline-flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          <span className={`w-9 h-5 rounded-full relative transition-colors ${checked ? 'bg-fill ring-1 ring-brand' : 'bg-field-border'}`} aria-hidden>
+            <span className={`absolute top-0.5 w-4 h-4 rounded-full bg-white shadow-sm transition-all ${checked ? 'left-[1.125rem]' : 'left-0.5'}`} />
+          </span>
+        </button>
+      </div>
+      {(blocked || error) && <p className={`mt-1 ml-8 text-sm ${error ? 'text-danger' : 'text-muted'}`}>{error || (blocked && BLOCKED[blocked])}</p>}
+    </div>
   );
 }
 

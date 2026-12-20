@@ -148,6 +148,20 @@ function SignedIn({ session, onLogout }: { session: Session; onLogout: () => voi
   const picture = fetchedPicture ?? session.picture;
   const { tab, goTo } = useTab();
   const { unread, refreshUnread } = useUnread();
+  // Groupe à ouvrir dans la Messagerie : touché dans une notification (public/sw.js), appli fermée (?group=) ou ouverte (message).
+  const [groupToOpen, setGroupToOpen] = useState<string | null>(() => new URLSearchParams(location.search).get('group'));
+  useEffect(() => {
+    if (location.search) history.replaceState(history.state, '', `${location.pathname}${location.hash}`);
+    const onMessage = (e: MessageEvent) => {
+      const id = (e.data as { openGroup?: unknown } | null)?.openGroup;
+      if (typeof id !== 'string') return;
+      setGroupToOpen(id);
+      // Vers la Messagerie par l'adresse : useTab suit le changement (et Retour le défait).
+      if (location.hash !== '#messages') location.hash = 'messages';
+    };
+    navigator.serviceWorker?.addEventListener('message', onMessage);
+    return () => navigator.serviceWorker?.removeEventListener('message', onMessage);
+  }, []);
   const {
     viewAs,
     start: startViewAs,
@@ -393,6 +407,8 @@ function SignedIn({ session, onLogout }: { session: Session; onLogout: () => voi
                   me={{ uct: me.uct, name: displayName, picture: picture ?? '' }}
                   admin={isAdmin}
                   onRead={refreshUnread}
+                  openGroup={groupToOpen}
+                  onGroupOpened={() => setGroupToOpen(null)}
                 />
               ) : meError ? (
                 <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8 flex flex-wrap items-center gap-3 text-sm">

@@ -1,3 +1,4 @@
+import { disablePush } from '../lib/push';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { vpdive, type Session } from '../services/vpdive';
 import { PERSIST_PREFIX, sessionWatch } from '../services/vpdive/transport';
@@ -53,6 +54,8 @@ export function useSessionState() {
   const logout = useCallback(async () => {
     loggingOut.current = true;
     // D'abord le serveur de l'appli (il lui faut encore la session VPDive), puis VPDive, puis le local.
+    // Cet appareil cesse de recevoir les notifications du membre qui s'en va.
+    await disablePush();
     await appApi.logout();
     vpdive.logout();
     clearSessionCaches();

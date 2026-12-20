@@ -67,4 +67,9 @@ export default defineConfig(
     files: ['server/**/*.ts', 'api/**/*.ts', 'scripts/**/*.ts', 'vite.config.ts', 'eslint.config.js'],
     languageOptions: { globals: globals.node },
   },
+  // Le service worker des notifications.
+  {
+    files: ['public/sw.js'],
+    languageOptions: { globals: globals.serviceworker },
+  },
 );
