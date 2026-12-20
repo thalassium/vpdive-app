@@ -688,6 +688,13 @@ test('projets : créés par un membre dans un thème, actions et fil réservés 
   const themes = await (await post('action=themes&op=cover', { id: 'sciences', image })).json();
   assert.ok(themes.themes.find((t: { id: string }) => t.id === 'sciences').cover);
   assert.equal((await (await handleWith(req('GET', 'action=cover&theme=sciences'), deps(store, zoe))).json()).image, image);
+  // Nom d'un thème : super-admin seulement ; vide, il revient à celui de l'appli.
+  assert.equal((await post('action=themes', { op: 'rename', id: 'com', name: 'Com & réseaux' }, paul)).status, 403);
+  const renamed = await (await post('action=themes', { op: 'rename', id: 'com', name: 'Com & réseaux' })).json();
+  assert.equal(renamed.themes.find((t: { id: string }) => t.id === 'com').name, 'Com & réseaux');
+  assert.ok(renamed.themes.find((t: { id: string }) => t.id === 'sciences').cover, 'le visuel reste');
+  const reset = await (await post('action=themes', { op: 'rename', id: 'com', name: '  ' })).json();
+  assert.equal(reset.themes.find((t: { id: string }) => t.id === 'com').name, null);
   await post('action=themes&op=cover', { id: 'sciences', image: null });
   assert.equal((await handleWith(req('GET', 'action=cover&theme=sciences'), deps(store, zoe))).status, 404);
 });

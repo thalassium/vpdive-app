@@ -4,7 +4,7 @@ import { Dialog, DialogHeader } from '../Dialog';
 import { communityApi, type GroupInput, type WorkGroup } from '../../services/communityApi';
 import { messaging } from '../../services/messaging';
 import { message } from '../../lib/errors';
-import { THEMES, type ThemeId } from '../../lib/themes';
+import { allThemes, type ThemeId } from '../../lib/themes';
 
 /**
  * Créer ou modifier un projet : thème, nom, description. Un admin peut
@@ -77,7 +77,7 @@ export function GroupForm({
         <fieldset>
           <legend className={label}>Thème</legend>
           <div className="flex flex-wrap gap-2">
-            {THEMES.map((t) => {
+            {allThemes().map((t) => {
               const on = themeId === t.id;
               const Icon = t.icon;
               return (

@@ -6,8 +6,9 @@
  *   GET  ?action=groups                                       projets (groupes de travail)
  *   POST ?action=groups {op: create|update|delete|join|leave|remove, …}
  *                                                            create : tous ; update/delete : créateur ou admin ; remove : admins
- *   GET  ?action=themes                                       thèmes et version de leur visuel
+ *   GET  ?action=themes                                       thèmes : version de leur visuel, nom choisi
  *   POST ?action=themes&op=cover {id, image|null}             super-admins : visuel d'un thème
+ *   POST ?action=themes {op: rename, id, name}                super-admins : nom d'un thème (vide : celui de l'appli)
  *   GET  ?action=cover&theme=<thème>&v=<version>              visuel d'un thème (data URL, gardé en cache)
  *   GET  ?action=thread&id=<projet>                           fil de discussion d'un projet
  *   POST ?action=thread {op: post|delete, id, …}              écrire : membres du projet ; supprimer : auteur ou admin
@@ -22,6 +23,7 @@
  *   club:<id>:club-events              événements proposés et validés
  *   club:<id>:groups                   projets (groupes de travail)
  *   club:<id>:theme-covers             version du visuel de chaque thème
+ *   club:<id>:theme-names              noms choisis des thèmes
  *   club:<id>:theme-cover:<thème>      visuel d'un thème
  *   club:<id>:thread:<projet>          fil de discussion d'un projet
  *   club:<id>:calendar-feeds           agendas importés (adresses secrètes)
@@ -63,6 +65,7 @@ import {
   outingSnapshots,
   proposeEvent,
   removeMember,
+  renameTheme,
   reviewEvent,
   updateGroup,
   visibleEvents,
@@ -72,6 +75,7 @@ import {
   type OutingSnapshot,
   type Person,
   type ThemeCoversDoc,
+  type ThemeNamesDoc,
   type ThreadMessage,
   type WorkGroup,
 } from './community.js';
@@ -93,6 +97,7 @@ export interface CommunityContext {
 const eventsKey = (club: string) => `club:${club}:club-events`;
 const groupsKey = (club: string) => `club:${club}:groups`;
 const themeCoversKey = (club: string) => `club:${club}:theme-covers`;
+const themeNamesKey = (club: string) => `club:${club}:theme-names`;
 const coverKey = (club: string, theme: string) => `club:${club}:theme-cover:${theme}`;
 const threadKey = (club: string, id: string) => `club:${club}:thread:${id}`;
 const feedsKey = (club: string) => `club:${club}:calendar-feeds`;
@@ -270,12 +275,18 @@ export async function communityAction(action: string, ctx: CommunityContext): Pr
   }
 
   if (action === 'themes' && request.method === 'GET') {
-    return json({ themes: themesView(await store.get<ThemeCoversDoc>(themeCoversKey(club))) });
+    const [covers, names] = await Promise.all([store.get<ThemeCoversDoc>(themeCoversKey(club)), store.get<ThemeNamesDoc>(themeNamesKey(club))]);
+    return json({ themes: themesView(covers, names) });
   }
 
   if (action === 'themes' && request.method === 'POST') {
-    if (url.searchParams.get('op') !== 'cover') throw new HttpError(400, 'Opération inconnue.');
     if (role !== 'superadmin') throw new HttpError(403, 'Réservé aux super-admins.');
+    if (url.searchParams.get('op') !== 'cover') {
+      const body = await readBody(ctx);
+      if (body.op !== 'rename') throw new HttpError(400, 'Opération inconnue.');
+      const names = await guard(() => ctx.updateShared<ThemeNamesDoc>(store, themeNamesKey(club), (cur) => renameTheme(cur, body.id, body.name)));
+      return json({ themes: themesView(await store.get<ThemeCoversDoc>(themeCoversKey(club)), names) });
+    }
     // Le visuel s'envoie seul (?op=cover) : seule demande autorisée à être lourde.
     const body = await readBody(ctx, MAX_COVER_BODY);
     if (!validTheme(body.id)) throw new HttpError(400, 'Thème inconnu.');
@@ -285,7 +296,7 @@ export async function communityAction(action: string, ctx: CommunityContext): Pr
     else await store.del(coverKey(club, id));
     const stamp = image ? new Date().toISOString() : undefined;
     const covers = await ctx.updateShared<ThemeCoversDoc>(store, themeCoversKey(club), (cur) => ({ ...cur, [id]: stamp }));
-    return json({ themes: themesView(covers) });
+    return json({ themes: themesView(covers, await store.get<ThemeNamesDoc>(themeNamesKey(club))) });
   }
 
   if (action === 'cover' && request.method === 'GET') {

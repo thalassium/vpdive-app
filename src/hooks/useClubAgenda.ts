@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CalendarEvent } from '../services/vpdive';
 import { communityApi, type ClubEvent, type ExternalEvent, type ThemeInfo, type WorkGroup } from '../services/communityApi';
+import { setThemeNames } from '../lib/themes';
 import { clubToCalendar, externalToCalendar, outingItems } from '../lib/clubAgenda';
 import { gridRange } from '../lib/agenda';
 import { ymd } from '../lib/dates';
@@ -27,7 +28,12 @@ export function useClubAgenda(
   const [clubError, setClubError] = useState<string | null>(null);
   const [groups, setGroups] = useState<WorkGroup[] | null>(null);
   const [groupsError, setGroupsError] = useState<string | null>(null);
-  const [themes, setThemes] = useState<ThemeInfo[] | null>(null);
+  const [themes, setThemeList] = useState<ThemeInfo[] | null>(null);
+  /** Thèmes relus : leurs noms choisis valent pour toute l'appli (lib/themes.ts). */
+  const setThemes = useCallback((list: ThemeInfo[]) => {
+    setThemeNames(list);
+    setThemeList(list);
+  }, []);
   const loadId = useRef(0);
   const meUct = me?.uct ?? '';
 
@@ -59,7 +65,7 @@ export function useClubAgenda(
       if (onSessionLost(e)) return;
       setGroupsError(message(e));
     }
-  }, [meUct, onSessionLost]);
+  }, [meUct, onSessionLost, setThemes]);
 
   // Lecture au montage et à chaque mois : l'état n'est posé qu'à l'arrivée de la réponse.
   useEffect(() => {

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowLeft, Check, ChevronRight, ImagePlus, Plus, X } from 'lucide-react';
+import { ArrowLeft, Check, ChevronRight, ImagePlus, Pencil, Plus, X } from 'lucide-react';
 import { Page, PageHeader } from '../Page';
 import { Avatar } from '../Avatar';
 import { EmptyCard, Failure } from '../Feedback';
@@ -8,7 +8,7 @@ import { ThemeCover } from '../engagement/ThemeCover';
 import { communityApi, type Person, type ThemeInfo, type WorkGroup } from '../../services/communityApi';
 import { message } from '../../lib/errors';
 import { shrinkImage } from '../../lib/coverImage';
-import { THEMES, themeOf, type ThemeId } from '../../lib/themes';
+import { allThemes, THEMES, themeOf, type ThemeId } from '../../lib/themes';
 
 /** Membres d'un ensemble de projets, sans doublon. */
 const peopleOf = (groups: WorkGroup[]): Person[] => [...new Map(groups.flatMap((g) => g.members).map((p) => [p.uct, p])).values()];
@@ -45,6 +45,8 @@ export function EngagementView({
   const [open, setOpen] = useState<ThemeId | null>(null);
   const [busy, setBusy] = useState(false);
   const [coverError, setCoverError] = useState<string | null>(null);
+  /** Super-admin : nom du thème ouvert en cours de modification. */
+  const [renaming, setRenaming] = useState<string | null>(null);
   const mine = (g: WorkGroup) => g.members.some((m) => m.uct === me.uct);
   const projectsOf = (id: ThemeId) => (groups ?? []).filter((g) => g.themeId === id);
   const coverOf = (id: ThemeId) => themes?.find((t) => t.id === id)?.cover ?? null;
@@ -56,6 +58,20 @@ export function EngagementView({
     setCoverError(null);
     try {
       onThemes(await communityApi.setThemeCover(id, file ? await shrinkImage(file) : null));
+    } catch (e) {
+      if (!onSessionLost(e)) setCoverError(message(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const rename = async (id: ThemeId) => {
+    if (renaming === null) return;
+    setBusy(true);
+    setCoverError(null);
+    try {
+      onThemes(await communityApi.renameTheme(id, renaming));
+      setRenaming(null);
     } catch (e) {
       if (!onSessionLost(e)) setCoverError(message(e));
     } finally {
@@ -103,7 +119,15 @@ export function EngagementView({
         <div className="relative -mx-4 sm:mx-0 sm:mt-2 sm:rounded-2xl overflow-hidden">
           <ThemeCover theme={open} cover={coverOf(open)} className="relative h-48 sm:h-60" iconClass="left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-20 h-20" />
           <span aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-black/25" />
-          <button type="button" onClick={() => setOpen(null)} aria-label="Tous les thèmes" className="absolute top-3 left-3 icon-btn bg-surface/90">
+          <button
+            type="button"
+            onClick={() => {
+              setOpen(null);
+              setRenaming(null);
+            }}
+            aria-label="Tous les thèmes"
+            className="absolute top-3 left-3 icon-btn bg-surface/90"
+          >
             <ArrowLeft className="w-5 h-5" />
           </button>
           {superAdmin && (
@@ -120,7 +144,40 @@ export function EngagementView({
             </span>
           )}
           <div className="absolute inset-x-0 bottom-0 p-4">
-            <h1 className="text-2xl font-bold text-white leading-tight">{theme.name}</h1>
+            {renaming !== null ? (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void rename(open);
+                }}
+                className="flex items-center gap-2"
+              >
+                <input
+                  value={renaming}
+                  onChange={(e) => setRenaming(e.target.value)}
+                  maxLength={40}
+                  autoFocus
+                  aria-label="Nom du thème"
+                  placeholder={THEMES.find((t) => t.id === open)?.name}
+                  className="field flex-1 min-w-0 text-lg font-bold"
+                />
+                <button type="submit" disabled={busy} aria-label="Enregistrer le nom" className="icon-btn bg-surface/90">
+                  <Check className="w-5 h-5" />
+                </button>
+                <button type="button" disabled={busy} onClick={() => setRenaming(null)} aria-label="Annuler" className="icon-btn bg-surface/90">
+                  <X className="w-5 h-5" />
+                </button>
+              </form>
+            ) : (
+              <h1 className="flex items-center gap-2 text-2xl font-bold text-white leading-tight">
+                {theme.name}
+                {superAdmin && (
+                  <button type="button" onClick={() => setRenaming(theme.name)} aria-label="Renommer le thème" title="Renommer le thème" className="icon-btn text-white hover:bg-white/15">
+                    <Pencil className="w-4 h-4" />
+                  </button>
+                )}
+              </h1>
+            )}
             <p className="mt-1 text-white/90">
               {plural(list.length, 'projet')} · {plural(people.length, 'membre')}
             </p>
@@ -159,7 +216,7 @@ export function EngagementView({
         ) : (
           <>
             <ul className="grid grid-cols-2 sm:grid-cols-3 auto-rows-[9rem] sm:auto-rows-[11rem] gap-2.5">
-              {THEMES.map((t, i) => {
+              {allThemes().map((t, i) => {
                 const list = projectsOf(t.id);
                 // Patchwork : le premier thème en grand, le troisième en hauteur, le dernier en largeur sur téléphone.
                 const span = i === 0 ? 'col-span-2 row-span-2' : i === 2 ? 'row-span-2' : i === THEMES.length - 1 ? 'col-span-2 sm:col-span-1' : '';

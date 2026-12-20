@@ -1,6 +1,7 @@
 /**
  * Les thèmes des projets du club. Les identifiants sont ceux du serveur
- * (server/community.ts, THEME_IDS) ; noms, couleurs et icônes vivent ici.
+ * (server/community.ts, THEME_IDS) ; couleurs, icônes et noms par défaut vivent
+ * ici, un super-admin peut changer les noms.
  * Couleurs foncées : texte blanc lisible dessus (≥ 4,5:1).
  */
 import { Compass, Megaphone, Microscope, PartyPopper, Truck, type LucideIcon } from 'lucide-react';
@@ -24,4 +25,16 @@ export const THEMES: Theme[] = [
 
 const UNSORTED: Theme = { id: 'vie', name: 'Sans thème', color: '#5b6b7f', icon: PartyPopper };
 
-export const themeOf = (id: string | null | undefined): Theme => THEMES.find((t) => t.id === id) ?? UNSORTED;
+/** Noms choisis par un super-admin (relus avec les thèmes, hooks/useClubAgenda.ts). */
+let names: Partial<Record<ThemeId, string>> = {};
+export function setThemeNames(list: { id: ThemeId; name: string | null }[]): void {
+  names = Object.fromEntries(list.filter((t) => t.name).map((t) => [t.id, t.name]));
+}
+
+export const themeOf = (id: string | null | undefined): Theme => {
+  const t = THEMES.find((x) => x.id === id);
+  return t ? { ...t, name: names[t.id] ?? t.name } : UNSORTED;
+};
+
+/** Les thèmes dans leur ordre, avec les noms choisis. */
+export const allThemes = (): Theme[] => THEMES.map((t) => themeOf(t.id));

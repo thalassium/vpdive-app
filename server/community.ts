@@ -2,7 +2,7 @@
  * Agenda participatif, thèmes et projets (onglet Engagement).
  *
  *  - Thèmes : liste fixe (THEME_IDS), noms et couleurs côté appli (src/lib/themes.ts),
- *    visuel posé par un super-admin. On n'y adhère pas : les membres d'un thème sont
+ *    nom et visuel changés par un super-admin. On n'y adhère pas : les membres d'un thème sont
  *    ceux de ses projets.
  *  - Projets (WorkGroup) : créés par tout membre dans un thème, avec un fil de discussion. Une action d'un projet est un événement du club (groupId),
  *    proposée par un membre du projet et validée par un admin.
@@ -72,6 +72,9 @@ export const validTheme = (v: unknown): v is ThemeId => typeof v === 'string' &&
 
 /** Visuel de chaque thème : date de son dépôt, qui sert de version pour le cache. */
 export type ThemeCoversDoc = Partial<Record<ThemeId, string>>;
+
+/** Noms choisis par un super-admin ; à défaut, ceux de l'appli. */
+export type ThemeNamesDoc = Partial<Record<ThemeId, string>>;
 
 export interface ThreadMessage {
   id: string;
@@ -306,8 +309,18 @@ export function removeMember(doc: GroupsDoc | null, id: unknown, uct: unknown): 
 
 // ── Thèmes ──────────────────────────────────────────────────────
 
-/** Les thèmes dans l'ordre de THEME_IDS, avec la version de leur visuel. */
-export const themesView = (covers: ThemeCoversDoc | null) => THEME_IDS.map((id) => ({ id, cover: covers?.[id] ?? null }));
+/** Les thèmes dans l'ordre de THEME_IDS : version de leur visuel, nom choisi (null : celui de l'appli). */
+export const themesView = (covers: ThemeCoversDoc | null, names: ThemeNamesDoc | null) => THEME_IDS.map((id) => ({ id, cover: covers?.[id] ?? null, name: names?.[id] ?? null }));
+
+/** Renommer un thème ; un nom vide rend celui de l'appli. */
+export function renameTheme(doc: ThemeNamesDoc | null, id: unknown, name: unknown): ThemeNamesDoc {
+  if (!validTheme(id)) throw new InvalidInput('Thème inconnu.');
+  const n = line(name, 40);
+  const next = { ...doc };
+  if (n) next[id] = n;
+  else delete next[id];
+  return next;
+}
 
 // ── Visuel d'un thème ───────────────────────────────────────────
 

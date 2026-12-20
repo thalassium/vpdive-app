@@ -75,10 +75,11 @@ export interface GroupInput {
   section: { token: string; name: string } | null;
 }
 
-/** Un thème : la version de son visuel, null sans visuel. */
+/** Un thème : la version de son visuel (null sans visuel), le nom choisi (null : celui de l'appli). */
 export interface ThemeInfo {
   id: ThemeId;
   cover: string | null;
+  name: string | null;
 }
 
 export interface ThreadMessage {
@@ -129,6 +130,8 @@ export const communityApi = {
   setThemeCover: (id: ThemeId, image: string | null) =>
     appCall<{ themes: ThemeInfo[] }>('action=themes&op=cover', { method: 'POST', body: { id, image } }).then((r) => r.themes),
   createGroup: (group: GroupInput) => appCall<{ groups: WorkGroup[]; id: string }>('action=groups', { method: 'POST', body: { op: 'create', group } }),
+  /** Super-admins : nom d'un thème ; vide, il reprend celui de l'appli. */
+  renameTheme: (id: ThemeId, name: string) => appCall<{ themes: ThemeInfo[] }>('action=themes', { method: 'POST', body: { op: 'rename', id, name } }).then((r) => r.themes),
   cover: (theme: ThemeId, version: string) => appCall<{ image: string }>(`action=cover&theme=${theme}&v=${encodeURIComponent(version)}`).then((r) => r.image),
   thread: (id: string) => appCall<{ messages: ThreadMessage[] }>(`action=thread&id=${encodeURIComponent(id)}`).then((r) => r.messages),
   post: (id: string, text: string) => appCall<{ messages: ThreadMessage[] }>('action=thread', { method: 'POST', body: { op: 'post', id, text } }).then((r) => r.messages),
