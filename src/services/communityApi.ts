@@ -100,6 +100,8 @@ export interface GroupSummary {
   /** Groupe de discussion créé dans la Messagerie (privé), pas un projet d'Engagement. */
   chat?: true;
   byUct?: string;
+  /** Mis en sourdine par l'appelant : il n'en reçoit pas les notifications. */
+  muted?: true;
 }
 
 export interface FeedInfo {
@@ -144,6 +146,8 @@ export const communityApi = {
   /** Super-admins : visuel d'un thème (data URL), null pour le retirer. */
   setThemeCover: (id: ThemeId, image: string | null) =>
     appCall<{ themes: ThemeInfo[] }>('action=themes&op=cover', { method: 'POST', body: { id, image } }).then((r) => r.themes),
+  /** Sourdine d'un groupe : ses notifications coupées pour moi seul. */
+  mute: (id: string, muted: boolean) => appCall('action=push', { method: 'POST', body: { op: 'mute', id, muted } }),
   /** Groupe de discussion de la Messagerie, avec les personnes choisies ; rend son id. */
   createChat: (name: string, members: Person[]) =>
     appCall<{ id: string }>('action=groups', { method: 'POST', body: { op: 'create_chat', name, members } }).then((r) => r.id),

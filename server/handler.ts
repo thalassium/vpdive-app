@@ -223,6 +223,7 @@ export const RETENTION: [RegExp, number][] = [
   [/^club:[^:]+:fiche:[^:]+$/, 1095 * DAY_S], // fiches de suivi de formation : 3 ans
   [/^club:[^:]+:read:[^:]+$/, 395 * DAY_S], // marques de lecture des groupes : ~13 mois après la dernière lecture
   [/^club:[^:]+:push:[^:]+$/, 395 * DAY_S], // appareils abonnés aux notifications : ~13 mois après le dernier changement
+  [/^club:[^:]+:mute:[^:]+$/, 395 * DAY_S], // groupes en sourdine : ~13 mois après le dernier changement
 ];
 export const WRITES_MAX = 300;
 export const WRITES_TTL_S = 365 * DAY_S;

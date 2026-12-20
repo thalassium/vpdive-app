@@ -17,6 +17,7 @@
  *   GET  ?action=cover&theme=<thème>&v=<version>              visuel d'un thème (data URL, gardé en cache)
  *   GET  ?action=push                                         clé publique des notifications (null : coupées)
  *   POST ?action=push {op: subscribe, subscription} | {op: unsubscribe, endpoint}   appareils de l'appelant
+ *   POST ?action=push {op: mute, id, muted}                   sourdine d'un groupe pour l'appelant
  *   GET  ?action=thread&id=<projet>[&read=1]                  fil de discussion d'un projet ; read=1 : membres, le marque lu
  *   POST ?action=thread {op: post|delete, id, …}              écrire : membres du projet ; supprimer : auteur ou admin
  *   GET  ?action=calendar_feeds                               admins : agendas importés (adresse masquée)
@@ -35,6 +36,7 @@
  *   club:<id>:thread:<projet>          fil de discussion d'un projet
  *   club:<id>:read:<uct>               marque de lecture de chaque groupe d'un membre [13 mois]
  *   club:<id>:push:<uct>               appareils d'un membre abonnés aux notifications [13 mois après le dernier abonnement]
+ *   club:<id>:mute:<uct>               groupes qu'un membre a mis en sourdine [13 mois après le dernier changement]
  *   club:<id>:calendar-feeds           agendas importés (adresses secrètes)
  *   club:<id>:calendar-cache:<feed>    événements lus dans un agenda importé [15 min]
  *   club:<id>:my-outings:<uct>         sorties VPDive d'un membre, pour son flux [90 jours]
@@ -123,6 +125,7 @@ const coverKey = (club: string, theme: string) => `club:${club}:theme-cover:${th
 const threadKey = (club: string, id: string) => `club:${club}:thread:${id}`;
 const readKey = (club: string, uct: string) => `club:${club}:read:${uct}`;
 const pushKey = (club: string, uct: string) => `club:${club}:push:${uct}`;
+const muteKey = (club: string, uct: string) => `club:${club}:mute:${uct}`;
 const feedsKey = (club: string) => `club:${club}:calendar-feeds`;
 const feedCacheKey = (club: string, feed: string) => `club:${club}:calendar-cache:${feed}`;
 const outingsKey = (club: string, uct: string) => `club:${club}:my-outings:${uct}`;
@@ -227,9 +230,13 @@ async function markRead(ctx: CommunityContext, club: string, uct: string, id: st
  */
 async function notify(ctx: CommunityContext, club: string, g: WorkGroup, m: ThreadMessage): Promise<void> {
   const { push, store } = ctx;
-  const others = g.members.filter((p) => p.uct !== m.by.uct);
-  if (!push || !others.length) return;
-  const lists = await store.getMany<SavedSub[]>(others.map((p) => pushKey(club, p.uct)));
+  const members = g.members.filter((p) => p.uct !== m.by.uct);
+  if (!push || !members.length) return;
+  // Appareils et sourdines de tous les membres en une commande.
+  const read = await store.getMany<SavedSub[] | string[]>([...members.map((p) => pushKey(club, p.uct)), ...members.map((p) => muteKey(club, p.uct))]);
+  const muted = (i: number) => (read[members.length + i] as string[] | null)?.includes(g.id);
+  const others = members.filter((_, i) => !muted(i));
+  const lists = members.map((_, i) => read[i] as SavedSub[] | null).filter((_, i) => !muted(i));
   const flat = m.text.replace(/\s+/g, ' ');
   const body = `${m.by.name.split(' ')[0]} : ${flat.length > 140 ? `${flat.slice(0, 139)}…` : flat}`;
   const payload = JSON.stringify({ title: g.name, body, group: g.id } satisfies PushPayload);
@@ -319,11 +326,17 @@ export async function communityAction(action: string, ctx: CommunityContext): Pr
   }
 
   if (action === 'my_groups' && request.method === 'GET') {
-    const [groups, marks] = await Promise.all([store.get<GroupsDoc>(groupsKey(club)), store.get<ReadMarks>(readKey(club, me.uct))]);
+    const [groups, marks, muted] = await Promise.all([
+      store.get<GroupsDoc>(groupsKey(club)),
+      store.get<ReadMarks>(readKey(club, me.uct)),
+      store.get<string[]>(muteKey(club, me.uct)),
+    ]);
     const mine = Object.values(groups ?? {}).filter((g) => isMember(g, me.uct));
     // Tous les fils en une commande : la liste se relit souvent, une lecture par groupe coûterait cher.
     const threads = await store.getMany<ThreadMessage[]>(mine.map((g) => threadKey(club, g.id)));
-    return json({ groups: mine.map((g, i) => groupSummary(g, threads[i] ?? null, me.uct, marks?.[g.id])) });
+    return json({
+      groups: mine.map((g, i) => ({ ...groupSummary(g, threads[i] ?? null, me.uct, marks?.[g.id]), ...(muted?.includes(g.id) ? { muted: true as const } : {}) })),
+    });
   }
 
   if (action === 'groups' && request.method === 'POST') {
@@ -433,6 +446,18 @@ export async function communityAction(action: string, ctx: CommunityContext): Pr
         const sub = validSub(body.subscription);
         if (!sub) throw new HttpError(400, 'Abonnement illisible.');
         await ctx.updateShared<SavedSub[]>(store, pushKey(club, me.uct), (cur) => addSub(cur, sub));
+        return json({ ok: true });
+      }
+      if (body.op === 'mute') {
+        const groups = await store.get<GroupsDoc>(groupsKey(club));
+        const g = await guard(() => needGroup(groups, body.id));
+        if (!isMember(g, me.uct)) throw new HttpError(403, 'Réservé aux membres du groupe.');
+        const on = body.muted === true;
+        // Ne garde que les groupes dont il est encore membre : la liste ne grossit pas avec les groupes quittés.
+        await ctx.updateShared<string[]>(store, muteKey(club, me.uct), (cur) => [
+          ...(cur ?? []).filter((id) => id !== g.id && isMember(groups?.[id], me.uct)),
+          ...(on ? [g.id] : []),
+        ]);
         return json({ ok: true });
       }
       if (body.op === 'unsubscribe') {

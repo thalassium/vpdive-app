@@ -395,6 +395,8 @@ export interface GroupSummary {
   chat?: true;
   /** Créateur : il renomme et supprime le groupe, comme les admins. */
   byUct?: string;
+  /** L'appelant l'a mis en sourdine : pas de notification. */
+  muted?: true;
 }
 
 const SHORT = 120;

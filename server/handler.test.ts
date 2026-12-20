@@ -894,3 +894,39 @@ test('notifications : chaque message de groupe prévient les autres membres sur 
   await run('POST', 'action=thread', { op: 'post', id, text: 'Encore' }, zoe);
   assert.deepEqual(sent, []);
 });
+
+test('sourdine : un membre qui coupe un groupe n’en reçoit plus les notifications, les autres si ; il reste membre et garde ses non-lus', async () => {
+  const store = memStore();
+  const sent: string[] = [];
+  const push = { publicKey: 'BPublic', send: async (sub: { endpoint: string }) => void sent.push(sub.endpoint) };
+  const paul = caller({ uct: PLAIN, name: 'Paul Martin', email: 'paul@club.fr' });
+  const zoe = caller({ uct: 'zoe-uct-'.padEnd(24, 'z'), name: 'Zoé Durand', email: 'zoe@club.fr' });
+  const max = caller({ uct: 'max-uct-'.padEnd(24, 'm'), name: 'Max', email: 'max@club.fr' });
+  const run = (method: 'GET' | 'POST', query: string, body: unknown, who: Caller) =>
+    handleWith(req(method, query, body === undefined ? undefined : JSON.stringify(body)), { ...deps(store, who), push });
+  for (const [who, name] of [[paul, 'paul'], [max, 'max']] as const)
+    await run('POST', 'action=push', { op: 'subscribe', subscription: { endpoint: `https://push.example/${name}`, keys: { p256dh: 'BKey_abc-123', auth: 'auth_456' } } }, who);
+  const members = [{ uct: zoe.uct, name: 'Zoé Durand' }, { uct: max.uct, name: 'Max' }];
+  const id = (await (await run('POST', 'action=groups', { op: 'create_chat', name: 'Bureau', members }, paul)).json()).id as string;
+  const other = (await (await run('POST', 'action=groups', { op: 'create_chat', name: 'Sortie', members }, paul)).json()).id as string;
+
+  assert.equal((await run('POST', 'action=push', { op: 'mute', id, muted: true }, paul)).status, 200);
+  assert.equal((await run('POST', 'action=push', { op: 'mute', id: 'inconnu', muted: true }, paul)).status, 400);
+  const outsider = caller({ uct: 'out-uct-'.padEnd(24, 'o'), name: 'Léa', email: 'lea@club.fr' });
+  assert.equal((await run('POST', 'action=push', { op: 'mute', id, muted: true }, outsider)).status, 403, 'réservé aux membres');
+
+  await run('POST', 'action=thread', { op: 'post', id, text: 'Réunion' }, zoe);
+  assert.deepEqual(sent, ['https://push.example/max'], 'Paul en sourdine, Max prévenu');
+  sent.length = 0;
+  await run('POST', 'action=thread', { op: 'post', id: other, text: 'Départ 8 h' }, zoe);
+  assert.deepEqual(sent.sort(), ['https://push.example/max', 'https://push.example/paul'], 'la sourdine ne vaut que pour son groupe');
+
+  const mine = (await (await run('GET', 'action=my_groups', undefined, paul)).json()).groups as { id: string; muted?: true; unread: number }[];
+  assert.deepEqual(mine.find((g) => g.id === id), { ...mine.find((g) => g.id === id), muted: true, unread: 1 });
+  assert.equal(mine.find((g) => g.id === other)!.muted, undefined);
+
+  await run('POST', 'action=push', { op: 'mute', id, muted: false }, paul);
+  sent.length = 0;
+  await run('POST', 'action=thread', { op: 'post', id, text: 'Rappel' }, zoe);
+  assert.deepEqual(sent.sort(), ['https://push.example/max', 'https://push.example/paul'], 'sourdine levée');
+});

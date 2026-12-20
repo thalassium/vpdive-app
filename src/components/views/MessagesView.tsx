@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
-import { ArrowLeft, ChevronDown, Hash, LogOut, Pencil, Plus, SendHorizontal, Trash2, UserPlus, Users, X } from 'lucide-react';
+import { ArrowLeft, Bell, BellOff, ChevronDown, Hash, LogOut, Pencil, Plus, SendHorizontal, Trash2, UserPlus, Users, X } from 'lucide-react';
 import { Avatar } from '../Avatar';
 import { CountBadge } from '../CountBadge';
 import { EmptyCard, Failure } from '../Feedback';
@@ -394,7 +394,15 @@ export function MessagesView({
   const failedFirst = chats === null && !listLoading && !!listError && groups === null && !!groupsError;
   const empty = chats !== null && chats.length === 0 && groups !== null && groups.length === 0 && !open && !composing;
 
-  const row = (c: ChatSummary) => <InboxRow key={c.id} chat={c} me={me} active={openId === c.id} onOpen={() => void openChat(c)} />;
+  const muted = new Set(groups?.filter((g) => g.muted).map((g) => g.id));
+  const row = (c: ChatSummary) => (
+    <InboxRow key={c.id} chat={c} me={me} active={openId === c.id} muted={isGabianGroup(c.id) && muted.has(projectIdOf(c.id))} onOpen={() => void openChat(c)} />
+  );
+  const toggleMute = (g: GroupSummary) => {
+    const set = (on: boolean) => setGroups((list) => list && list.map((x) => (x.id === g.id ? { ...x, muted: on ? (true as const) : undefined } : x)));
+    set(!g.muted);
+    communityApi.mute(g.id, !g.muted).catch(() => set(!!g.muted));
+  };
 
   return (
     <Page width="wide">
@@ -507,6 +515,18 @@ export function MessagesView({
                         {(openGroup ?? (gabian ? open : current)).members.map((m) => (m.uct === me.uct ? 'vous' : firstName(m.name))).join(', ')}</p>
                     )}
                   </span>
+                  {openGroup && (
+                    <button
+                      type="button"
+                      onClick={() => toggleMute(openGroup)}
+                      aria-pressed={!!openGroup.muted}
+                      className="icon-btn"
+                      aria-label="Mettre en sourdine"
+                      title={openGroup.muted ? 'Réactiver les notifications' : 'Mettre en sourdine'}
+                    >
+                      {openGroup.muted ? <BellOff className="w-5 h-5" /> : <Bell className="w-5 h-5" />}
+                    </button>
+                  )}
                   {openGroup?.chat && (
                     <button
                       type="button"
@@ -650,7 +670,7 @@ function RetryLine({ text, onRetry }: { text: string; onRetry: () => void }) {
   );
 }
 
-function InboxRow({ chat: c, me, active, onOpen }: { chat: ChatSummary; me: Me; active: boolean; onOpen: () => void }) {
+function InboxRow({ chat: c, me, active, muted, onOpen }: { chat: ChatSummary; me: Me; active: boolean; muted: boolean; onOpen: () => void }) {
   const last = c.last;
   const authorName = last && c.kind === 'group' ? firstName(c.members.find((m) => m.uct === last.from)?.name ?? '') : '';
   const who = !last ? '' : last.from === me.uct ? 'Vous : ' : authorName ? `${authorName} : ` : '';
@@ -667,6 +687,7 @@ function InboxRow({ chat: c, me, active, onOpen }: { chat: ChatSummary; me: Me; 
         <span className="flex-1 min-w-0">
           <span className="flex items-baseline gap-2">
             <span className={`flex-1 min-w-0 truncate ${c.unread ? 'font-bold' : 'font-medium'}`}>{c.title}</span>
+            {muted && <BellOff className={`shrink-0 w-3.5 h-3.5 self-center ${soft}`} aria-label="en sourdine" role="img" />}
             <span className={`shrink-0 text-xs tabular-nums ${soft}`}>{listDate(last?.at ?? c.updatedAt)}</span>
           </span>
           <span className="flex items-center gap-2">
