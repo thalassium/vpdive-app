@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { BarChart3, FileDown, RefreshCw } from 'lucide-react';
 import { vpdive, type CalendarEvent, type RosterEntry } from '../../services/vpdive';
 import { appApi } from '../../services/appApi';
-import { computeStats, dateFr, isDiveActivity, monthSeries, monthShort, presetRange, seasonPresetLabel, type PresetId, type StatEvent, type StatPerson, type StatStaff, type Stats } from '../../lib/stats';
+import { computeStats, countedEvents, dateFr, isDiveActivity, monthSeries, monthShort, presetRange, seasonPresetLabel, type PresetId, type StatEvent, type StatPerson, type StatStaff, type Stats } from '../../lib/stats';
 import { Avatar } from '../Avatar';
 import { Spinner } from '../Spinner';
 import { GabianLoader } from '../Gabian';
@@ -124,7 +124,7 @@ export function StatsPanel({ onClose, onSessionLost }: { onClose: () => void; on
     return vpdive
       .fetchEvents(range.from, to)
       .then((all) => {
-        const list = all.filter((e) => Date.parse(e.start) <= Date.now());
+        const list = countedEvents(all);
         if (id !== run.current) return;
         setEvents(list);
         // Un seul appel au serveur de l'appli pour toutes les sorties ; sans réponse, VPDive seul.

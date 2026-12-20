@@ -49,6 +49,10 @@ export interface StatPerson {
 
 /** Ce qui n'est pas de la plongée : on le compte comme sortie, pas comme plongée. */
 const NOT_DIVING = /r[ée]union|repas|th[ée]orique|m[ée]dical|vie (de l|associative)|salle|assembl/i;
+/** Sorties qui comptent dans les statistiques : déjà commencées, et pas annulées. */
+export const countedEvents = <T extends { start: string; cancelled: boolean }>(all: T[], now = Date.now()): T[] =>
+  all.filter((e) => !e.cancelled && Date.parse(e.start) <= now);
+
 export const isDiveActivity = (activity: string) => !NOT_DIVING.test(activity);
 
 const INSTRUCTOR_ROLE = /enseignant|encadrant|moniteur/i;

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { aptitudesFromLabels } from './palanquees';
-import { computeStats, dateFr, diverLevel, isDiveActivity, monthSeries, presetRange, seasonPresetLabel, staffLevel, type StatEvent, type StatPerson } from './stats';
+import { computeStats, countedEvents, dateFr, diverLevel, isDiveActivity, monthSeries, presetRange, seasonPresetLabel, staffLevel, type StatEvent, type StatPerson } from './stats';
 
 const ev = (token: string, start: string, activity = 'Sortie', registered = 0, max: number | null = null): StatEvent => ({ token, start, activity, registered, max });
 const p = (id: string, levels: string[], extra: Partial<StatPerson> = {}): StatPerson => ({ id, name: `Nom ${id}`, age: 30, levels, training: [], roles: [], waitingList: false, ...extra });
@@ -173,4 +173,14 @@ test('classements : le jeton d’adhésion suit chaque personne (icône « fiche
   });
   assert.deepEqual(s.regulars[0], { id: '1', name: 'Nom 1', uct: 'uct-1', count: 2 });
   assert.deepEqual(s.regulars[1], { id: '2', name: 'Nom 2', count: 1 });
+});
+
+test('sorties comptées : passées et non annulées', () => {
+  const now = Date.parse('2027-03-10T12:00:00+01:00');
+  const all = [
+    { start: '2027-03-01T09:00:00+01:00', cancelled: false, title: 'Riou' },
+    { start: '2027-03-02T09:00:00+01:00', cancelled: true, title: '[ANNULÉE] Planier' },
+    { start: '2027-03-20T09:00:00+01:00', cancelled: false, title: 'À venir' },
+  ];
+  assert.deepEqual(countedEvents(all, now).map((e) => e.title), ['Riou']);
 });
