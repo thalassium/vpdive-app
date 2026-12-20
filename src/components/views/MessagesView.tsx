@@ -133,7 +133,8 @@ export function MessagesView({
 
   const [draft, setDraft] = useState('');
   /** Message envoyé dans une nouvelle conversation que VPDive ne liste pas encore. */
-  const [notice, setNotice] = useState('');
+  /** Avis au-dessus de la liste : envoi réussi en attente de la liste, ou échec dans une conversation quittée. */
+  const [notice, setNotice] = useState<{ text: string; failed?: boolean } | null>(null);
   const [outbox, setOutbox] = useState<{ id: string; text: string; at: string; status: 'sending' | 'failed'; error?: string }[]>([]);
 
   // Les props et la conversation ouverte, lues depuis les minuteries sans les relancer.
@@ -273,7 +274,7 @@ export function MessagesView({
 
   const openChat = async (c: ChatSummary) => {
     enterSubScreen();
-    setNotice('');
+    setNotice(null);
     openIdRef.current = c.id;
     scrollKeyRef.current = '';
     setOpen(c);
@@ -300,7 +301,7 @@ export function MessagesView({
 
   const startComposing = () => {
     enterSubScreen();
-    setNotice('');
+    setNotice(null);
     setComposing(true);
   };
 
@@ -334,7 +335,7 @@ export function MessagesView({
   }, [draft, thread]);
 
   /** Envoie (ou renvoie) un message de la boîte d'envoi. */
-  const deliver = async (chatId: string, tempId: string, text: string) => {
+  const deliver = async (chatId: string, title: string, tempId: string, text: string) => {
     try {
       const realId = await messaging.send(chatId, text, meRef.current);
       if (openIdRef.current !== chatId) return;
@@ -342,7 +343,7 @@ export function MessagesView({
       // plutôt qu'un fil vide qui laisserait croire à un échec (et inviterait à renvoyer).
       if (realId === null) {
         backToList();
-        setNotice('Message envoyé. La conversation apparaîtra dans la liste d’ici quelques instants.');
+        setNotice({ text: 'Message envoyé. La conversation apparaîtra dans la liste d’ici quelques instants.' });
         void loadList(true);
         if (!lostRef.current) onReadRef.current();
         return;
@@ -357,27 +358,32 @@ export function MessagesView({
       void loadList(true);
       if (!lostRef.current) onReadRef.current();
     } catch (err) {
-      if (lost(err) || openIdRef.current !== chatId) return;
+      if (lost(err)) return;
+      // Conversation quittée entre-temps : sa boîte d'envoi est vidée, l'échec ne doit pas passer inaperçu.
+      if (openIdRef.current !== chatId) return setNotice({ text: `Message non envoyé à ${title} : ${message(err)}`, failed: true });
       setOutbox((o) => o.map((x) => (x.id === tempId ? { ...x, status: 'failed', error: message(err, '') } : x)));
     }
   };
 
+  /** Premier message d'une nouvelle conversation en route : VPDive ne l'a pas encore créée, un second message la doublerait. */
+  const firstPending = !!open?.id.startsWith('new:') && outbox.some((x) => x.status === 'sending');
+
   const send = (e?: FormEvent) => {
     e?.preventDefault();
     const text = draft.trim();
-    if (!open || !thread || !text) return;
+    if (!open || !thread || !text || firstPending) return;
     const tempId = `local-${++tempIdRef.current}`;
     setOutbox((o) => [...o, { id: tempId, text, at: new Date().toISOString(), status: 'sending' }]);
     setDraft('');
     textareaRef.current?.focus();
-    void deliver(open.id, tempId, text);
+    void deliver(open.id, open.title, tempId, text);
   };
 
   const retry = (tempId: string) => {
     const item = outbox.find((x) => x.id === tempId);
     if (!open || !item) return;
     setOutbox((o) => o.map((x) => (x.id === tempId ? { ...x, status: 'sending' } : x)));
-    void deliver(open.id, tempId, item.text);
+    void deliver(open.id, open.title, tempId, item.text);
   };
 
   const onComposerKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -444,8 +450,8 @@ export function MessagesView({
             ) : (
               <>
                 {notice && (
-                  <p role="status" className="mb-3 text-sm text-ok">
-                    {notice}
+                  <p role={notice.failed ? 'alert' : 'status'} className={`mb-3 text-sm ${notice.failed ? 'text-danger' : 'text-ok'}`}>
+                    {notice.text}
                   </p>
                 )}
                 {listError && chats && (
@@ -564,7 +570,7 @@ export function MessagesView({
                         enterKeyHint="enter"
                         className="field w-full h-auto min-h-11 max-h-32 py-2.5 resize-none"
                       />
-                      <button type="submit" disabled={!draft.trim()} className="btn btn-primary h-11 px-3 sm:px-4" aria-label="Envoyer">
+                      <button type="submit" disabled={!draft.trim() || firstPending} className="btn btn-primary h-11 px-3 sm:px-4" aria-label="Envoyer">
                         <SendHorizontal className="w-5 h-5" />
                         <span className="hidden sm:inline">Envoyer</span>
                       </button>
