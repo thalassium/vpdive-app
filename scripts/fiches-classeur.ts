@@ -119,7 +119,9 @@ if (!sources.length || (outAt >= 0 && !out)) {
   process.exit(1);
 }
 
-const year = new Date().getFullYear();
+// Saison en cours (septembre à août) : l'année de son mois de septembre, pour les dates sans année.
+const now = new Date();
+const year = now.getMonth() >= 8 ? now.getFullYear() : now.getFullYear() - 1;
 const teachers = existsSync(TEACHERS) ? (JSON.parse(readFileSync(TEACHERS, 'utf8')) as SheetTeachers) : null;
 const fiches: SheetFiche[] = [];
 for (const source of sources) {

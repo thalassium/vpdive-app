@@ -50,7 +50,7 @@ test('sheetToFiche : séances, évaluations, commentaires et validations d’une
     },
     { review: [['Certification FFESSM', 'VALIDE', 'Attente'], ['Date de certfification', '46228.0'], ['Responsable', 'Fred'], ['Conso air importante.']] },
   );
-  const fiche = sheetToFiche('N1_Prénom-NomV', rows, 2026)!;
+  const fiche = sheetToFiche('N1_Prénom-NomV', rows, 2025)!;
   assert.deepEqual([fiche.name, fiche.level, fiche.model, fiche.warnings], ['Prénom-Nom', 'N1', 'N1', []]);
   assert.deepEqual(
     fiche.sessions.map((s) => [s.number, s.date, s.slot, s.teacher, s.depth, s.weight, s.comment]),
@@ -120,6 +120,8 @@ test('withTeachers : un moniteur reconnu prend son nom de membre et son jeton, l
 test('studentName, cellDate, readSheetExport', () => {
   assert.deepEqual(['Prénom Nom V', 'Prénom Nom [V]', 'N2_Jean_Du Pont ', 'Yves'].map(studentName), ['Prénom Nom', 'Prénom Nom', 'Jean Du Pont', 'Yves']);
   assert.deepEqual(['46263.0', '16/8/26', '20/09', '10/10/2026', 'hier', ''].map((v) => cellDate(v, 2026)), ['2026-08-29', '2026-08-16', '2026-09-20', '2026-10-10', '', '']);
+  // Saison 2026-2027 : septembre à décembre en 2026, janvier à août en 2027 ; date impossible refusée.
+  assert.deepEqual(['20/09', '12/03', '31/8', '9/16', '32/01'].map((v) => cellDate(v, 2026)), ['2026-09-20', '2027-03-12', '2027-08-31', '', '']);
   assert.equal(readSheetExport({ rien: 1 }), null);
   assert.equal(readSheetExport({ fiches: [{ name: 'A', level: 'N1', sessions: [] }, { name: 'B', level: 'X', sessions: [] }, null] })!.length, 1);
 });

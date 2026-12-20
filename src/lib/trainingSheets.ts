@@ -72,13 +72,18 @@ export function studentName(tab: string): string {
     .trim();
 }
 
-/** Date d'une cellule : numéro de série du tableur, ou « 16/08 », « 16/8/26 » (année de `year` si absente). */
-export function cellDate(value: string, year: number): string {
+/**
+ * Date d'une cellule : numéro de série du tableur, ou « 16/08 », « 16/8/26 ». Sans année : celle de la
+ * saison qui commence en septembre `seasonStart` (septembre à décembre), la suivante (janvier à août).
+ */
+export function cellDate(value: string, seasonStart: number): string {
   const v = value.trim();
   if (/^\d{5}(\.\d+)?$/.test(v)) return new Date(Date.UTC(1899, 11, 30) + Math.floor(Number(v)) * 86_400_000).toISOString().slice(0, 10);
   const m = /^(\d{1,2})[/.-](\d{1,2})(?:[/.-](\d{2}|\d{4}))?$/.exec(v);
   if (!m) return '';
-  const y = m[3] ? (m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3])) : year;
+  const [day, month] = [Number(m[1]), Number(m[2])];
+  if (day < 1 || day > 31 || month < 1 || month > 12) return '';
+  const y = m[3] ? (m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3])) : month >= 9 ? seasonStart : seasonStart + 1;
   const p = (n: string) => n.padStart(2, '0');
   return `${y}-${p(m[2]!)}-${p(m[1]!)}`;
 }
@@ -117,7 +122,7 @@ function theoryKey(label: string, rifap: boolean): string | null {
  * (colonne A en 0), vides en ''. null si l'onglet n'est pas la fiche d'un
  * élève (instructions, fiche vierge).
  */
-export function sheetToFiche(tab: string, rows: string[][], year: number): SheetFiche | null {
+export function sheetToFiche(tab: string, rows: string[][], seasonStart: number): SheetFiche | null {
   const cell = (r: number, c: number) => (rows[r]?.[c] ?? '').trim();
   const label = (r: number) => norm(cell(r, 0));
   const title = norm(cell(0, 0));
@@ -196,7 +201,7 @@ export function sheetToFiche(tab: string, rows: string[][], year: number): Sheet
     const rawDate = at(iDate);
     const session: SheetSession = {
       number: n,
-      date: cellDate(rawDate, year),
+      date: cellDate(rawDate, seasonStart),
       slot: slot(at(iSlot)),
       teacher: at(iTeacher),
       depth: cellText(at(iDepth)),
@@ -222,7 +227,7 @@ export function sheetToFiche(tab: string, rows: string[][], year: number): Sheet
       const key = theoryKey(cell(r, 0), rifap);
       if (!key) continue;
       const exam = key === 'examen';
-      const course = { date: cellDate(cell(r, 2), year), teacher: cell(r, 4), note: exam ? cellText(cell(r, 6)) : '' };
+      const course = { date: cellDate(cell(r, 2), seasonStart), teacher: cell(r, 4), note: exam ? cellText(cell(r, 6)) : '' };
       if (course.date || course.teacher || course.note) theory[key] = course;
       const remark = exam ? '' : cell(r, 5);
       if (remark) general.push(`${cell(r, 0)} : ${remark}`);
@@ -241,8 +246,8 @@ export function sheetToFiche(tab: string, rows: string[][], year: number): Sheet
         if (status(value)) review.status[key] = 'VALIDE';
         const remark = cell(r, 2);
         if (remark && !/^(attente|valide)$/.test(norm(remark))) general.push(`${cell(r, 0)} : ${remark}`);
-      } else if (/^date de validation/.test(l)) review.theoryDate = cellDate(value, year);
-      else if (/^date de cert/.test(l)) review.certDate = cellDate(value, year);
+      } else if (/^date de validation/.test(l)) review.theoryDate = cellDate(value, seasonStart);
+      else if (/^date de cert/.test(l)) review.certDate = cellDate(value, seasonStart);
       else if (/^responsable/.test(l)) review.responsable = value;
       // Une remarque écrite sous le bloc (« Conso air importante. »).
       else general.push((rows[r] ?? []).map((s) => s.trim()).filter(Boolean).join(' '));
