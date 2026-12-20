@@ -91,7 +91,6 @@ export function useOutingSession(event: CalendarEvent | null, session: Session):
 
 const noSubscribe = () => () => undefined;
 
-/** L'état de la session, relu à chaque changement. */
 export function useOutingState(outing: OutingSession): OutingState {
   return useSyncExternalStore(outing.subscribe, outing.getState);
 }

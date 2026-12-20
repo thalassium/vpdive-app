@@ -136,7 +136,6 @@ export function MessagesView({
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const scrollKeyRef = useRef('');
 
-  /** La conversation ouverte et sa boîte d'envoi (lib/chatSession). */
   const [chat, session] = useChatSession<ChatSummary, ChatThread>(
     vpdiveChat(me),
     {

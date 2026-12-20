@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { vpdive, type Session } from '../services/vpdive';
 import { PERSIST_PREFIX, sessionWatch } from '../services/vpdive/transport';
 import { appApi } from '../services/appApi';
@@ -40,9 +40,18 @@ export function useSessionState() {
   // Les clients réseau signalent la perte (SessionWatch) : la reconnexion s'ouvre, une fois.
   // Seulement connecté : un appel qui échoue après « Se déconnecter » n'ouvre rien.
   const signedIn = session !== null;
-  useEffect(() => (signedIn ? sessionWatch.watch((e) => setLost(e.message)) : undefined), [signedIn]);
+  const loggingOut = useRef(false);
+  useEffect(() => {
+    if (!signedIn) return;
+    loggingOut.current = false;
+    return sessionWatch.watch((e) => {
+      // Déconnexion en cours : une relecture qui échoue juste après ne rouvre pas la reconnexion.
+      if (!loggingOut.current) setLost(e.message);
+    });
+  }, [signedIn]);
 
   const logout = useCallback(async () => {
+    loggingOut.current = true;
     // D'abord le serveur de l'appli (il lui faut encore la session VPDive), puis VPDive, puis le local.
     await appApi.logout();
     vpdive.logout();

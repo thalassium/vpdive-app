@@ -23,7 +23,6 @@ export interface ChatPort<T> {
   isDraft?(id: string): boolean;
 }
 
-/** Un message de la boîte d'envoi. */
 export interface Outgoing {
   id: string;
   text: string;
@@ -66,7 +65,6 @@ export function createChatSession<S extends Ref, T>(port: ChatPort<T>, opts: Cha
   const listeners = new Set<() => void>();
   /** Change à chaque ouverture ou fermeture : une réponse d'une autre époque est périmée. */
   let epoch = 0;
-  let ended = false;
   let nextTemp = 0;
   /** Écriture pessimiste en cours. */
   let writing = false;
@@ -80,15 +78,7 @@ export function createChatSession<S extends Ref, T>(port: ChatPort<T>, opts: Cha
   };
   const outboxSet = (id: string, patch: Partial<Outgoing>) => set({ outbox: state.outbox.map((o) => (o.id === id ? { ...o, ...patch } : o)) });
 
-  const isLost = (e: unknown) => {
-    if (ended) return true;
-    // Session expirée : l'appli ouvre la reconnexion, la conversation se tait ensuite.
-    if (isSessionLost(e)) ended = true;
-    return ended;
-  };
-
   async function load(at: number, id: string, quiet: boolean): Promise<boolean> {
-    if (ended) return false;
     if (!quiet) set({ loading: true, error: null });
     try {
       const t = await port.read(id);
@@ -97,7 +87,8 @@ export function createChatSession<S extends Ref, T>(port: ChatPort<T>, opts: Cha
       opts.onThread?.(id, t);
       return true;
     } catch (e) {
-      if (isLost(e) || at !== epoch) return false;
+      // Session expirée : l'appli ouvre la reconnexion, rien à montrer ici.
+      if (isSessionLost(e) || at !== epoch) return false;
       if (!quiet) set({ error: e });
       return false;
     } finally {
@@ -124,7 +115,8 @@ export function createChatSession<S extends Ref, T>(port: ChatPort<T>, opts: Cha
 
   /** Échec d'une écriture. Vrai s'il revient à la conversation ouverte. */
   function failed(at: number, title: string, e: unknown): boolean {
-    if (isLost(e)) return false;
+    // Session expirée : l'appli ouvre la reconnexion ; ni avis ni erreur, l'écriture se refera après.
+    if (isSessionLost(e)) return false;
     // Conversation quittée entre-temps : sa boîte d'envoi est vidée, l'échec ne doit pas passer inaperçu.
     if (at !== epoch) {
       set({ notice: { kind: 'failed', title, error: message(e) } });
@@ -144,13 +136,15 @@ export function createChatSession<S extends Ref, T>(port: ChatPort<T>, opts: Cha
       opts.onSent?.(r && r.id);
       return true;
     } catch (e) {
+      // Session perdue : le message reste à renvoyer, sans texte d'erreur.
       if (failed(at, title, e)) outboxSet(tempId, { status: 'failed', error: message(e, '') });
+      else if (at === epoch && isSessionLost(e)) outboxSet(tempId, { status: 'failed', error: '' });
       return false;
     }
   }
 
   async function write(run: (id: string) => Promise<{ id: string; thread?: T } | null>, sent: boolean): Promise<boolean> {
-    if (ended || !state.open || state.locked) return false;
+    if (!state.open || state.locked) return false;
     const at = epoch;
     const { id, title } = state.open;
     writing = true;
@@ -211,7 +205,7 @@ export function createChatSession<S extends Ref, T>(port: ChatPort<T>, opts: Cha
     send(text: string): Promise<boolean> {
       if (!text.trim()) return Promise.resolve(false);
       if (opts.delivery === 'pessimistic') return write((id) => port.send(id, text), true);
-      if (ended || !state.open || state.locked) return Promise.resolve(false);
+      if (!state.open || state.locked) return Promise.resolve(false);
       const tempId = `local-${++nextTemp}`;
       set({ outbox: [...state.outbox, { id: tempId, text, at: new Date().toISOString(), status: 'sending' }] });
       return deliver(tempId, text);
@@ -220,7 +214,7 @@ export function createChatSession<S extends Ref, T>(port: ChatPort<T>, opts: Cha
     /** Renvoie un message de la boîte d'envoi. */
     retry(tempId: string): Promise<boolean> {
       const item = state.outbox.find((o) => o.id === tempId);
-      if (ended || !state.open || !item) return Promise.resolve(false);
+      if (!state.open || !item) return Promise.resolve(false);
       outboxSet(tempId, { status: 'sending', error: undefined });
       return deliver(tempId, item.text);
     },

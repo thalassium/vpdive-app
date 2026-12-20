@@ -193,8 +193,25 @@ test('session perdue : l’échec n’est ni montré ni annoncé', async () => {
   const s = createChatSession<Conv, Fil>(chat.port);
   await s.open({ id: 'a', title: 'Alice' });
   assert.equal(await s.send('x'), false);
-  assert.equal(s.getState().outbox[0]?.status, 'sending');
   assert.equal(s.getState().notice, null);
+  assert.equal(s.getState().error, null);
+  // Reconnexion sans remontage : la conversation repart, le message en attente se renvoie.
+  chat.failures.delete('a');
+  assert.equal(s.getState().outbox[0]?.status, 'failed');
+  assert.equal(await s.retry(s.getState().outbox[0]!.id), true);
+  assert.equal(await s.send('y'), true);
+  assert.equal(await s.reload(false), true);
+});
+
+test('fil de projet : après une session perdue puis retrouvée, Envoyer repart', async () => {
+  const p = memoryProject();
+  const s = createChatSession<Conv, unknown>(p.port, { delivery: 'pessimistic' });
+  await s.open({ id: 'g', title: '' });
+  p.fail(new SessionExpiredError());
+  assert.equal(await s.send('a'), false);
+  assert.equal(s.getState().error, null);
+  p.fail(null);
+  assert.equal(await s.send('b'), true);
 });
 
 /** Fil de projet en mémoire, comme communityApi : chaque écriture rend tout le fil. */

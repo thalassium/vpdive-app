@@ -12,6 +12,7 @@ export function useChatSession<S extends { id: string; title: string }, T>(port:
       {
         read: (id) => live.port.read(id),
         send: (id, text) => live.port.send(id, text),
+        // Un écran a ou n'a pas de suppression, d'un rendu à l'autre : seule la présence est lue au montage.
         remove: port.remove && ((id, messageId) => live.port.remove!(id, messageId)),
         isDraft: (id) => !!live.port.isDraft?.(id),
       },
