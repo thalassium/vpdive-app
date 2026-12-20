@@ -1,57 +1,42 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { vpdive, isSessionLost } from '../services/vpdive';
 import { messaging } from '../services/messaging';
-import { communityApi } from '../services/communityApi';
-import { groupsUnread } from '../lib/inbox';
+import { badgeUnread } from '../lib/groupInbox';
+import { groupInbox, useGroupInbox } from './useGroupInbox';
 
 /**
- * Pastille de la messagerie : conversations VPDive non lues et messages non lus
- * des groupes Gabian (serveur de l'appli), relus
- * toutes les minutes, et pas quand l'onglet est caché (pare-feu VPDive) : relue
- * dès le retour au premier plan.
+ * Pastille de la messagerie : conversations VPDive non lues, plus les non-lus des
+ * groupes Gabian (hors sourdine) que tient la boîte des groupes. Toutes les minutes,
+ * et pas quand l'onglet est caché (pare-feu VPDive) : relue dès le retour au premier
+ * plan. C'est ce rythme qui relit aussi les groupes, pour toute l'appli.
  */
-const GROUPS_FRESH_MS = 55_000;
-
 export function useUnread() {
-  const [unread, setUnread] = useState(0);
+  const [vpdiveUnread, setVpdiveUnread] = useState(0);
+  const { groups } = useGroupInbox();
 
-  // Non-lus des groupes, gardés une minute : la Messagerie ouverte les donne déjà, pas de seconde relecture.
-  const groupsRef = useRef<{ n: number; at: number } | null>(null);
-
-  const refreshUnread = useCallback((known?: number) => {
+  const refreshUnread = useCallback(() => {
     if (!vpdive.getSession()) return;
-    if (known !== undefined) groupsRef.current = { n: known, at: Date.now() };
-    const cached = groupsRef.current;
-    // Un groupe illisible (serveur de l'appli injoignable) n'efface pas les non-lus VPDive.
-    const groups =
-      cached && Date.now() - cached.at < GROUPS_FRESH_MS
-        ? Promise.resolve(cached.n)
-        : communityApi.myGroups().then((list) => {
-            const n = groupsUnread(list);
-            groupsRef.current = { n, at: Date.now() };
-            return n;
-          }, () => 0);
     // Session perdue pendant la relecture : retour à la connexion, pas une pastille à zéro en silence.
-    messaging.unread().then(
-      async (n) => setUnread(n + (await groups)),
-      (e) => {
-        if (!isSessionLost(e)) setUnread(0);
-      },
-    );
+    messaging.unread().then(setVpdiveUnread, (e) => {
+      if (!isSessionLost(e)) setVpdiveUnread(0);
+    });
   }, []);
 
   useEffect(() => {
-    const tick = () => {
-      if (!document.hidden) refreshUnread();
+    const tick = (force: boolean) => {
+      if (document.hidden || !vpdive.getSession()) return;
+      refreshUnread();
+      void groupInbox.refresh({ force });
     };
-    tick();
-    const id = window.setInterval(tick, 60_000);
-    document.addEventListener('visibilitychange', tick);
+    tick(false);
+    const id = window.setInterval(() => tick(false), 60_000);
+    const onVisible = () => tick(true);
+    document.addEventListener('visibilitychange', onVisible);
     return () => {
       window.clearInterval(id);
-      document.removeEventListener('visibilitychange', tick);
+      document.removeEventListener('visibilitychange', onVisible);
     };
   }, [refreshUnread]);
 
-  return { unread, refreshUnread };
+  return { unread: vpdiveUnread + badgeUnread(groups), refreshUnread };
 }

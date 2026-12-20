@@ -25,9 +25,6 @@ export function groupChat(g: GroupSummary): ChatSummary {
   };
 }
 
-/** Non-lus de tous les groupes : ajoutés à ceux de VPDive sur la pastille de l'onglet. */
-export const groupsUnread = (groups: GroupSummary[]) => groups.reduce((n, g) => n + g.unread, 0);
-
 /** Dernière activité : le dernier message, à défaut la date de la conversation. */
 const activity = (c: ChatSummary) => Date.parse(c.last?.at || c.updatedAt) || 0;
 const byActivity = (list: ChatSummary[]) => [...list].sort((a, b) => activity(b) - activity(a));

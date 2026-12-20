@@ -78,7 +78,7 @@
  *   club:<id>:brevet-map             correspondance des brevets
  *   club:<id>:fiche:<fiche>          fiche de suivi de formation d'un élève [3 ans après le dernier enregistrement]
  *   club:<id>:fiches                 résumé de chaque fiche de suivi (liste, séances à remplir, qui la voit)
- *   club:<id>:club-events, groups, calendar-feeds, ical-token:*, my-outings:*, read:*, push:*, ical:*
+ *   club:<id>:club-events, groups, calendar-feeds, ical-token:*, my-outings:*, read:*, push:*, mute:*, ical:*
  *                                    agenda participatif et groupes de travail (server/communityRoutes.ts)
  *   santa:*                          Secret Santa (server/santa.ts) [120 jours]
  *   <clé>:lock                      verrou le temps d'une lecture-modification-écriture

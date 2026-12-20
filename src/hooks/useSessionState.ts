@@ -1,4 +1,5 @@
 import { disablePush } from '../lib/push';
+import { groupInbox } from './useGroupInbox';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { vpdive, type Session } from '../services/vpdive';
 import { PERSIST_PREFIX, sessionWatch } from '../services/vpdive/transport';
@@ -59,6 +60,7 @@ export function useSessionState() {
     await appApi.logout();
     vpdive.logout();
     clearSessionCaches();
+    groupInbox.reset();
     setLost(null);
     setSession(null);
   }, []);

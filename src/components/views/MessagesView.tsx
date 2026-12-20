@@ -11,19 +11,18 @@ import { vpdive, isSessionLost, type MemberMatch } from '../../services/vpdive';
 import { normalizeName, rankByName } from '../../lib/fuzzy';
 import { message } from '../../lib/errors';
 import { ymd } from '../../lib/dates';
-import { gabianGroups, groupChat, groupsUnread, inboxPort, isGabianGroup, mergeInbox, projectIdOf } from '../../lib/inbox';
+import { gabianGroups, groupChat, inboxPort, isGabianGroup, mergeInbox, projectIdOf } from '../../lib/inbox';
+import { groupInbox, useGroupInbox } from '../../hooks/useGroupInbox';
 import { MemberSearch } from '../dp/MemberSearch';
 import { useConfirm } from '../../hooks/useConfirm';
 import { useChatSession } from '../../hooks/useChatSession';
 
 /**
- * Une seule relecture pour tout l'écran : les groupes, la liste VPDive (première
- * page) et le fil ouvert, ensemble. La pastille de l'onglet se sert de la liste
- * VPDive (services/messaging.ts) au lieu de relire VPDive de son côté.
+ * Une seule relecture pour tout l'écran : la liste VPDive (première page) et le fil
+ * ouvert, ensemble. Les groupes, eux, viennent de la boîte des groupes (relue toutes
+ * les minutes pour toute l'appli).
  */
 const POLL_MS = 20_000;
-/** Les groupes, une relecture sur trois : toutes les minutes. */
-const GROUPS_EVERY = 3;
 /** Deux messages du même auteur à moins de 5 min : le second se range sous le premier, sans nom ni photo. */
 const SAME_RUN_MS = 5 * 60_000;
 
@@ -126,14 +125,14 @@ export function MessagesView({
   me: Me;
   /** Admin : supprime tout message d'un groupe (le serveur vérifie). */
   admin: boolean;
-  /** La pastille de l'onglet se recalcule ; `groups` : non-lus des groupes déjà connus ici (pas de relecture). */
-  onRead: (groups?: number) => void;
+  /** Les conversations VPDive lues ici : la pastille de l'onglet se recalcule. */
+  onRead: () => void;
 }) {
   const [chats, setChats] = useState<ChatSummary[] | null>(null);
   const [listError, setListError] = useState('');
   const [listLoading, setListLoading] = useState(true);
-  const [groups, setGroups] = useState<GroupSummary[] | null>(null);
-  const [groupsError, setGroupsError] = useState('');
+  const { groups, error: groupsFailure } = useGroupInbox();
+  const groupsError = groups === null && groupsFailure !== null && !isSessionLost(groupsFailure) ? message(groupsFailure, 'Les groupes n’ont pas pu être chargés.') : '';
   /** Barre latérale : une nouvelle conversation VPDive, ou un nouveau groupe de discussion. */
   const [composing, setComposing] = useState<false | 'chat' | 'group'>(false);
   const [showMembers, setShowMembers] = useState(false);
@@ -164,9 +163,8 @@ export function MessagesView({
       onThread: (id, t) => {
         const last = t.last;
         if (isGabianGroup(id)) {
-          const pid = projectIdOf(id);
           const by = last && { uct: last.from, name: t.members.find((m) => m.uct === last.from)?.name ?? '' };
-          setGroups((list) => list && list.map((g) => (g.id === pid ? { ...g, last: last && by && { by, text: last.text, at: last.at } } : g)));
+          groupInbox.setLast(projectIdOf(id), last && by ? { by, text: last.text, at: last.at } : null);
         } else if (last) setChats((list) => list && list.map((c) => (c.id === id ? { ...c, last } : c)));
       },
       onSent: (id) => {
@@ -180,37 +178,21 @@ export function MessagesView({
   );
   const { open, thread, outbox, notice } = chat;
 
-  // Les groupes connus ici, pour la pastille de l'onglet : elle ne relit pas le serveur pour les compter.
-  const groupsRef = useRef(groups);
+  const notifyRead = () => onReadRef.current();
+
+  // Le groupe ouvert reste lu dans toute l'appli (sa relecture le marque lu côté serveur).
+  const openGroupId = open && isGabianGroup(open.id) ? projectIdOf(open.id) : null;
   useEffect(() => {
-    groupsRef.current = groups;
-  }, [groups]);
-  const notifyRead = () => onReadRef.current(groupsRef.current ? groupsUnread(groupsRef.current) : undefined);
+    groupInbox.setOpen(openGroupId);
+    return () => groupInbox.setOpen(null);
+  }, [openGroupId]);
 
   const loadList = useCallback(
-    async (quiet = false, withGroups = true) => {
+    async (quiet = false) => {
       if (!quiet) {
         setListLoading(true);
         setListError('');
-        setGroupsError('');
       }
-      // Les groupes (serveur de l'appli) en parallèle : l'un peut échouer sans l'autre.
-      const groupsDone: Promise<number | undefined> = !withGroups
-        ? Promise.resolve(undefined)
-        : communityApi.myGroups().then(
-            (list) => {
-              // Le groupe ouvert reste lu : sa relecture le marque lu côté serveur.
-              const openGroup = session.getState().open?.id;
-              const next = list.map((g) => (openGroup && isGabianGroup(openGroup) && projectIdOf(openGroup) === g.id ? { ...g, unread: 0 } : g));
-              setGroups(next);
-              setGroupsError('');
-              return groupsUnread(next);
-            },
-            (e) => {
-              if (!isSessionLost(e) && !quiet) setGroupsError(message(e, 'Les groupes n’ont pas pu être chargés.'));
-              return undefined;
-            },
-          );
       try {
         // Relecture : la première page suffit, les plus anciennes ne bougent guère.
         const list = await messaging.chats(meRef.current, { quick: quiet });
@@ -218,9 +200,7 @@ export function MessagesView({
         const openId = session.getState().open?.id;
         setChats(list.map((c) => (c.id === openId ? { ...c, unread: false } : c)));
         setListError('');
-        // La pastille de l'onglet se recalcule sur ces listes, sans relire VPDive ni les groupes.
-        const n = await groupsDone;
-        onReadRef.current(n ?? (groupsRef.current ? groupsUnread(groupsRef.current) : undefined));
+        onReadRef.current();
       } catch (e) {
         // Session expirée : l'appli ouvre la reconnexion, rien à montrer ici.
         if (isSessionLost(e)) return;
@@ -232,20 +212,19 @@ export function MessagesView({
     [session],
   );
 
-  // Au montage : tout. Puis, tant que l'onglet est visible, le fil ouvert et les conversations
-  // toutes les 20 s, les groupes toutes les minutes (chaque relecture compte chez Upstash) ;
-  // au retour au premier plan, tout de suite.
+  // Au montage : tout (les groupes s'ils ont plus d'une minute). Puis, tant que l'onglet est
+  // visible, le fil ouvert et les conversations toutes les 20 s ; au retour au premier plan,
+  // tout de suite. Les groupes suivent le rythme de la boîte des groupes.
   useEffect(() => {
     void loadList();
-    let ticks = 0;
-    const tick = (all: boolean) => {
+    void groupInbox.refresh();
+    const tick = () => {
       if (document.hidden) return;
-      ticks = all ? 0 : ticks + 1;
-      void loadList(true, ticks % GROUPS_EVERY === 0);
+      void loadList(true);
       void session.reload(true);
     };
-    const id = window.setInterval(() => tick(false), POLL_MS);
-    const onVisible = () => tick(true);
+    const id = window.setInterval(tick, POLL_MS);
+    const onVisible = tick;
     document.addEventListener('visibilitychange', onVisible);
     return () => {
       window.clearInterval(id);
@@ -292,21 +271,27 @@ export function MessagesView({
     scrollKeyRef.current = '';
     setDraft('');
     setChats((list) => list && list.map((x) => (x.id === c.id ? { ...x, unread: false } : x)));
-    if (isGabianGroup(c.id)) setGroups((list) => list && list.map((g) => (g.id === projectIdOf(c.id) ? { ...g, unread: 0 } : g)));
+    if (isGabianGroup(c.id)) groupInbox.markRead(projectIdOf(c.id));
     if (await session.open(c)) notifyRead();
   };
 
-  // Groupe touché dans une notification : ouvert dès que la liste est là (plus membre : rien à ouvrir).
+  // Groupe touché dans une notification : la boîte le relit s'il vient d'apparaître (plus membre : rien à ouvrir).
   const openRef = useRef({ openChat, onGroupOpened });
   useEffect(() => {
     openRef.current = { openChat, onGroupOpened };
   });
   useEffect(() => {
-    if (!groupToOpen || !groups) return;
-    const g = groups.find((x) => x.id === groupToOpen);
-    if (g) void openRef.current.openChat(groupChat(g));
-    openRef.current.onGroupOpened?.();
-  }, [groupToOpen, groups]);
+    if (!groupToOpen) return;
+    let live = true;
+    void groupInbox.find(groupToOpen).then((g) => {
+      if (!live) return;
+      if (g) void openRef.current.openChat(groupChat(g));
+      openRef.current.onGroupOpened?.();
+    });
+    return () => {
+      live = false;
+    };
+  }, [groupToOpen]);
 
   const startComposing = (kind: 'chat' | 'group' = 'chat') => {
     enterSubScreen();
@@ -319,21 +304,16 @@ export function MessagesView({
   /** Groupe créé : relu avec les autres, puis ouvert. */
   const onGroupCreated = async (id: string) => {
     setComposing(false);
-    try {
-      const list = await communityApi.myGroups();
-      setGroups(list);
-      const g = list.find((x) => x.id === id);
-      if (g) void openChat(groupChat(g));
-    } catch {
-      void loadList(true);
-    }
+    await groupInbox.refresh({ force: true });
+    const g = groupInbox.getState().groups?.find((x) => x.id === id);
+    if (g) void openChat(groupChat(g));
   };
 
   /** Groupe quitté ou supprimé : retour à la liste. */
   const onGroupGone = () => {
     setShowMembers(false);
     backToList();
-    void loadList(true);
+    void groupInbox.refresh({ force: true });
   };
 
   const onCreated = (c: ChatSummary) => {
@@ -398,11 +378,7 @@ export function MessagesView({
   const row = (c: ChatSummary) => (
     <InboxRow key={c.id} chat={c} me={me} active={openId === c.id} muted={isGabianGroup(c.id) && muted.has(projectIdOf(c.id))} onOpen={() => void openChat(c)} />
   );
-  const toggleMute = (g: GroupSummary) => {
-    const set = (on: boolean) => setGroups((list) => list && list.map((x) => (x.id === g.id ? { ...x, muted: on ? (true as const) : undefined } : x)));
-    set(!g.muted);
-    communityApi.mute(g.id, !g.muted).catch(() => set(!!g.muted));
-  };
+  const toggleMute = (g: GroupSummary) => void groupInbox.setMuted(g.id, !g.muted).catch(() => {});
 
   return (
     <Page width="wide">
@@ -429,7 +405,10 @@ export function MessagesView({
               <span className="block mt-1 text-sm text-muted break-words">{listError}</span>
             </>
           }
-          onRetry={() => void loadList()}
+          onRetry={() => {
+            void loadList();
+            void groupInbox.refresh({ force: true });
+          }}
         />
       ) : empty ? (
         <EmptyCard
@@ -479,7 +458,7 @@ export function MessagesView({
                     </button>
                   }
                 >
-                  {groupsError && <RetryLine text={groupsError} onRetry={() => void loadList()} />}
+                  {groupsError && <RetryLine text={groupsError} onRetry={() => void groupInbox.refresh({ force: true })} />}
                   {inbox.groups.map(row)}
                 </InboxSection>
 
@@ -541,7 +520,7 @@ export function MessagesView({
                 </div>
 
                 {openGroup?.chat && showMembers && (
-                  <GroupMembers group={openGroup} me={me} admin={admin} onChanged={() => void loadList(true).then(() => session.reload(true))} onGone={onGroupGone} />
+                  <GroupMembers group={openGroup} me={me} admin={admin} onChanged={() => void groupInbox.refresh({ force: true }).then(() => session.reload(true))} onGone={onGroupGone} />
                 )}
 
                 {chat.error !== null && (

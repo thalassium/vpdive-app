@@ -4,6 +4,7 @@ import { Avatar } from '../Avatar';
 import { projectThread, type Person, type ThreadMessage } from '../../services/communityApi';
 import { message } from '../../lib/errors';
 import { useChatSession } from '../../hooks/useChatSession';
+import { groupInbox } from '../../hooks/useGroupInbox';
 
 const when = (iso: string) => new Date(iso).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
@@ -15,8 +16,9 @@ export function Thread({ groupId, me, member, admin }: { groupId: string; me: Pe
   const end = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    void session.open({ id: groupId, title: '' });
-  }, [groupId, session]);
+    // Lu par un membre : le serveur l'a marqué lu, la Messagerie et la pastille suivent.
+    void session.open({ id: groupId, title: '' }).then((ok) => ok && member && groupInbox.markRead(groupId));
+  }, [groupId, session, member]);
 
   // Fil illisible : le formulaire reste, l'erreur dessous.
   const messages = chat.thread ?? (chat.error !== null ? [] : null);

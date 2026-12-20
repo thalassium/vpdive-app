@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { gabianGroups, groupsUnread, inboxPort, mergeInbox, type ThreadApi } from './inbox';
+import { gabianGroups, inboxPort, mergeInbox, type ThreadApi } from './inbox';
 import { createChatSession, type ChatPort } from './chatSession';
 import type { ChatSummary, ChatThread } from './vpdiveChat';
 import type { GroupSummary, ThreadMessage } from '../services/communityApi';
@@ -126,14 +126,12 @@ test('un port pour toute la Messagerie : un groupe Gabian va au fil du projet, u
   assert.equal(port.isDraft!(id), false);
 });
 
-test('boîte de réception : un groupe non lu porte son nombre de messages non lus ; la pastille de l’onglet les additionne', () => {
+test('boîte de réception : un groupe non lu porte son nombre de messages non lus', () => {
   const groups = [group('posidonie', 'Posidonie', '2026-11-01T10:00:00Z', '2026-12-18T09:00:00Z', 3), group('bureau', 'Bureau', '2026-10-01T10:00:00Z', '2026-12-20T07:30:00Z')];
   const [bureau, posidonie] = mergeInbox(groups, []).groups;
   assert.equal(posidonie!.unread, true);
   assert.equal(posidonie!.unreadCount, 3);
   assert.equal(bureau!.unread, false);
-  assert.equal(groupsUnread(groups), 3);
-  assert.equal(groupsUnread([...groups, group('neuf', 'Neuf', '2026-12-19T08:00:00Z', null, 2)]), 5);
 });
 
 test('groupe ouvert : l’ouvrir, puis le relire pendant qu’il est ouvert, le marque lu jusqu’au dernier message', async () => {
