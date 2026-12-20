@@ -31,14 +31,17 @@ const ADMIN: Person = { uct: uct('admin'), name: 'Admin' };
 
 const fields = (over: Record<string, unknown> = {}) => eventFields({ title: 'Nettoyage de plage', start: '2027-01-10T09:00:00.000Z', end: '2027-01-10T12:00:00.000Z', ...over });
 
-test('un membre propose : en attente, invisible des autres membres, visible des admins', () => {
+test('un membre propose : en attente et visible de tous ; refusé, seul l’auteur le voit encore', () => {
   const { doc, event } = proposeEvent(null, fields(), ANNE, false);
   assert.equal(event.status, 'pending');
   assert.deepEqual(event.participants, [ANNE]);
   const from = new Date('2027-01-01T00:00:00Z');
   const to = new Date('2027-02-01T00:00:00Z');
-  assert.equal(visibleEvents(doc, from, to, BOB, false).length, 0);
+  assert.equal(visibleEvents(doc, from, to, BOB, false).length, 1);
   assert.equal(visibleEvents(doc, from, to, ANNE, false).length, 1);
+  const refused = reviewEvent(doc, event.id, false, '', ADMIN);
+  assert.equal(visibleEvents(refused, from, to, BOB, false).length, 0);
+  assert.equal(visibleEvents(refused, from, to, ANNE, false).length, 1);
   // Un admin voit ce qui attend, même hors de la période.
   assert.equal(visibleEvents(doc, new Date('2030-01-01'), new Date('2030-02-01'), ADMIN, true).length, 1);
 });

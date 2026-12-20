@@ -231,9 +231,9 @@ export function joinEvent(doc: EventsDoc | null, id: unknown, who: Person, join:
 }
 
 /**
- * Ce qu'un membre voit dans la période : les événements validés, les siens
- * (en attente ou refusés), et pour un admin tout ce qui attend une validation,
- * quelle que soit la date.
+ * Ce qu'un membre voit dans la période : tout ce qui est validé ou en attente
+ * (ce qui se prépare au club est visible de tous), et ses propres refusés ;
+ * un admin voit aussi ce qui attend une validation, quelle que soit la date.
  */
 export function visibleEvents(doc: EventsDoc | null, from: Date, to: Date, who: Person, admin: boolean): ClubEvent[] {
   const lo = from.getTime();
@@ -241,7 +241,7 @@ export function visibleEvents(doc: EventsDoc | null, from: Date, to: Date, who: 
   return Object.values(doc ?? {})
     .filter((e) => {
       if (admin && e.status === 'pending') return true;
-      if (e.status !== 'approved' && e.by.uct !== who.uct) return false;
+      if (e.status === 'refused' && e.by.uct !== who.uct) return false;
       const [a, b] = span(e);
       return b >= lo && a < hi;
     })

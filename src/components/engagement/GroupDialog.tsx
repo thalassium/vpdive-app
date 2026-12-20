@@ -58,7 +58,7 @@ export function GroupDialog({
     const to = new Date(from.getFullYear(), from.getMonth() + 6, from.getDate());
     communityApi.events(ymd(from), ymd(to)).then(
       // Les actions validées, celles que j'ai proposées (en attente ou refusées), et pour un admin celles à valider.
-      (r) => live && setEvents(r.events.filter((e) => e.groupId === group.id && (e.status === 'approved' || e.by.uct === me.uct || (admin && e.status === 'pending')))),
+      (r) => live && setEvents(r.events.filter((e) => e.groupId === group.id)),
       (e) => {
         if (!live || onSessionLost(e)) return;
         setEvents([]);
