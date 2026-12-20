@@ -1,4 +1,4 @@
-import type { GroupSummary } from '../services/communityApi';
+import type { GroupSummary, Person } from '../services/communityApi';
 
 /**
  * La boîte des groupes : la liste des groupes Gabian du membre (projets et groupes
@@ -12,7 +12,16 @@ import type { GroupSummary } from '../services/communityApi';
 export interface GroupsPort {
   myGroups(): Promise<GroupSummary[]>;
   mute(id: string, muted: boolean): Promise<unknown>;
+  /** Un groupe de discussion ; rend son id. */
+  createChat(name: string, members: Person[]): Promise<string>;
+  change(c: GroupChange): Promise<unknown>;
 }
+
+/** Ce qu'un membre fait d'un groupe depuis la Messagerie (le serveur vérifie qui en a le droit). */
+export type GroupChange =
+  | { op: 'add'; id: string; member: Person }
+  | { op: 'rename'; id: string; name: string }
+  | { op: 'leave' | 'delete'; id: string };
 
 export interface GroupInboxState {
   /** null : jamais lue (ou vidée à la déconnexion). */
@@ -143,6 +152,32 @@ export function createGroupInbox(port: GroupsPort, now: () => number = Date.now)
       if (state.groups === null) await this.refresh();
       if (!known()) await this.refresh({ force: true });
       return known();
+    },
+
+    /** Crée un groupe de discussion ; rend le groupe une fois la liste relue (undefined : relecture échouée). */
+    async create(name: string, members: Person[]): Promise<GroupSummary | undefined> {
+      const id = await port.createChat(name, members);
+      await load();
+      return state.groups?.find((g) => g.id === id);
+    },
+
+    /**
+     * Une action sur un groupe : une fois acceptée par le serveur, elle se voit tout de suite
+     * (nom, membres, groupe retiré avec ses non-lus), puis la liste est relue pour le reste.
+     * Refusée : rien ne change, l'erreur remonte.
+     */
+    async change(c: GroupChange): Promise<void> {
+      await port.change(c);
+      if (c.op === 'leave' || c.op === 'delete') {
+        if (state.groups) set({ groups: state.groups.filter((g) => g.id !== c.id) });
+      } else if (c.op === 'rename') {
+        const name = c.name.trim();
+        patch(c.id, (g) => ({ ...g, name }));
+      } else if (c.op === 'add') {
+        const { member } = c;
+        patch(c.id, (g) => (g.members.some((m) => m.uct === member.uct) ? g : { ...g, members: [...g.members, member] }));
+      }
+      void load();
     },
 
     /** Déconnexion : rien du membre précédent ne reste, même un instant. */

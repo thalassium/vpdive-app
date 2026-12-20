@@ -13,6 +13,7 @@ import { message } from '../../lib/errors';
 import { ymd } from '../../lib/dates';
 import { gabianGroups, groupChat, inboxPort, isGabianGroup, mergeInbox, projectIdOf } from '../../lib/inbox';
 import { groupInbox, useGroupInbox } from '../../hooks/useGroupInbox';
+import type { GroupChange } from '../../lib/groupInbox';
 import { MemberSearch } from '../dp/MemberSearch';
 import { useConfirm } from '../../hooks/useConfirm';
 import { useChatSession } from '../../hooks/useChatSession';
@@ -301,19 +302,16 @@ export function MessagesView({
   };
   const cancelComposing = () => (pushedRef.current ? history.back() : setComposing(false));
 
-  /** Groupe créé : relu avec les autres, puis ouvert. */
-  const onGroupCreated = async (id: string) => {
+  /** Groupe créé : ouvert (undefined : la liste n'a pas pu être relue, il y apparaîtra). */
+  const onGroupCreated = (g: GroupSummary | undefined) => {
     setComposing(false);
-    await groupInbox.refresh({ force: true });
-    const g = groupInbox.getState().groups?.find((x) => x.id === id);
     if (g) void openChat(groupChat(g));
   };
 
-  /** Groupe quitté ou supprimé : retour à la liste. */
+  /** Groupe quitté ou supprimé (la boîte l'a déjà retiré) : retour à la liste. */
   const onGroupGone = () => {
     setShowMembers(false);
     backToList();
-    void groupInbox.refresh({ force: true });
   };
 
   const onCreated = (c: ChatSummary) => {
@@ -434,7 +432,7 @@ export function MessagesView({
           >
             {composing === 'group' ? (
               <section aria-label="Nouveau groupe" className="md:p-2">
-                <NewGroup me={me} onCancel={cancelComposing} onCreated={(id) => void onGroupCreated(id)} />
+                <NewGroup me={me} onCancel={cancelComposing} onCreated={onGroupCreated} />
               </section>
             ) : composing ? (
               <section aria-label="Nouvelle conversation" className="md:p-2">
@@ -520,7 +518,7 @@ export function MessagesView({
                 </div>
 
                 {openGroup?.chat && showMembers && (
-                  <GroupMembers group={openGroup} me={me} admin={admin} onChanged={() => void groupInbox.refresh({ force: true }).then(() => session.reload(true))} onGone={onGroupGone} />
+                  <GroupMembers group={openGroup} me={me} admin={admin} onGone={onGroupGone} />
                 )}
 
                 {chat.error !== null && (
@@ -919,7 +917,7 @@ function NewChat({
 // ── Groupes de discussion ───────────────────────────────────────
 
 /** Un groupe de discussion : son nom et les personnes choisies dans l'annuaire du club. */
-function NewGroup({ me, onCancel, onCreated }: { me: Me; onCancel: () => void; onCreated: (id: string) => void }) {
+function NewGroup({ me, onCancel, onCreated }: { me: Me; onCancel: () => void; onCreated: (g: GroupSummary | undefined) => void }) {
   const [name, setName] = useState('');
   const [members, setMembers] = useState<Person[]>([]);
   const [creating, setCreating] = useState(false);
@@ -931,7 +929,7 @@ function NewGroup({ me, onCancel, onCreated }: { me: Me; onCancel: () => void; o
     setCreating(true);
     setError('');
     try {
-      onCreated(await communityApi.createChat(name, members));
+      onCreated(await groupInbox.create(name, members));
     } catch (err) {
       if (isSessionLost(err)) return;
       setError(message(err, 'Le groupe n’a pas pu être créé.'));
@@ -992,13 +990,11 @@ function GroupMembers({
   group,
   me,
   admin,
-  onChanged,
   onGone,
 }: {
   group: GroupSummary;
   me: Me;
   admin: boolean;
-  onChanged: () => void;
   onGone: () => void;
 }) {
   const [adding, setAdding] = useState(false);
@@ -1008,11 +1004,11 @@ function GroupMembers({
   const { confirm, confirmDialog } = useConfirm();
   const manager = admin || group.byUct === me.uct;
 
-  const run = async (op: Parameters<typeof communityApi.group>[0], after: () => void) => {
+  const run = async (c: GroupChange, after: () => void = () => {}) => {
     setBusy(true);
     setError('');
     try {
-      await communityApi.group(op);
+      await groupInbox.change(c);
       after();
     } catch (e) {
       if (!isSessionLost(e)) setError(message(e));
@@ -1024,10 +1020,7 @@ function GroupMembers({
   const rename = (e: FormEvent) => {
     e.preventDefault();
     if (!renaming?.trim()) return;
-    void run({ op: 'update', id: group.id, group: { name: renaming } }, () => {
-      setRenaming(null);
-      onChanged();
-    });
+    void run({ op: 'rename', id: group.id, name: renaming }, () => setRenaming(null));
   };
 
   const remove = async () => {
@@ -1054,7 +1047,7 @@ function GroupMembers({
             exclude={group.members.map((p) => p.uct)}
             onPick={(m) => {
               setAdding(false);
-              void run({ op: 'add', id: group.id, member: { uct: m.id, name: m.name } }, onChanged);
+              void run({ op: 'add', id: group.id, member: { uct: m.id, name: m.name } });
             }}
           />
           <button type="button" onClick={() => setAdding(false)} className="btn btn-quiet text-sm">
