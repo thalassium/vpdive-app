@@ -7,6 +7,7 @@
  *   POST ?action=groups {op: create|update|delete|join|leave|remove, …}
  *                                                            create : tous ; update/delete : créateur ou admin ; remove : admins ;
  *                                                            add {id, member: {uct, name}} : membres du projet et admins
+ *   GET  ?action=my_groups                                    projets dont l'appelant est membre, avec leur dernier message
  *   GET  ?action=themes                                       thèmes : version de leur visuel, nom choisi
  *   POST ?action=themes&op=cover {id, image|null}             super-admins : visuel d'un thème
  *   POST ?action=themes {op: rename, id, name}                super-admins : nom d'un thème (vide : celui de l'appli)
@@ -54,6 +55,7 @@ import {
   feedUrl,
   feedView,
   groupFields,
+  groupSummary,
   isMember,
   joinEvent,
   joinGroup,
@@ -116,7 +118,7 @@ const MAX_BODY = 60_000;
 /** Un visuel en data URL (community.ts MAX_COVER) et son enveloppe JSON. */
 const MAX_COVER_BODY = 420_000;
 
-export const COMMUNITY_ACTIONS = new Set(['club_events', 'groups', 'themes', 'cover', 'thread', 'calendar_feeds', 'ical_link', 'my_outings']);
+export const COMMUNITY_ACTIONS = new Set(['club_events', 'groups', 'my_groups', 'themes', 'cover', 'thread', 'calendar_feeds', 'ical_link', 'my_outings']);
 
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 
@@ -246,6 +248,12 @@ export async function communityAction(action: string, ctx: CommunityContext): Pr
 
   if (action === 'groups' && request.method === 'GET') {
     return json({ groups: sorted(await store.get<GroupsDoc>(groupsKey(club))) });
+  }
+
+  if (action === 'my_groups' && request.method === 'GET') {
+    const mine = Object.values((await store.get<GroupsDoc>(groupsKey(club))) ?? {}).filter((g) => isMember(g, me.uct));
+    const threads = await Promise.all(mine.map((g) => store.get<ThreadMessage[]>(threadKey(club, g.id))));
+    return json({ groups: mine.map((g, i) => groupSummary(g, threads[i])) });
   }
 
   if (action === 'groups' && request.method === 'POST') {

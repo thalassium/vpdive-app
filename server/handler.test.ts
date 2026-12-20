@@ -702,3 +702,31 @@ test('agendas importés : lus, filtrés sur la période, adresse jamais renvoyé
   const other = await (await handleWith(req('GET', 'action=club_events&from=2027-04-01&to=2027-04-30'), d)).json();
   assert.equal(other.external.length, 0);
 });
+
+test('mes groupes : les projets dont on est membre, avec leur dernier message raccourci, sans lire chaque fil', async () => {
+  const store = memStore();
+  const paul = caller({ uct: PLAIN, name: 'Paul', email: 'paul@club.fr' });
+  const zoe = caller({ uct: 'zoe-uct-'.padEnd(24, 'z'), name: 'Zoé', email: 'zoe@club.fr' });
+  const post = (query: string, body: unknown, who: Caller) => handleWith(req('POST', query, JSON.stringify(body)), deps(store, who));
+  const create = async (name: string, who: Caller) => (await (await post('action=groups', { op: 'create', group: { name, themeId: 'sciences' } }, who)).json()).id as string;
+  const mine = async (who: Caller) => (await handleWith(req('GET', 'action=my_groups'), deps(store, who))).json();
+
+  const posidonie = await create('Posidonie', paul);
+  const silence = await create('Silence', paul);
+  const bureau = await create('Bureau', zoe);
+  await post('action=groups', { op: 'join', id: posidonie }, zoe);
+  await post('action=thread', { op: 'post', id: posidonie, text: 'Premier' }, paul);
+  await post('action=thread', { op: 'post', id: posidonie, text: `Comptage samedi ${'très '.repeat(60)}long` }, zoe);
+  await post('action=thread', { op: 'post', id: bureau, text: 'Réunion' }, zoe);
+
+  const r = await mine(paul);
+  assert.deepEqual(r.groups.map((g: { id: string }) => g.id).sort(), [posidonie, silence].sort(), 'pas le Bureau : Paul n’en est pas');
+  const p = r.groups.find((g: { id: string }) => g.id === posidonie);
+  assert.equal(p.name, 'Posidonie');
+  assert.equal(p.last.by.name, 'Zoé');
+  assert.ok(p.last.text.startsWith('Comptage samedi très'));
+  assert.ok(p.last.text.length <= 120, 'texte raccourci');
+  assert.ok(p.last.at);
+  assert.equal(r.groups.find((g: { id: string }) => g.id === silence).last, null);
+  assert.deepEqual((await mine(zoe)).groups.map((g: { name: string }) => g.name).sort(), ['Bureau', 'Posidonie']);
+});

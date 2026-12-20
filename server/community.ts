@@ -355,6 +355,25 @@ export function deleteMessage(list: ThreadMessage[] | null, id: unknown, who: Pe
   return (list ?? []).filter((x) => x.id !== id);
 }
 
+/** Un groupe dans la liste de la Messagerie : son nom et son dernier message raccourci. */
+export interface GroupSummary {
+  id: string;
+  name: string;
+  last: { by: Person; text: string; at: string } | null;
+}
+
+const SHORT = 120;
+
+export function groupSummary(g: WorkGroup, thread: ThreadMessage[] | null): GroupSummary {
+  const m = thread?.at(-1);
+  const flat = m ? m.text.replace(/\s+/g, ' ') : '';
+  return {
+    id: g.id,
+    name: g.name,
+    last: m ? { by: m.by, text: flat.length > SHORT ? `${flat.slice(0, SHORT - 1)}…` : flat, at: m.at } : null,
+  };
+}
+
 // ── Agendas importés ────────────────────────────────────────────
 
 /**
