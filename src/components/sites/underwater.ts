@@ -239,9 +239,9 @@ export function seabedMaterial() {
         float h2 = noise(vPos * 2.3);
         vec3 n = bump(n0, h1 * 1.4 + h2 * 0.3);
 
-        // Pierre : grain, creux plus sombres, algues sur les faces tournées vers la lumière près de la surface.
+        // Pierre brun foncé : grain, creux plus sombres, algues sur les faces tournées vers la lumière près de la surface.
         float grain = fbm(vPos * 1.3);
-        vec3 rock = mix(vec3(0.44, 0.43, 0.41), vec3(0.66, 0.65, 0.62), grain);
+        vec3 rock = mix(vec3(0.30, 0.23, 0.16), vec3(0.50, 0.40, 0.29), grain);
         rock *= 0.7 + 0.55 * smoothstep(0.3, 0.7, h1);
         vec3 algae = vec3(0.36, 0.38, 0.18) * (0.8 + 0.4 * grain);
         rock = mix(rock, algae, smoothstep(0.55, 0.95, n.y) * (1.0 - smoothstep(6.0, 18.0, d)) * 0.75);
@@ -730,7 +730,7 @@ export function boulders(t: Terrain, maxCount = 9000): InstancedMesh | null {
     pos.setXYZ(i, pos.getX(i) * k, pos.getY(i) * k * 0.7, pos.getZ(i) * k);
   }
   geo.computeVertexNormals();
-  const mat = new MeshLambertMaterial({ color: '#c2b8a3' });
+  const mat = new MeshLambertMaterial({ color: '#8c7054' });
   const mesh = new InstancedMesh(geo, mat, pick.length);
   const m = new Matrix4();
   const q = new Quaternion();
