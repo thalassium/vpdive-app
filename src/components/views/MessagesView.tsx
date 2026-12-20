@@ -1,22 +1,26 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
-import { ArrowLeft, Plus, SendHorizontal, Users, X } from 'lucide-react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { ArrowLeft, ChevronDown, Hash, Plus, SendHorizontal, Trash2, Users, X } from 'lucide-react';
 import { Avatar } from '../Avatar';
 import { EmptyCard, Failure } from '../Feedback';
 import { Page, PageHeader } from '../Page';
 import { Fab } from '../Fab';
 import { messaging, vpdiveChat, type ChatMember, type ChatMessage, type ChatSummary, type ChatThread } from '../../services/messaging';
+import { communityApi, type GroupSummary } from '../../services/communityApi';
 import { vpdive, isSessionLost, type MemberMatch } from '../../services/vpdive';
 import { normalizeName, rankByName } from '../../lib/fuzzy';
 import { message } from '../../lib/errors';
 import { ymd } from '../../lib/dates';
+import { gabianGroups, inboxPort, isGabianGroup, mergeInbox, projectIdOf } from '../../lib/inbox';
 import { useChatSession } from '../../hooks/useChatSession';
 
 /**
- * Une seule relecture pour tout l'écran : la liste (première page) et le fil
- * ouvert, ensemble. La pastille de l'onglet se sert de cette liste
- * (services/messaging.ts) au lieu de relire VPDive de son côté.
+ * Une seule relecture pour tout l'écran : les groupes, la liste VPDive (première
+ * page) et le fil ouvert, ensemble. La pastille de l'onglet se sert de la liste
+ * VPDive (services/messaging.ts) au lieu de relire VPDive de son côté.
  */
 const POLL_MS = 20_000;
+/** Deux messages du même auteur à moins de 5 min : le second se range sous le premier, sans nom ni photo. */
+const SAME_RUN_MS = 5 * 60_000;
 
 type Me = { uct: string; name: string; picture: string };
 
@@ -85,20 +89,16 @@ const isPhone = () => typeof window !== 'undefined' && window.matchMedia('(max-w
 
 const firstName = (name: string) => name.trim().split(/\s+/)[0] || name;
 
-/** Aperçu de la liste, comme les messageries de téléphone : les trois premiers mots. */
-const preview = (text: string, words = 3): string => {
-  const all = text.split(/\s+/).filter(Boolean);
-  return all.length > words ? `${all.slice(0, words).join(' ')}…` : all.join(' ');
-};
-
 /** L'autre personne d'une conversation à deux. */
 const otherMember = (c: Pick<ChatSummary, 'members'>, me: Me): ChatMember | undefined => c.members.find((m) => m.uct !== me.uct) ?? c.members[0];
 
 function ChatAvatar({ chat, me, size }: { chat: ChatSummary; me: Me; size: 'sm' | 'lg' }) {
   if (chat.kind === 'group') {
+    // Groupe Gabian : le dièse des salons d'équipe ; section VPDive : les personnes.
+    const Icon = isGabianGroup(chat.id) ? Hash : Users;
     return (
-      <span aria-hidden className={`${size === 'lg' ? 'w-10 h-10' : 'w-7 h-7'} rounded-full shrink-0 bg-tint text-brand inline-flex items-center justify-center`}>
-        <Users className={size === 'lg' ? 'w-5 h-5' : 'w-4 h-4'} />
+      <span aria-hidden className={`${size === 'lg' ? 'w-9 h-9 rounded-xl' : 'w-7 h-7 rounded-lg'} shrink-0 bg-tint text-brand inline-flex items-center justify-center`}>
+        <Icon className={size === 'lg' ? 'w-5 h-5' : 'w-4 h-4'} />
       </span>
     );
   }
@@ -110,14 +110,19 @@ function ChatAvatar({ chat, me, size }: { chat: ChatSummary; me: Me; size: 'sm' 
 
 export function MessagesView({
   me,
+  admin,
   onRead,
 }: {
   me: Me;
+  /** Admin : supprime tout message d'un groupe (le serveur vérifie). */
+  admin: boolean;
   onRead: () => void;
 }) {
   const [chats, setChats] = useState<ChatSummary[] | null>(null);
   const [listError, setListError] = useState('');
   const [listLoading, setListLoading] = useState(true);
+  const [groups, setGroups] = useState<GroupSummary[] | null>(null);
+  const [groupsError, setGroupsError] = useState('');
   const [composing, setComposing] = useState(false);
 
   const [draft, setDraft] = useState('');
@@ -137,14 +142,22 @@ export function MessagesView({
   const scrollKeyRef = useRef('');
 
   const [chat, session] = useChatSession<ChatSummary, ChatThread>(
-    vpdiveChat(me),
+    inboxPort(
+      gabianGroups(communityApi, (id) => groups?.find((g) => g.id === id)),
+      vpdiveChat(me),
+    ),
     {
-      // Le fil dit qui a écrit le dernier message : l'aperçu de la liste (« Vous : ») suit.
+      // Le fil dit qui a écrit le dernier message : l'aperçu de la liste suit.
       onThread: (id, t) => {
         const last = t.last;
-        if (last) setChats((list) => list && list.map((c) => (c.id === id ? { ...c, last } : c)));
+        if (isGabianGroup(id)) {
+          const pid = projectIdOf(id);
+          const by = last && { uct: last.from, name: t.members.find((m) => m.uct === last.from)?.name ?? '' };
+          setGroups((list) => list && list.map((g) => (g.id === pid ? { ...g, last: last && by && { by, text: last.text, at: last.at } } : g)));
+        } else if (last) setChats((list) => list && list.map((c) => (c.id === id ? { ...c, last } : c)));
       },
       onSent: (id) => {
+        if (id && isGabianGroup(id)) return;
         // Envoyé, mais VPDive ne liste pas encore la conversation : la session l'a fermée, l'historique suit.
         if (id === null) backToList();
         void loadList(true);
@@ -159,7 +172,18 @@ export function MessagesView({
       if (!quiet) {
         setListLoading(true);
         setListError('');
+        setGroupsError('');
       }
+      // Les groupes (serveur de l'appli) en parallèle : l'un peut échouer sans l'autre.
+      void communityApi.myGroups().then(
+        (list) => {
+          setGroups(list);
+          setGroupsError('');
+        },
+        (e) => {
+          if (!isSessionLost(e) && !quiet) setGroupsError(message(e, 'Les groupes n’ont pas pu être chargés.'));
+        },
+      );
       try {
         // Relecture : la première page suffit, les plus anciennes ne bougent guère.
         const list = await messaging.chats(meRef.current, { quick: quiet });
@@ -180,8 +204,8 @@ export function MessagesView({
     [session],
   );
 
-  // Au montage : toute la liste. Puis une relecture toutes les 20 s tant que l'onglet est
-  // visible (liste et fil ouvert ensemble) ; au retour au premier plan, tout de suite.
+  // Au montage : tout. Puis une relecture toutes les 20 s tant que l'onglet est
+  // visible (groupes, liste et fil ouvert ensemble) ; au retour au premier plan, tout de suite.
   useEffect(() => {
     void loadList();
     const tick = () => {
@@ -198,6 +222,7 @@ export function MessagesView({
   }, [loadList, session]);
 
   const openId = open?.id ?? null;
+  const inbox = useMemo(() => mergeInbox(groups ?? [], chats ?? []), [groups, chats]);
 
   /**
    * Bouton Retour du téléphone (Android) : une conversation ouverte, ou le choix
@@ -237,8 +262,6 @@ export function MessagesView({
     if (await session.open(c)) onReadRef.current();
   };
 
-  // Conversation demandée de l'extérieur (groupe de travail) : ouverte une fois.
-
   const startComposing = () => {
     enterSubScreen();
     session.dismiss();
@@ -270,7 +293,7 @@ export function MessagesView({
     const el = textareaRef.current;
     if (!el) return;
     el.style.height = 'auto';
-    el.style.height = `${el.scrollHeight + 2}px`;
+    el.style.height = `${el.scrollHeight}px`;
     el.style.overflowY = el.scrollHeight > el.clientHeight ? 'auto' : 'hidden';
   }, [draft, thread]);
 
@@ -292,14 +315,18 @@ export function MessagesView({
 
   const current = thread ?? open;
   const members = current?.members ?? [];
-  const authorName = (uct: string) => members.find((m) => m.uct === uct)?.name || 'Membre';
+  const author = (uct: string): { name: string; picture?: string } =>
+    uct === me.uct ? { name: me.name, picture: me.picture } : (members.find((m) => m.uct === uct) ?? { name: 'Membre' });
   const shown: Shown[] = thread ? [...thread.messages, ...outbox.map((o) => ({ id: o.id, from: me.uct, text: o.text, at: o.at, status: o.status, error: o.error }))] : [];
+  const gabian = !!open && isGabianGroup(open.id);
 
-  const failedFirst = chats === null && !listLoading && !!listError;
-  const empty = chats !== null && chats.length === 0 && !open && !composing;
+  const failedFirst = chats === null && !listLoading && !!listError && groups === null && !!groupsError;
+  const empty = chats !== null && chats.length === 0 && groups !== null && groups.length === 0 && !open && !composing;
+
+  const row = (c: ChatSummary) => <InboxRow key={c.id} chat={c} me={me} active={openId === c.id} onOpen={() => void openChat(c)} />;
 
   return (
-    <Page width="medium">
+    <Page width="wide">
       {/* Téléphone : l'en-tête laisse la place à la conversation ouverte. */}
       <PageHeader
         title="Messagerie"
@@ -336,78 +363,54 @@ export function MessagesView({
           }
         />
       ) : (
-        // Ordinateur : deux volets de hauteur fixe qui défilent chacun de leur côté, sous la barre de titre.
-        <div className="md:flex md:items-stretch md:h-[calc(100dvh-12.5rem)] md:min-h-96">
-          {/* Liste des conversations, ou le choix des personnes d'une nouvelle conversation */}
-          <section
-            aria-label={composing ? 'Nouvelle conversation' : 'Conversations'}
-            className={`md:w-80 md:shrink-0 md:border-r border-line md:pr-4 md:overflow-y-auto md:overscroll-contain ${open && !composing ? 'hidden md:block' : ''}`}
+        // Ordinateur : un seul cadre, la barre latérale à gauche, la conversation à droite ; chacune défile de son côté.
+        <div className="md:flex md:items-stretch md:h-[calc(100dvh-12.5rem)] md:min-h-96 md:rounded-2xl md:border md:border-line md:bg-surface md:shadow-card md:overflow-hidden">
+          {/* Barre latérale : groupes puis conversations, ou le choix des personnes d'une nouvelle conversation */}
+          <div
+            className={`md:w-80 md:shrink-0 md:border-r border-line md:bg-raised/50 md:overflow-y-auto md:overscroll-contain md:p-2 ${open && !composing ? 'hidden md:block' : ''}`}
           >
             {composing ? (
-              <NewChat me={me} onCancel={() => (pushedRef.current ? history.back() : setComposing(false))} onCreated={onCreated} />
+              <section aria-label="Nouvelle conversation" className="md:p-2">
+                <NewChat me={me} onCancel={() => (pushedRef.current ? history.back() : setComposing(false))} onCreated={onCreated} />
+              </section>
             ) : (
               <>
                 {notice && (
-                  <p role={notice.kind === 'failed' ? 'alert' : 'status'} className={`mb-3 text-sm ${notice.kind === 'failed' ? 'text-danger' : 'text-ok'}`}>
+                  <p role={notice.kind === 'failed' ? 'alert' : 'status'} className={`mb-3 px-2 text-sm ${notice.kind === 'failed' ? 'text-danger' : 'text-ok'}`}>
                     {notice.kind === 'failed'
                       ? `Message non envoyé à ${notice.title} : ${notice.error}`
                       : 'Message envoyé. La conversation apparaîtra dans la liste d’ici quelques instants.'}
                   </p>
                 )}
-                {listError && chats && (
-                  <div className="mb-3 flex flex-wrap items-center gap-3">
-                    <p className="text-sm text-danger flex-1 min-w-0">{listError}</p>
-                    <button type="button" onClick={() => void loadList()} className="btn btn-quiet">
-                      Réessayer
-                    </button>
-                  </div>
+
+                {(groupsError || inbox.groups.length > 0) && (
+                  <InboxSection title="Groupes">
+                    {groupsError && <RetryLine text={groupsError} onRetry={() => void loadList()} />}
+                    {inbox.groups.map(row)}
+                  </InboxSection>
                 )}
 
-                {chats === null ? (
-                  <p className="text-sm text-muted py-2">Chargement des conversations…</p>
-                ) : chats.length === 0 ? (
-                  <p className="text-sm text-muted py-2">Aucune conversation pour l’instant.</p>
-                ) : (
-                  <ul className="card divide-y divide-line overflow-hidden">
-                    {chats.map((c) => {
-                      const active = openId === c.id;
-                      const mine = c.last?.from === me.uct;
-                      return (
-                        <li key={c.id}>
-                          <button
-                            type="button"
-                            onClick={() => void openChat(c)}
-                            aria-current={active ? 'true' : undefined}
-                            className={`flex items-center gap-3 px-3 py-3 text-left w-full ${active ? 'bg-accent-soft' : 'hover:bg-raised'}`}
-                          >
-                            <span className="w-10 shrink-0 flex justify-center">
-                              <ChatAvatar chat={c} me={me} size="lg" />
-                            </span>
-                            <span className="flex-1 min-w-0">
-                              <span className={`block truncate text-ink ${c.unread ? 'font-semibold' : 'font-medium'}`}>{c.title}</span>
-                              <span className={`block text-sm truncate ${c.unread ? 'text-ink font-medium' : 'text-muted'}`}>
-                                {c.last ? `${mine ? 'Vous : ' : ''}${preview(c.last.text)}` : 'Aucun message'}
-                              </span>
-                            </span>
-                            <span className="shrink-0 flex flex-col items-end gap-1.5 self-start pt-0.5">
-                              <span className="text-sm text-muted whitespace-nowrap">{listDate(c.last?.at ?? c.updatedAt)}</span>
-                              {c.unread && <span className="alpha w-3 h-2.5 bg-brand" aria-label="non lu" role="img" />}
-                            </span>
-                          </button>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
+                <InboxSection title="Conversations">
+                  {listError && <RetryLine text={listError} onRetry={() => void loadList()} />}
+                  {chats === null ? (
+                    !listError && (
+                      <li className="text-sm text-muted px-2 py-2">Chargement des conversations…</li>
+                    )
+                  ) : chats.length === 0 ? (
+                    <li className="text-sm text-muted px-2 py-2">Aucune conversation pour l’instant.</li>
+                  ) : (
+                    inbox.chats.map(row)
+                  )}
+                </InboxSection>
               </>
             )}
-          </section>
+          </div>
 
-          {/* Fil de la conversation */}
-          <section aria-label="Conversation" className={`flex-1 min-w-0 md:pl-6 md:min-h-0 ${open && !composing ? '' : 'hidden md:block'}`}>
+          {/* Conversation ouverte */}
+          <section aria-label="Conversation" className={`flex-1 min-w-0 md:min-h-0 ${open && !composing ? '' : 'hidden md:block'}`}>
             {!open || !current ? null : (
               <div className="flex flex-col md:h-full md:min-h-0">
-                <div className="flex items-center gap-2 pb-3 border-b border-line">
+                <div className="flex items-center gap-2.5 pb-3 md:py-3 md:px-5 border-b border-line">
                   <button type="button" onClick={backToList} className="icon-btn md:hidden -ml-2" aria-label="Retour aux conversations">
                     <ArrowLeft className="w-5 h-5" />
                   </button>
@@ -415,35 +418,51 @@ export function MessagesView({
                   <span className="min-w-0 flex-1">
                     <h2 className="font-semibold text-ink truncate">{current.title}</h2>
                     {current.kind === 'group' && (
-                      <p className="text-sm text-muted truncate">{current.members.map((m) => (m.uct === me.uct ? 'vous' : firstName(m.name))).join(', ')}</p>
+                      <p className="text-sm text-muted truncate">{/* Groupe Gabian : ses membres, pas les anciens auteurs que le fil nomme aussi. */}
+                        {(gabian ? open : current).members.map((m) => (m.uct === me.uct ? 'vous' : firstName(m.name))).join(', ')}</p>
                     )}
                   </span>
                 </div>
 
                 {chat.error !== null && (
-                  <div className="mt-3 flex flex-wrap items-center gap-3">
-                    <p className="text-sm text-danger flex-1 min-w-0">{message(chat.error, 'La conversation n’a pas pu être chargée.')}</p>
+                  <div className="mt-3 md:mx-5 flex flex-wrap items-center gap-3">
+                    <p role="alert" className="text-sm text-danger flex-1 min-w-0">
+                      {message(chat.error, 'La conversation n’a pas pu être chargée.')}
+                    </p>
                     <button type="button" onClick={() => void session.reload()} className="btn btn-quiet">
                       Réessayer
                     </button>
                   </div>
                 )}
 
-                <div ref={scrollRef} className="py-4 space-y-4 md:flex-1 md:min-h-0 md:overflow-y-auto md:overscroll-contain md:pr-2">
+                <div ref={scrollRef} className="py-4 space-y-4 md:flex-1 md:min-h-0 md:overflow-y-auto md:overscroll-contain md:px-5">
                   {!thread ? (
                     chat.loading && <p className="text-sm text-muted">Chargement de la conversation…</p>
                   ) : shown.length === 0 ? (
                     <p className="text-sm text-muted">Aucun message pour l’instant.</p>
                   ) : (
                     byDay(shown).map((g, gi) => (
-                      <div key={`${g.key}-${gi}`} className="space-y-3">
-                        {g.date && <p className="label text-center">{dayLabel(g.date)}</p>}
+                      <div key={`${g.key}-${gi}`}>
+                        {g.date && (
+                          <div className="flex items-center gap-3 mb-1">
+                            <span aria-hidden className="h-px flex-1 bg-line" />
+                            <p className="label">{dayLabel(g.date)}</p>
+                            <span aria-hidden className="h-px flex-1 bg-line" />
+                          </div>
+                        )}
                         {g.messages.map((m, i) => {
-                          const mine = m.from === me.uct;
                           const prev = g.messages[i - 1];
-                          const showAuthor = current.kind === 'group' && !mine && (!prev || prev.from !== m.from);
+                          const head = !prev || prev.from !== m.from || Date.parse(m.at) - Date.parse(prev.at) > SAME_RUN_MS;
+                          const removable = gabian && !m.status && (admin || m.from === me.uct);
                           return (
-                            <Bubble key={m.id} message={m} mine={mine} author={showAuthor ? authorName(m.from) : ''} onRetry={() => void session.retry(m.id)} />
+                            <MessageRow
+                              key={m.id}
+                              message={m}
+                              author={head ? author(m.from) : null}
+                              onRetry={() => void session.retry(m.id)}
+                              onRemove={removable ? () => void session.remove(m.id) : undefined}
+                              busy={chat.locked}
+                            />
                           );
                         })}
                       </div>
@@ -452,10 +471,10 @@ export function MessagesView({
                   <div ref={endRef} className="scroll-mb-40 sm:scroll-mb-24" />
                 </div>
 
-                {thread && !thread.canRespond && <p className="py-3 text-sm text-muted border-t border-line">Conversation fermée sur VPDive.</p>}
+                {thread && !thread.canRespond && <p className="py-3 md:px-5 text-sm text-muted border-t border-line">Conversation fermée sur VPDive.</p>}
                 {thread && thread.canRespond && (
-                  <form onSubmit={send} className="sticky bottom-[calc(5rem_+_env(safe-area-inset-bottom))] sm:bottom-0 md:static z-10 bg-surface border-t border-line -mx-4 px-4 sm:mx-0 sm:px-0 py-3">
-                    <div className="flex items-end gap-2">
+                  <form onSubmit={send} className="sticky bottom-[calc(5rem_+_env(safe-area-inset-bottom))] sm:bottom-0 md:static z-10 bg-surface -mx-4 px-4 sm:mx-0 sm:px-0 md:px-5 py-3">
+                    <div className="flex items-end gap-1.5 rounded-xl border border-field-border bg-field pl-3 pr-1.5 py-1.5 focus-within:border-brand focus-within:ring-4 focus-within:ring-focus">
                       <label htmlFor="message-draft" className="sr-only">
                         Votre message
                       </label>
@@ -466,13 +485,18 @@ export function MessagesView({
                         value={draft}
                         onChange={(e) => setDraft(e.target.value)}
                         onKeyDown={onComposerKey}
-                        placeholder="Votre message"
+                        placeholder={`Message à ${current.kind === 'group' ? current.title : firstName(current.title)}`}
                         enterKeyHint="enter"
-                        className="field w-full h-auto min-h-11 max-h-32 py-2.5 resize-none"
+                        maxLength={gabian ? 2000 : undefined}
+                        className="flex-1 min-w-0 bg-transparent text-ink placeholder:text-muted focus:outline-none min-h-10 max-h-32 py-2 resize-none leading-relaxed"
                       />
-                      <button type="submit" disabled={!draft.trim() || chat.locked} className="btn btn-primary h-11 px-3 sm:px-4" aria-label="Envoyer">
+                      <button
+                        type="submit"
+                        disabled={!draft.trim() || chat.locked}
+                        aria-label="Envoyer"
+                        className="w-10 h-10 shrink-0 rounded-lg inline-flex items-center justify-center bg-fill text-on-fill hover:bg-fill-hover disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                      >
                         <SendHorizontal className="w-5 h-5" />
-                        <span className="hidden sm:inline">Envoyer</span>
                       </button>
                     </div>
                   </form>
@@ -491,31 +515,125 @@ export function MessagesView({
   );
 }
 
-function Bubble({ message: m, mine, author, onRetry }: { message: Shown; mine: boolean; author: string; onRetry: () => void }) {
+/** Une section de la barre latérale, repliable. */
+function InboxSection({ title, children }: { title: string; children: ReactNode }) {
+  const [folded, setFolded] = useState(false);
+  return (
+    <section aria-label={title} className="mb-3 last:mb-0">
+      <h2>
+        <button
+          type="button"
+          onClick={() => setFolded((f) => !f)}
+          aria-expanded={!folded}
+          className="w-full flex items-center gap-1 px-1 min-h-11 sm:min-h-9 rounded-lg label hover:text-brand"
+        >
+          <ChevronDown aria-hidden className={`w-4 h-4 transition-transform ${folded ? '-rotate-90' : ''}`} />
+          {title}
+        </button>
+      </h2>
+      {!folded && <ul className="space-y-0.5">{children}</ul>}
+    </section>
+  );
+}
+
+function RetryLine({ text, onRetry }: { text: string; onRetry: () => void }) {
+  return (
+    <li className="px-2 py-1 flex flex-wrap items-center gap-3">
+      <p className="text-sm text-danger flex-1 min-w-0">{text}</p>
+      <button type="button" onClick={onRetry} className="btn btn-quiet sm:h-8 text-sm">
+        Réessayer
+      </button>
+    </li>
+  );
+}
+
+function InboxRow({ chat: c, me, active, onOpen }: { chat: ChatSummary; me: Me; active: boolean; onOpen: () => void }) {
+  const last = c.last;
+  const authorName = last && c.kind === 'group' ? firstName(c.members.find((m) => m.uct === last.from)?.name ?? '') : '';
+  const who = !last ? '' : last.from === me.uct ? 'Vous : ' : authorName ? `${authorName} : ` : '';
+  const soft = active ? 'text-on-fill/80' : 'text-muted';
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={onOpen}
+        aria-current={active ? 'true' : undefined}
+        className={`w-full flex items-center gap-3 px-2 py-2 rounded-xl text-left transition-colors ${active ? 'bg-fill text-on-fill' : 'text-ink hover:bg-raised'}`}
+      >
+        <ChatAvatar chat={c} me={me} size="lg" />
+        <span className="flex-1 min-w-0">
+          <span className="flex items-baseline gap-2">
+            <span className={`flex-1 min-w-0 truncate ${c.unread ? 'font-bold' : 'font-medium'}`}>{c.title}</span>
+            <span className={`shrink-0 text-xs tabular-nums ${soft}`}>{listDate(last?.at ?? c.updatedAt)}</span>
+          </span>
+          <span className="flex items-center gap-2">
+            <span className={`flex-1 min-w-0 block text-sm truncate ${c.unread && !active ? 'text-ink font-medium' : soft}`}>{last ? `${who}${last.text}` : 'Aucun message'}</span>
+            {c.unread && <span className={`alpha shrink-0 w-3 h-2.5 ${active ? 'bg-on-fill' : 'bg-brand'}`} aria-label="non lu" role="img" />}
+          </span>
+        </span>
+      </button>
+    </li>
+  );
+}
+
+/** Un message, à la manière d'un fil d'équipe : photo et nom en tête d'une série, puis le texte seul. */
+function MessageRow({
+  message: m,
+  author,
+  onRetry,
+  onRemove,
+  busy,
+}: {
+  message: Shown;
+  author: { name: string; picture?: string } | null;
+  onRetry: () => void;
+  onRemove?: () => void;
+  busy: boolean;
+}) {
   const d = parseDate(m.at);
   return (
-    <div className={`flex flex-col ${mine ? 'items-end' : 'items-start'}`}>
-      {author && <span className="text-sm text-muted mb-1 px-1">{author}</span>}
-      <div
-        className={`max-w-[80%] px-3 py-2 text-base whitespace-pre-wrap break-words ${
-          mine ? 'bg-fill text-on-fill rounded-2xl rounded-br-md' : 'bg-raised text-ink rounded-2xl rounded-bl-md'
-        } ${m.status ? 'opacity-60' : ''}`}
-      >
-        {m.text}
+    <div className={`group flex gap-3 -mx-2 px-2 rounded-lg md:hover:bg-raised/60 ${author ? 'pt-2 pb-0.5' : 'py-0.5'}`}>
+      <div className="w-9 shrink-0">
+        {author ? (
+          <Avatar name={author.name} picture={author.picture} size="md" />
+        ) : (
+          <span className="block text-right text-xs text-muted tabular-nums leading-relaxed opacity-0 group-hover:opacity-100">{d && !m.status ? hhmm(d) : ''}</span>
+        )}
       </div>
-      {m.status === 'failed' ? (
-        <span className="text-sm text-danger mt-1 px-1 max-w-[80%] text-right">
-          Non envoyé{m.error ? ` : ${m.error}` : ''} —{' '}
-          <button type="button" onClick={onRetry} className="font-medium underline underline-offset-2 py-1">
-            Réessayer
-          </button>
-        </span>
-      ) : (
-        <span className="text-sm text-muted mt-1 px-1">{m.status === 'sending' ? 'Envoi…' : d ? hhmm(d) : ''}</span>
+      <div className="flex-1 min-w-0">
+        {author && (
+          <p className="flex items-baseline gap-2 leading-tight mb-0.5">
+            <span className="font-semibold text-ink truncate">{author.name}</span>
+            <span className="text-xs text-muted tabular-nums shrink-0">{m.status === 'sending' ? 'Envoi…' : d ? hhmm(d) : ''}</span>
+          </p>
+        )}
+        <p className={`whitespace-pre-wrap break-words text-ink leading-relaxed ${m.status ? 'opacity-60' : ''}`}>{m.text}</p>
+        {!author && m.status === 'sending' && <p className="text-xs text-muted">Envoi…</p>}
+        {m.status === 'failed' && (
+          <p className="text-sm text-danger mt-0.5">
+            Non envoyé{m.error ? ` : ${m.error}` : ''} —{' '}
+            <button type="button" onClick={onRetry} className="font-medium underline underline-offset-2 py-1">
+              Réessayer
+            </button>
+          </p>
+        )}
+      </div>
+      {onRemove && (
+        <button
+          type="button"
+          onClick={onRemove}
+          disabled={busy}
+          aria-label="Supprimer le message"
+          title="Supprimer le message"
+          className="icon-btn sm:w-8 sm:h-8 self-start text-muted hover:text-danger md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100 disabled:opacity-40"
+        >
+          <Trash2 className="w-4 h-4" />
+        </button>
       )}
     </div>
   );
 }
+
 
 // ── Nouvelle conversation ───────────────────────────────────────
 

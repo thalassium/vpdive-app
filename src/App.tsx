@@ -391,6 +391,7 @@ function SignedIn({ session, onLogout }: { session: Session; onLogout: () => voi
               (me ? (
                 <MessagesView
                   me={{ uct: me.uct, name: displayName, picture: picture ?? '' }}
+                  admin={isAdmin}
                   onRead={refreshUnread}
                 />
               ) : meError ? (

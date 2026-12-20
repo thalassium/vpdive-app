@@ -253,7 +253,7 @@ export async function communityAction(action: string, ctx: CommunityContext): Pr
   if (action === 'my_groups' && request.method === 'GET') {
     const mine = Object.values((await store.get<GroupsDoc>(groupsKey(club))) ?? {}).filter((g) => isMember(g, me.uct));
     const threads = await Promise.all(mine.map((g) => store.get<ThreadMessage[]>(threadKey(club, g.id))));
-    return json({ groups: mine.map((g, i) => groupSummary(g, threads[i])) });
+    return json({ groups: mine.map((g, i) => groupSummary(g, threads[i] ?? null)) });
   }
 
   if (action === 'groups' && request.method === 'POST') {
