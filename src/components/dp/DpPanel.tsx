@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { AlertTriangle, ArrowLeft, Check, ChevronRight, ClipboardList, HandHelping, Lock, Plus, RefreshCw, Trash2, Users, X } from 'lucide-react';
 import { vpdive, SessionExpiredError, type CalendarEvent, type MemberMatch, type RosterEntry, type Session } from '../../services/vpdive';
 import { ymd, MONTHS, MONTHS_SHORT, weekdayShort } from '../../lib/dates';
-import { DP_SCAN_FAILED, dpWindow, findDpEvents } from '../../services/dpEvents';
+import { dpWindow } from '../../services/dpEvents';
 import { appApi, AppApiError, type AppRole, type OutingLock } from '../../services/appApi';
 import {
   addedMemberId,
@@ -41,8 +41,8 @@ interface Props {
   session: Session;
   role: AppRole;
   /**
-   * « Voir en tant que » un membre : les sorties où lui est DP (jetons), à la
-   * place de celles du compte connecté. Absent hors simulation.
+   * Membre non admin : les sorties où il est DP (jetons) ; en « Voir en tant
+   * que », celles du membre simulé. Absent pour un admin (toutes les sorties).
    */
   dpEvents?: string[];
   /** Opened from an outing's sheet: go straight to it. */
@@ -71,18 +71,8 @@ export function DpPanel({ session, role, dpEvents, initialEvent, onClose, onSess
     const read = async () => {
       const [from, to] = dpWindow();
       let list = await vpdive.fetchEvents(from, to);
-      if (role === 'member' && dpEvents) {
-        list = list.filter((e) => dpEvents.includes(e.token));
-      } else if (role === 'member') {
-        // Pas admin : seulement les sorties où l'on est inscrit comme DP (listes lues une à une, services/dpEvents.ts).
-        const scan = await findDpEvents(
-          list.filter((e) => e.registered),
-          (r) => r.id === String(session.userId),
-        );
-        // Une liste illisible : on ne sait pas, on le dit (« Réessayer ») plutôt que de cacher une sortie.
-        if (!scan?.complete) throw new Error(`${DP_SCAN_FAILED}.`);
-        list = list.filter((e) => scan.tokens.includes(e.token));
-      }
+      // Pas admin : seulement les sorties où l'on est DP (repérées par l'appli, services/dpEvents.ts).
+      if (role === 'member') list = list.filter((e) => (dpEvents ?? []).includes(e.token));
       return list;
     };
     return read().then(
@@ -100,7 +90,7 @@ export function DpPanel({ session, role, dpEvents, initialEvent, onClose, onSess
         setListError(message(e));
       },
     );
-  }, [role, dpEvents, session.userId, onSessionLost]);
+  }, [role, dpEvents, onSessionLost]);
   /** « Réessayer » : l'erreur s'efface, la liste est relue. */
   const loadList = () => {
     setListError(null);
@@ -562,6 +552,10 @@ function OutingWorkspace({
       await flushRef.current();
       return saveStateRef.current === 'saved';
     };
+    // Sortie quittée : elle ne retient plus la fermeture du panneau.
+    return () => {
+      closeRef.current = async () => true;
+    };
   }, [closeRef]);
   useEffect(() => {
     const release = (keepalive: boolean) => {
@@ -657,8 +651,15 @@ function OutingWorkspace({
     timer.current = setTimeout(() => void flushRef.current(), lockRef.current?.mine ? 1000 : 0);
   };
 
-  /** Une plongée modifiée ; ses fiches et commentaires sans palanquée (palanquées refaites) s'en vont. */
-  const updateDive = (fn: (d: Dive) => Dive) => update((d) => ({ ...d, dives: d.dives.map((x) => (x.id === diveId ? pruneOrphans(fn(x)) : x)) }));
+  /**
+   * La plongée affichée modifiée (la choisie, ou la première si elle n'est plus dans la fiche : version d'un
+   * autre DP chargée) ; ses fiches et commentaires sans palanquée (palanquées refaites) s'en vont.
+   */
+  const updateDive = (fn: (d: Dive) => Dive) =>
+    update((d) => {
+      const target = d.dives.some((x) => x.id === diveId) ? diveId : d.dives[0]?.id;
+      return { ...d, dives: d.dives.map((x) => (x.id === target ? pruneOrphans(fn(x)) : x)) };
+    });
 
   /** Inscrits VPDive, membres ajoutés et plongeurs hors VPDive : tout l'écran les traite pareil. */
   const guests = doc?.guests;
