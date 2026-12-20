@@ -176,6 +176,8 @@ function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { ses
   };
   /** La fiche ouverte suit les relectures (validation, inscription) ; un événement vu depuis un groupe, hors du mois, reste tel quel. */
   const [clubSnapshot, setClubSnapshot] = useState<ClubEvent | null>(null);
+  /** Compteur des changements d'événements du club (validés, modifiés, proposés) : l'onglet Engagement se relit. */
+  const [clubChanges, setClubChanges] = useState(0);
   const clubEvent = clubOpen ? (club.clubEvents.find((e) => e.id === clubOpen) ?? (clubSnapshot?.id === clubOpen ? clubSnapshot : null)) : null;
   const openGroup = groupOpen ? groups.find((g) => g.id === groupOpen) ?? null : null;
   /** Sorties où le membre connecté est DP (jetons) ; null tant qu'on ne les connaît pas (ou pas membre simple). */
@@ -374,6 +376,7 @@ function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { ses
                 error={club.groupsError}
                 me={meRef}
                 admin={isAdmin}
+                clubChanges={clubChanges}
                 onRetry={() => void club.reloadGroups()}
                 onOpen={(g) => setGroupOpen(g.id)}
                 onCreate={(theme) => setGroupForm({ group: null, theme })}
@@ -469,7 +472,10 @@ function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { ses
           groups={groups}
           onClose={() => setClubOpen(null)}
           onEdit={() => setEventForm({ event: clubEvent, day: null, groupId: clubEvent.groupId })}
-          onChanged={() => void club.reloadClub()}
+          onChanged={() => {
+            setClubChanges((n) => n + 1);
+            void club.reloadClub();
+          }}
         />
       )}
       {externalOpen && <ExternalEventDialog event={externalOpen} onClose={() => setExternalOpen(null)} />}
@@ -488,6 +494,7 @@ function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { ses
               setClubSnapshot(saved);
               setClubOpen(saved.id);
             }
+            setClubChanges((n) => n + 1);
             void club.reloadClub();
           }}
         />

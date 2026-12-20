@@ -16,6 +16,7 @@ export function EngagementFeed({
   me,
   admin,
   groups,
+  clubChanges,
   onOpenEvent,
   onOpenGroup,
   onSessionLost,
@@ -23,6 +24,7 @@ export function EngagementFeed({
   me: Person;
   admin: boolean;
   groups: WorkGroup[] | null;
+  clubChanges: number;
   onOpenEvent: (e: ClubEvent) => void;
   onOpenGroup: (g: WorkGroup) => void;
   onSessionLost: (e: unknown) => boolean;
@@ -46,7 +48,7 @@ export function EngagementFeed({
     return () => {
       live = false;
     };
-  }, [onSessionLost]);
+  }, [clubChanges, onSessionLost]);
 
   useEffect(() => {
     let live = true;

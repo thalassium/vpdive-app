@@ -28,6 +28,7 @@ export function EngagementView({
   error,
   me,
   admin,
+  clubChanges,
   superAdmin,
   onRetry,
   onOpen,
@@ -41,6 +42,8 @@ export function EngagementView({
   error: string | null;
   me: Person;
   admin: boolean;
+  /** Change quand un événement du club a changé ailleurs : la tuile Événements se relit. */
+  clubChanges: number;
   superAdmin: boolean;
   onRetry: () => void;
   onOpen: (g: WorkGroup) => void;
@@ -259,7 +262,7 @@ export function EngagementView({
               })}
             </ul>
             <div className="mt-6">
-              <EngagementFeed me={me} admin={admin} groups={groups} onOpenEvent={onOpenEvent} onOpenGroup={onOpen} onSessionLost={onSessionLost} />
+              <EngagementFeed me={me} admin={admin} groups={groups} clubChanges={clubChanges} onOpenEvent={onOpenEvent} onOpenGroup={onOpen} onSessionLost={onSessionLost} />
             </div>
             {unsorted.length > 0 && <div className="mt-6">{projectList(unsorted)}</div>}
             {groups.length === 0 && <EmptyCard className="mt-6" title="Aucun projet pour l’instant." />}
