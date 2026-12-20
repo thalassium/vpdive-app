@@ -8,6 +8,8 @@ import { appApi } from '../services/appApi';
 /** Caches de session de l'appli (documents, adhésions, libellés, météo, sorties DP, lectures VPDive) : effacés à la déconnexion, le téléphone peut être partagé. */
 const SESSION_CACHE_PREFIXES = ['docs-status:', 'member-record:', 'club-member-v2:', 'my-labels:', 'meteo:', 'dp-events:', PERSIST_PREFIX];
 function clearSessionCaches() {
+  // Les groupes du membre (gardés en mémoire) : un autre membre qui se reconnecte ne voit rien des siens.
+  groupInbox.reset();
   try {
     const keys: string[] = [];
     for (let i = 0; i < sessionStorage.length; i++) {
@@ -60,7 +62,6 @@ export function useSessionState() {
     await appApi.logout();
     vpdive.logout();
     clearSessionCaches();
-    groupInbox.reset();
     setLost(null);
     setSession(null);
   }, []);
