@@ -19,10 +19,14 @@ export function groupChat(g: GroupSummary): ChatSummary {
     title: g.name,
     members: g.members.map((m) => ({ uct: m.uct, name: m.name, picture: '' })),
     last: g.last && { id: '', from: g.last.by.uct, text: g.last.text, at: g.last.at },
-    unread: false,
+    unread: g.unread > 0,
+    unreadCount: g.unread,
     updatedAt: g.last?.at ?? g.at,
   };
 }
+
+/** Non-lus de tous les groupes : ajoutés à ceux de VPDive sur la pastille de l'onglet. */
+export const groupsUnread = (groups: GroupSummary[]) => groups.reduce((n, g) => n + g.unread, 0);
 
 /** Dernière activité : le dernier message, à défaut la date de la conversation. */
 const activity = (c: ChatSummary) => Date.parse(c.last?.at || c.updatedAt) || 0;
@@ -34,7 +38,8 @@ export function mergeInbox(groups: GroupSummary[], chats: ChatSummary[]): { grou
 
 /** Le fil d'un projet côté serveur (services/communityApi) : chaque écriture rend tout le fil. */
 export interface ThreadApi {
-  thread(id: string): Promise<ThreadMessage[]>;
+  /** read : le serveur marque le fil lu pour l'appelant (sur tous ses appareils). */
+  thread(id: string, read?: boolean): Promise<ThreadMessage[]>;
   post(id: string, text: string): Promise<ThreadMessage[]>;
   unpost(id: string, message: string): Promise<ThreadMessage[]>;
 }
@@ -54,7 +59,8 @@ export function gabianGroups(api: ThreadApi, find: (projectId: string) => GroupS
     return { ...base, members, messages, last: messages.at(-1) ?? null, canRespond: true };
   };
   return {
-    read: async (id) => toThread(id, await api.thread(projectIdOf(id))),
+    // Ouvert ou relu pendant qu'il est ouvert : le groupe est lu.
+    read: async (id) => toThread(id, await api.thread(projectIdOf(id), true)),
     send: async (id, text) => ({ id, thread: toThread(id, await api.post(projectIdOf(id), text)) }),
     remove: async (id, messageId) => toThread(id, await api.unpost(projectIdOf(id), messageId)),
   };

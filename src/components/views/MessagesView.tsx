@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { ArrowLeft, ChevronDown, Hash, Plus, SendHorizontal, Trash2, Users, X } from 'lucide-react';
 import { Avatar } from '../Avatar';
+import { CountBadge } from '../CountBadge';
 import { EmptyCard, Failure } from '../Feedback';
 import { Page, PageHeader } from '../Page';
 import { Fab } from '../Fab';
@@ -177,7 +178,9 @@ export function MessagesView({
       // Les groupes (serveur de l'appli) en parallèle : l'un peut échouer sans l'autre.
       void communityApi.myGroups().then(
         (list) => {
-          setGroups(list);
+          // Le groupe ouvert reste lu : sa relecture le marque lu côté serveur.
+          const openGroup = session.getState().open?.id;
+          setGroups(list.map((g) => (openGroup && isGabianGroup(openGroup) && projectIdOf(openGroup) === g.id ? { ...g, unread: 0 } : g)));
           setGroupsError('');
         },
         (e) => {
@@ -259,6 +262,7 @@ export function MessagesView({
     scrollKeyRef.current = '';
     setDraft('');
     setChats((list) => list && list.map((x) => (x.id === c.id ? { ...x, unread: false } : x)));
+    if (isGabianGroup(c.id)) setGroups((list) => list && list.map((g) => (g.id === projectIdOf(c.id) ? { ...g, unread: 0 } : g)));
     if (await session.open(c)) onReadRef.current();
   };
 
@@ -568,7 +572,12 @@ function InboxRow({ chat: c, me, active, onOpen }: { chat: ChatSummary; me: Me; 
           </span>
           <span className="flex items-center gap-2">
             <span className={`flex-1 min-w-0 block text-sm truncate ${c.unread && !active ? 'text-ink font-medium' : soft}`}>{last ? `${who}${last.text}` : 'Aucun message'}</span>
-            {c.unread && <span className={`alpha shrink-0 w-3 h-2.5 ${active ? 'bg-on-fill' : 'bg-brand'}`} aria-label="non lu" role="img" />}
+            {c.unread &&
+              (c.unreadCount ? (
+                <CountBadge count={c.unreadCount} max={99} size="sm" tone={active ? 'surface' : 'fill'} label={`${c.unreadCount} non lu${c.unreadCount > 1 ? 's' : ''}`} />
+              ) : (
+                <span className={`alpha shrink-0 w-3 h-2.5 ${active ? 'bg-on-fill' : 'bg-brand'}`} aria-label="non lu" role="img" />
+              ))}
           </span>
         </span>
       </button>

@@ -95,6 +95,8 @@ export interface GroupSummary {
   members: Person[];
   at: string;
   last: { by: Person; text: string; at: string } | null;
+  /** Messages des autres après la marque de lecture de l'appelant (gardée par le serveur). */
+  unread: number;
 }
 
 export interface FeedInfo {
@@ -143,7 +145,9 @@ export const communityApi = {
   /** Super-admins : nom d'un thème ; vide, il reprend celui de l'appli. */
   renameTheme: (id: ThemeId, name: string) => appCall<{ themes: ThemeInfo[] }>('action=themes', { method: 'POST', body: { op: 'rename', id, name } }).then((r) => r.themes),
   cover: (theme: ThemeId, version: string) => appCall<{ image: string }>(`action=cover&theme=${theme}&v=${encodeURIComponent(version)}`).then((r) => r.image),
-  thread: (id: string) => appCall<{ messages: ThreadMessage[] }>(`action=thread&id=${encodeURIComponent(id)}`).then((r) => r.messages),
+  /** read : le fil est marqué lu pour moi (réservé aux membres du groupe). */
+  thread: (id: string, read = false) =>
+    appCall<{ messages: ThreadMessage[] }>(`action=thread&id=${encodeURIComponent(id)}${read ? '&read=1' : ''}`).then((r) => r.messages),
   post: (id: string, text: string) => appCall<{ messages: ThreadMessage[] }>('action=thread', { method: 'POST', body: { op: 'post', id, text } }).then((r) => r.messages),
   unpost: (id: string, message: string) =>
     appCall<{ messages: ThreadMessage[] }>('action=thread', { method: 'POST', body: { op: 'delete', id, message } }).then((r) => r.messages),
@@ -158,7 +162,7 @@ export const communityApi = {
 
 /** Le fil d'un projet derrière le port de la conversation ouverte (lib/chatSession) : chaque écriture rend tout le fil. */
 export const projectThread: ChatPort<ThreadMessage[]> = {
-  read: communityApi.thread,
+  read: (id) => communityApi.thread(id),
   send: async (id, text) => ({ id, thread: await communityApi.post(id, text) }),
   remove: communityApi.unpost,
 };

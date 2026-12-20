@@ -1,12 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { gabianGroups, inboxPort, mergeInbox, type ThreadApi } from './inbox';
+import { gabianGroups, groupsUnread, inboxPort, mergeInbox, type ThreadApi } from './inbox';
 import { createChatSession, type ChatPort } from './chatSession';
 import type { ChatSummary, ChatThread } from './vpdiveChat';
 import type { GroupSummary, ThreadMessage } from '../services/communityApi';
 
-const group = (id: string, name: string, at: string, last: string | null): GroupSummary => ({
+const group = (id: string, name: string, at: string, last: string | null, unread = 0): GroupSummary => ({
   id,
+  unread,
   name,
   members: [{ uct: 'paul', name: 'Paul' }],
   at,
@@ -56,8 +57,13 @@ function memoryThreads() {
   const fils = new Map<string, ThreadMessage[]>();
   let n = 0;
   let fail: Error | null = null;
+  /** Marque de lecture : le dernier message lu de chaque fil. */
+  const lu = new Map<string, string | undefined>();
   const api: ThreadApi = {
-    thread: async (id) => [...(fils.get(id) ?? [])],
+    thread: async (id, read) => {
+      if (read) lu.set(id, fils.get(id)?.at(-1)?.id);
+      return [...(fils.get(id) ?? [])];
+    },
     post: async (id, text) => {
       if (fail) {
         const e = fail;
@@ -72,7 +78,7 @@ function memoryThreads() {
       return [...fils.get(id)!];
     },
   };
-  return { api, fils, failNext: (e: Error) => (fail = e) };
+  return { api, fils, lu, failNext: (e: Error) => (fail = e) };
 }
 
 const posidonie = group('posidonie', 'Posidonie', '2026-11-01T10:00:00Z', null);
@@ -118,4 +124,25 @@ test('un port pour toute la Messagerie : un groupe Gabian va au fil du projet, u
   assert.deepEqual(mem.fils.get('posidonie')!.map((m) => m.text), ['Bonjour le groupe']);
   assert.equal((await port.read('alice')).id, 'alice');
   assert.equal(port.isDraft!(id), false);
+});
+
+test('boîte de réception : un groupe non lu porte son nombre de messages non lus ; la pastille de l’onglet les additionne', () => {
+  const groups = [group('posidonie', 'Posidonie', '2026-11-01T10:00:00Z', '2026-12-18T09:00:00Z', 3), group('bureau', 'Bureau', '2026-10-01T10:00:00Z', '2026-12-20T07:30:00Z')];
+  const [bureau, posidonie] = mergeInbox(groups, []).groups;
+  assert.equal(posidonie!.unread, true);
+  assert.equal(posidonie!.unreadCount, 3);
+  assert.equal(bureau!.unread, false);
+  assert.equal(groupsUnread(groups), 3);
+  assert.equal(groupsUnread([...groups, group('neuf', 'Neuf', '2026-12-19T08:00:00Z', null, 2)]), 5);
+});
+
+test('groupe ouvert : l’ouvrir, puis le relire pendant qu’il est ouvert, le marque lu jusqu’au dernier message', async () => {
+  const mem = memoryThreads();
+  mem.fils.set('posidonie', [{ id: 'z1', by: { uct: 'zoe', name: 'Zoé' }, at: '2026-12-19T10:00:00Z', text: 'Samedi ?' }]);
+  const s = createChatSession<ChatSummary, ChatThread>(gabianGroups(mem.api, () => posidonie));
+  await s.open(mergeInbox([posidonie], []).groups[0]!);
+  assert.equal(mem.lu.get('posidonie'), 'z1');
+  mem.fils.set('posidonie', [...mem.fils.get('posidonie')!, { id: 'z2', by: { uct: 'zoe', name: 'Zoé' }, at: '2026-12-19T11:00:00Z', text: 'Ou dimanche' }]);
+  await s.reload(true);
+  assert.equal(mem.lu.get('posidonie'), 'z2');
 });

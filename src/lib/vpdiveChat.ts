@@ -33,6 +33,8 @@ export interface ChatSummary {
   members: ChatMember[];
   last: ChatMessage | null;
   unread: boolean;
+  /** Nombre de messages non lus, quand la messagerie le donne (groupes Gabian). */
+  unreadCount?: number;
   updatedAt: string;
 }
 export type ChatThread = ChatSummary & { messages: ChatMessage[]; canRespond: boolean };
