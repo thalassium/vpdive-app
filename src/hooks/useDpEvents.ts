@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { vpdive, type Session } from '../services/vpdive';
+import { vpdive, isSessionLost, type Session } from '../services/vpdive';
 import { dpWindow, findDpEvents } from '../services/dpEvents';
 import { isStringArray, sessionCache } from '../lib/cache';
 
@@ -15,7 +15,7 @@ const dpCache = sessionCache('dp-events:', DP_CACHE_TTL, isStringArray, { field:
  * sortie où il est inscrit (même fenêtre que le menu DP : 14 jours en arrière, 60
  * en avant). `isMember` : simple membre (les admins ont le menu d'office).
  */
-export function useDpEvents(session: Session, isMember: boolean, onSessionLost: (e: unknown) => boolean) {
+export function useDpEvents(session: Session, isMember: boolean) {
   /** Sorties où le membre connecté est DP (jetons), trouvées en lisant les listes d'inscrits. */
   const [dpScan, setDpScan] = useState<string[] | null>(null);
   /** Une liste d'inscrits (ou l'agenda) n'a pas pu être lue : le menu DP propose de réessayer. */
@@ -40,14 +40,14 @@ export function useDpEvents(session: Session, isMember: boolean, onSessionLost: 
       setDpScan(scan.tokens);
       setFailed(!scan.complete);
     })().catch((e) => {
-      if (onSessionLost(e) || cancelled) return;
+      if (isSessionLost(e) || cancelled) return;
       console.warn('Rôle DP non vérifié :', e);
       setFailed(true);
     });
     return () => {
       cancelled = true;
     };
-  }, [isMember, cached, key, userId, onSessionLost, attempt]);
+  }, [isMember, cached, key, userId, attempt]);
 
   /** Sorties où le membre connecté est DP (jetons) ; null tant qu'on ne les connaît pas (ou pas membre simple). */
   const dpEvents = dpScan ?? cached;

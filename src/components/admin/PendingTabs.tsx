@@ -3,7 +3,7 @@ import { Check, ExternalLink, FileText, UserCheck, UserPlus, X } from 'lucide-re
 import { Avatar } from '../Avatar';
 import { Spinner } from '../Spinner';
 import { GabianLoader } from '../Gabian';
-import { vpdive, type PendingValidation } from '../../services/vpdive';
+import { vpdive, isSessionLost, type PendingValidation } from '../../services/vpdive';
 import { appApi, type RegistrationRequest } from '../../services/appApi';
 import { useConfirm } from '../../hooks/useConfirm';
 import { docsStatusCache, recordCache } from './memberCache';
@@ -35,13 +35,11 @@ export function RegistrationRequestsTab({
   error,
   onReload,
   onChange,
-  onSessionLost,
 }: {
   requests: RegistrationRequest[] | null;
   error: string | null;
   onReload: () => void;
   onChange: (list: RegistrationRequest[]) => void;
-  onSessionLost: (e: unknown) => boolean;
 }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [rowError, setRowError] = useState<Record<string, string>>({});
@@ -57,7 +55,7 @@ export function RegistrationRequestsTab({
     try {
       onChange(await appApi.decideRegistration(r.token, decision));
     } catch (e) {
-      if (!onSessionLost(e)) setRowError((x) => ({ ...x, [r.token]: message(e) }));
+      if (!isSessionLost(e)) setRowError((x) => ({ ...x, [r.token]: message(e) }));
     } finally {
       setBusy(null);
     }
@@ -116,14 +114,12 @@ export function PendingDocumentsTab({
   error,
   onReload,
   onChange,
-  onSessionLost,
   onForget,
 }: {
   items: PendingValidation[] | null;
   error: string | null;
   onReload: () => void;
   onChange: (list: PendingValidation[]) => void;
-  onSessionLost: (e: unknown) => boolean;
   /** Après une décision : la fiche de ce membre gardée en mémoire (gestion des adhésions) est périmée. */
   onForget?: (uct: string) => void;
 }) {
@@ -156,7 +152,7 @@ export function PendingDocumentsTab({
         setRowError(({ [keyOf(v)]: _, ...rest }) => rest);
       }
     } catch (e) {
-      if (!onSessionLost(e)) {
+      if (!isSessionLost(e)) {
         const failed = list.find((v) => left.some((x) => keyOf(x) === keyOf(v)));
         if (failed) setRowError((x) => ({ ...x, [keyOf(failed)]: message(e) }));
       }

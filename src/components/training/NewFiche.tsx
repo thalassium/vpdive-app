@@ -9,6 +9,7 @@ import { Avatar } from '../Avatar';
 import { Dialog, DialogHeader } from '../Dialog';
 import { Spinner } from '../Spinner';
 import { MemberSearch } from '../dp/MemberSearch';
+import { isSessionLost } from '../../services/vpdive';
 
 const LEVELS: FicheLevel[] = ['N1', 'N2', 'N3', 'N4'];
 
@@ -20,7 +21,7 @@ const LEVELS: FicheLevel[] = ['N1', 'N2', 'N3', 'N4'];
  * l'élève, on choisit ici son compte VPDive. Le fichier chargé reste ouvert
  * d'une fiche à l'autre, chaque fiche reprise sort de la liste.
  */
-export function NewFiche({ onCreated, onClose, onSessionLost }: { onCreated: (id: string) => void; onClose: () => void; onSessionLost: (e: unknown) => boolean }) {
+export function NewFiche({ onCreated, onClose }: { onCreated: (id: string) => void; onClose: () => void }) {
   const titleId = useId();
   const file = useRef<HTMLInputElement>(null);
   const [sheets, setSheets] = useState<SheetFiche[] | null>(null);
@@ -65,7 +66,7 @@ export function NewFiche({ onCreated, onClose, onSessionLost }: { onCreated: (id
       setMember(null);
       setDone(member.name);
     } catch (e) {
-      if (!onSessionLost(e)) setError(message(e));
+      if (!isSessionLost(e)) setError(message(e));
     } finally {
       setBusy(false);
     }

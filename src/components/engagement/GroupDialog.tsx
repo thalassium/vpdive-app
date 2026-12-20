@@ -11,6 +11,7 @@ import { communityApi, type ClubEvent, type Person, type WorkGroup } from '../..
 import { formatRange } from '../../lib/calendarLinks';
 import { ymd } from '../../lib/dates';
 import { message } from '../../lib/errors';
+import { isSessionLost } from '../../services/vpdive';
 
 /**
  * Un projet : visuel, description, actions à venir, membres, fil de discussion.
@@ -27,7 +28,6 @@ export function GroupDialog({
   onEdit,
   onPropose,
   onOpenEvent,
-  onSessionLost,
 }: {
   group: WorkGroup;
   /** Version du visuel du thème du projet. */
@@ -40,7 +40,6 @@ export function GroupDialog({
   onEdit: () => void;
   onPropose: () => void;
   onOpenEvent: (e: ClubEvent) => void;
-  onSessionLost: (e: unknown) => boolean;
 }) {
   const titleId = useId();
   const { confirm, confirmDialog } = useConfirm();
@@ -60,7 +59,7 @@ export function GroupDialog({
       // Les actions validées, celles que j'ai proposées (en attente ou refusées), et pour un admin celles à valider.
       (r) => live && setEvents(r.events.filter((e) => e.groupId === group.id)),
       (e) => {
-        if (!live || onSessionLost(e)) return;
+        if (!live || isSessionLost(e)) return;
         setEvents([]);
         setError(message(e));
       },
@@ -68,7 +67,7 @@ export function GroupDialog({
     return () => {
       live = false;
     };
-  }, [group.id, me.uct, admin, onSessionLost]);
+  }, [group.id, me.uct, admin]);
 
   const run = async (body: Parameters<typeof communityApi.group>[0], close = false) => {
     setBusy(true);
@@ -77,7 +76,7 @@ export function GroupDialog({
       onGroups(await communityApi.group(body));
       if (close) onClose();
     } catch (e) {
-      if (!onSessionLost(e)) setError(message(e));
+      if (!isSessionLost(e)) setError(message(e));
     } finally {
       setBusy(false);
     }
@@ -197,7 +196,7 @@ export function GroupDialog({
           )}
         </section>
 
-        <Thread groupId={group.id} me={me} member={member} admin={admin} onSessionLost={onSessionLost} />
+        <Thread groupId={group.id} me={me} member={member} admin={admin} />
 
         {error && (
           <p role="alert" className="p-3 rounded-xl bg-danger-soft text-danger text-sm">

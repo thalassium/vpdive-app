@@ -30,7 +30,7 @@ const browserClock = {
   clearTimeout: (h: unknown) => window.clearTimeout(h as number | undefined),
 };
 
-function openSession(event: CalendarEvent, session: Session, client: string, sessionLost: (e: unknown) => boolean): OutingSession {
+function openSession(event: CalendarEvent, session: Session, client: string): OutingSession {
   const token = event.token;
   return createOutingSession({
     event,
@@ -45,7 +45,6 @@ function openSession(event: CalendarEvent, session: Session, client: string, ses
     drafts: { read: () => drafts.read(token), write: (d) => drafts.write(token, d), forget: () => drafts.forget(token) },
     clock: browserClock,
     visible: () => document.visibilityState === 'visible',
-    sessionLost,
   });
 }
 
@@ -53,13 +52,13 @@ function openSession(event: CalendarEvent, session: Session, client: string, ses
  * La session d'édition de la sortie choisie (une par sortie) : ouverte au choix,
  * quittée (ce qui reste part, la main est rendue) quand on en change ou ferme.
  */
-export function useOutingSession(event: CalendarEvent | null, session: Session, onSessionLost: (e: unknown) => boolean): OutingSession | null {
+export function useOutingSession(event: CalendarEvent | null, session: Session): OutingSession | null {
   const [client] = useState(editorClient);
   const [current, setCurrent] = useState<{ token: string | null; outing: OutingSession | null }>({ token: null, outing: null });
   const token = event?.token ?? null;
   let outing = current.outing;
   if (current.token !== token) {
-    outing = event && openSession(event, session, client, onSessionLost);
+    outing = event && openSession(event, session, client);
     setCurrent({ token, outing });
   }
 

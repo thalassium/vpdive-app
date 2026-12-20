@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { vpdive } from '../services/vpdive';
+import { vpdive, isSessionLost } from '../services/vpdive';
 import { messaging } from '../services/messaging';
 
 /**
@@ -7,16 +7,16 @@ import { messaging } from '../services/messaging';
  * toutes les minutes, et pas quand l'onglet est caché (pare-feu VPDive) : relue
  * dès le retour au premier plan.
  */
-export function useUnread(onSessionLost: (e: unknown) => boolean) {
+export function useUnread() {
   const [unread, setUnread] = useState(0);
 
   const refreshUnread = useCallback(() => {
     if (!vpdive.getSession()) return;
     // Session perdue pendant la relecture : retour à la connexion, pas une pastille à zéro en silence.
     messaging.unread().then(setUnread, (e) => {
-      if (!onSessionLost(e)) setUnread(0);
+      if (!isSessionLost(e)) setUnread(0);
     });
-  }, [onSessionLost]);
+  }, []);
 
   useEffect(() => {
     const tick = () => {

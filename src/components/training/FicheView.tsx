@@ -13,6 +13,7 @@ import { Spinner } from '../Spinner';
 import { MemberSheetButton } from '../member/MemberLink';
 import { EvalMark, SessionPill } from './marks';
 import { SessionEditor } from './SessionEditor';
+import { isSessionLost } from '../../services/vpdive';
 
 /**
  * La fiche de suivi d'un élève, comme l'onglet du classeur : ses séances (une
@@ -25,7 +26,6 @@ export function FicheView({
   today,
   onChanged,
   onGone,
-  onSessionLost,
 }: {
   id: string;
   /** AAAA-MM-JJ. */
@@ -34,7 +34,6 @@ export function FicheView({
   onChanged: () => void;
   /** La fiche n'existe plus (supprimée). */
   onGone: () => void;
-  onSessionLost: (e: unknown) => boolean;
 }) {
   const [fiche, setFiche] = useState<Fiche | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -49,11 +48,11 @@ export function FicheView({
       appApi.fiche(id).then(
 (r) => setFiche(r.fiche),
         (e: unknown) => {
-          if (onSessionLost(e)) return;
+          if (isSessionLost(e)) return;
           setLoadError(message(e));
         },
       ),
-    [id, onSessionLost],
+    [id],
   );
   useEffect(() => {
     void fetchFiche();
@@ -69,7 +68,7 @@ export function FicheView({
       if (!next) onGone();
       return next;
     } catch (e) {
-      if (!onSessionLost(e)) setError(message(e));
+      if (!isSessionLost(e)) setError(message(e));
       return false;
     }
   };

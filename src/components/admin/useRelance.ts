@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { vpdive, isUnavailable } from '../../services/vpdive';
+import { vpdive, isSessionLost, isUnavailable } from '../../services/vpdive';
 import { ymd, shortDay } from '../../lib/dates';
 import { appApi, type IgnoredDocs } from '../../services/appApi';
 import type { DocsStatus } from '../../lib/docsCheck';
@@ -17,7 +17,7 @@ const MAX_FAILURES = 3;
  * l'un après l'autre (la file du transport espace les appels). Rien n'est lu avant
  * la première ouverture de l'onglet (`open`).
  */
-export function useRelance(me: Me, onSessionLost: (e: unknown) => boolean) {
+export function useRelance(me: Me) {
   /** La relance ne lit VPDive qu'une fois son onglet ouvert. */
   const [relanceOpened, setRelanceOpened] = useState(false);
   const [outings, setOutings] = useState<Outing[] | null>(null);
@@ -36,7 +36,7 @@ export function useRelance(me: Me, onSessionLost: (e: unknown) => boolean) {
     appApi.docsIgnored().then(
       (list) => live && setIgnored(list),
       (e) => {
-        if (!live || onSessionLost(e)) return;
+        if (!live || isSessionLost(e)) return;
         setIgnored({});
         setIgnoreError(`Liste des membres ignorés illisible : ${message(e)}`);
       },
@@ -44,7 +44,7 @@ export function useRelance(me: Me, onSessionLost: (e: unknown) => boolean) {
     return () => {
       live = false;
     };
-  }, [onSessionLost]);
+  }, []);
   const setIgnore = async (row: { uct: string; name: string }, ignore: boolean) => {
     if (!row.uct) return;
     const before = ignored ?? {};
@@ -61,7 +61,7 @@ export function useRelance(me: Me, onSessionLost: (e: unknown) => boolean) {
     try {
       setIgnored(await appApi.setDocsIgnored(row.uct, row.name, ignore));
     } catch (e) {
-      if (onSessionLost(e)) return;
+      if (isSessionLost(e)) return;
       setIgnored(before);
       setIgnoreError(message(e));
     }
@@ -71,10 +71,6 @@ export function useRelance(me: Me, onSessionLost: (e: unknown) => boolean) {
 
   // Chaque chargement porte un numéro ; « Arrêter », un nouveau chargement ou la fermeture l'invalident.
   const run = useRef(0);
-  const lost = useRef(onSessionLost);
-  useEffect(() => {
-    lost.current = onSessionLost;
-  }, [onSessionLost]);
 
   const checkStatuses = useCallback(async (list: Outing[], id: number) => {
     const ucts = [...new Set(list.flatMap((o) => o.roster.filter((e) => !e.waitingList && e.uct).map((e) => e.uct!)))];
@@ -101,7 +97,7 @@ export function useRelance(me: Me, onSessionLost: (e: unknown) => boolean) {
         setStatuses((prev) => ({ ...prev, [uct]: status }));
         failures = 0;
       } catch (e) {
-        if (lost.current(e)) {
+        if (isSessionLost(e)) {
           run.current++;
           return;
         }
@@ -145,7 +141,7 @@ export function useRelance(me: Me, onSessionLost: (e: unknown) => boolean) {
           list.push({ token: ev.token, title: ev.title, date, roster });
           setOutings([...list]);
         } catch (e) {
-          if (lost.current(e)) {
+          if (isSessionLost(e)) {
             run.current++;
             return;
           }
@@ -159,7 +155,7 @@ export function useRelance(me: Me, onSessionLost: (e: unknown) => boolean) {
       setOutings([...list]);
       await checkStatuses(list, id);
     } catch (e) {
-      if (lost.current(e) || run.current !== id) return;
+      if (isSessionLost(e) || run.current !== id) return;
       setError(message(e));
       setPhase('error');
     }

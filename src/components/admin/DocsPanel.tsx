@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { FileText } from 'lucide-react';
 import { Tab as TabItem, TabList, TabPanel } from '../Tabs';
 import { useConfirm } from '../../hooks/useConfirm';
-import { vpdive, type PendingValidation } from '../../services/vpdive';
+import { vpdive, isSessionLost, type PendingValidation } from '../../services/vpdive';
 import { appApi, type RegistrationRequest } from '../../services/appApi';
 import { MembershipTab, type MembershipStep } from './MembershipTab';
 import { PendingDocumentsTab, RegistrationRequestsTab } from './PendingTabs';
@@ -31,7 +31,6 @@ const STEPS: [MembershipStep | 'todo', string][] = [
 interface Props {
   me: Me;
   onClose: () => void;
-  onSessionLost: (e: unknown) => boolean;
 }
 
 /**
@@ -43,7 +42,7 @@ interface Props {
  * (la file du transport espace les appels), et les fiches membres sont gardées
  * 6 h dans la session.
  */
-export function DocsPanel({ me, onClose, onSessionLost }: Props) {
+export function DocsPanel({ me, onClose }: Props) {
   /**
    * À traiter d'abord : membres à valider, documents en attente (tant qu'ils ne
    * sont pas validés, les vérifications les voient manquants). Puis les
@@ -62,11 +61,11 @@ export function DocsPanel({ me, onClose, onSessionLost }: Props) {
   const [pendingDocs, setPendingDocs] = useState<PendingValidation[] | null>(null);
   const [docsError, setDocsError] = useState<string | null>(null);
   const fetchRequests = useCallback(() => {
-    appApi.registrationRequests().then(setRequests, (e) => onSessionLost(e) || setRequestsError(message(e)));
-  }, [onSessionLost]);
+    appApi.registrationRequests().then(setRequests, (e) => isSessionLost(e) || setRequestsError(message(e)));
+  }, []);
   const fetchPendingDocs = useCallback(() => {
-    vpdive.pendingValidations().then(setPendingDocs, (e) => onSessionLost(e) || setDocsError(message(e)));
-  }, [onSessionLost]);
+    vpdive.pendingValidations().then(setPendingDocs, (e) => isSessionLost(e) || setDocsError(message(e)));
+  }, []);
   /** « Réessayer » : la liste repasse en lecture, puis est relue. */
   const loadRequests = () => {
     setRequestsError(null);
@@ -94,7 +93,7 @@ export function DocsPanel({ me, onClose, onSessionLost }: Props) {
    */
   const [stepsOpened, setStepsOpened] = useState(false);
   if (isStep && !stepsOpened) setStepsOpened(true);
-  const relance = useRelance(me, onSessionLost);
+  const relance = useRelance(me);
 
   // Échap et le bouton Retour (la fenêtre <Dialog>, plus bas) ferment la relance si elle est ouverte (jamais
   // en plein envoi), sinon le panneau (jamais en pleine écriture dans VPDive).
@@ -192,7 +191,7 @@ export function DocsPanel({ me, onClose, onSessionLost }: Props) {
               <SectionTitle className="mb-3" count={requests && requests.length > 0 ? requests.length : undefined}>
                 Membres à valider
               </SectionTitle>
-              <RegistrationRequestsTab requests={requests} error={requestsError} onReload={loadRequests} onChange={setRequests} onSessionLost={onSessionLost} />
+              <RegistrationRequestsTab requests={requests} error={requestsError} onReload={loadRequests} onChange={setRequests} />
             </section>
             <section>
               <SectionTitle className="mb-3" count={pendingDocs && pendingDocs.length > 0 ? pendingDocs.length : undefined}>
@@ -203,7 +202,6 @@ export function DocsPanel({ me, onClose, onSessionLost }: Props) {
                 error={docsError}
                 onReload={loadPendingDocs}
                 onChange={setPendingDocs}
-                onSessionLost={onSessionLost}
                 onForget={(uct) => forgetMember.current?.(uct)}
               />
             </section>
@@ -215,7 +213,6 @@ export function DocsPanel({ me, onClose, onSessionLost }: Props) {
             <MembershipTab
               step={isStep ? (tab as MembershipStep) : 'diagnostic'}
               onCounts={setStepCounts}
-              onSessionLost={onSessionLost}
               onWriting={(busy) => {
                 membershipBusy.current = busy;
               }}
@@ -237,7 +234,6 @@ export function DocsPanel({ me, onClose, onSessionLost }: Props) {
             me={me}
             onClose={() => relance.setReminder(null)}
             onBusy={relance.setReminderSending}
-            onSessionLost={onSessionLost}
           />
         )}
       </Dialog>

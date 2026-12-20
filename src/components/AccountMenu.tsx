@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ChevronDown, Eye, LogOut, UserRound } from 'lucide-react';
 import { Avatar } from './Avatar';
-import { vpdive, type MemberMatch } from '../services/vpdive';
+import { vpdive, isSessionLost, type MemberMatch } from '../services/vpdive';
 import { appApi, type AppRole } from '../services/appApi';
 import { normalizeName, rankByName } from '../lib/fuzzy';
 import { ROLE_LABEL } from '../lib/roleLabels';
@@ -27,7 +27,6 @@ interface Props {
   onProfile: () => void;
   onViewAs: (pick: ViewAsPick) => void;
   onLogout: () => void;
-  onSessionLost: (e: unknown) => boolean;
 }
 
 /**
@@ -39,7 +38,7 @@ interface Props {
  * déplacer, Échap pour refermer (le focus revient au bouton), Tab pour sortir.
  * L'en-tête (nom, adresse, rôle) est hors du role="menu", qui ne contient que ses éléments.
  */
-export function AccountMenu({ name, email, picture, role, onProfile, onViewAs, onLogout, onSessionLost }: Props) {
+export function AccountMenu({ name, email, picture, role, onProfile, onViewAs, onLogout }: Props) {
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<'main' | 'viewAs'>('main');
   const box = useRef<HTMLDivElement>(null);
@@ -147,7 +146,6 @@ export function AccountMenu({ name, email, picture, role, onProfile, onViewAs, o
                 onViewAs(pick);
               }}
               onSheet={close}
-              onSessionLost={onSessionLost}
             />
           )}
         </div>
@@ -177,7 +175,6 @@ export function ViewAsPicker({
   titleId: givenTitleId,
   onPick,
   onSheet,
-  onSessionLost,
 }: {
   onBack: () => void;
   backLabel?: string;
@@ -185,7 +182,6 @@ export function ViewAsPicker({
   titleId?: string;
   onPick: (p: ViewAsPick) => void;
   onSheet: () => void;
-  onSessionLost: (e: unknown) => boolean;
 }) {
   const [members, setMembers] = useState<MemberMatch[] | null>(null);
   const [roles, setRoles] = useState<Map<string, AppRole>>(new Map());
@@ -202,12 +198,12 @@ export function ViewAsPicker({
         setRoles(new Map(entries.map((e) => [e.uct, e.role])));
         setMembers(list);
       },
-      (e) => !cancelled && !onSessionLost(e) && setError(message(e)),
+      (e) => !cancelled && !isSessionLost(e) && setError(message(e)),
     );
     return () => {
       cancelled = true;
     };
-  }, [onSessionLost]);
+  }, []);
 
   const shown = useMemo(() => {
     const q = query.trim();

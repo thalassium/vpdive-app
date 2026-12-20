@@ -6,6 +6,7 @@ import { bulkReminderText, reminderText, seasonOfOuting } from '../../lib/docsCh
 import { message } from '../../lib/errors';
 import { plural, type Me, type Row } from './relance';
 import { MemberSheetButton } from '../member/MemberLink';
+import { isSessionLost } from '../../services/vpdive';
 
 /**
  * Relancer un membre (ou une sélection) : le message, prérempli d'après ses
@@ -18,14 +19,12 @@ export function ReminderSheet({
   me,
   onClose,
   onBusy,
-  onSessionLost,
 }: {
   rows: Row[];
   bulk: boolean;
   me: Me;
   onClose: () => void;
   onBusy: (busy: boolean) => void;
-  onSessionLost: (e: unknown) => boolean;
 }) {
   const first = rows[0]!;
   const next = first.concerns[0]!;
@@ -67,7 +66,7 @@ export function ReminderSheet({
           await messaging.writeTo(r.uct, text);
           sent++;
         } catch (e) {
-          if (onSessionLost(e)) return;
+          if (isSessionLost(e)) return;
           errors.push(`${r.name} : ${message(e)}`);
         }
       }

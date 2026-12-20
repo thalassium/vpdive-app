@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { vpdive, type CalendarEvent } from '../services/vpdive';
+import { vpdive, isSessionLost, type CalendarEvent } from '../services/vpdive';
 import { gridRange } from '../lib/agenda';
 import { ymd } from '../lib/dates';
 import { message } from '../lib/errors';
@@ -7,7 +7,7 @@ import { message } from '../lib/errors';
 const thisMonth = () => new Date(new Date().getFullYear(), new Date().getMonth(), 1);
 
 /** L'agenda du mois affiché : sorties lues sur VPDive à chaque changement de mois. */
-export function useAgenda(onSessionLost: (e: unknown) => boolean) {
+export function useAgenda() {
   const [month, setMonth] = useState<Date>(thisMonth);
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   /** Période dont `events` vient vraiment (AAAA-MM-JJ) : null tant que rien n'est lu. */
@@ -30,7 +30,7 @@ export function useAgenda(onSessionLost: (e: unknown) => boolean) {
           setLoadedRange([ymd(start), ymd(end)]);
         }
       } catch (e) {
-        if (id !== loadId.current || onSessionLost(e)) return;
+        if (id !== loadId.current || isSessionLost(e)) return;
         setEvents([]);
         setLoadedRange(null);
         setError(message(e));
@@ -38,7 +38,7 @@ export function useAgenda(onSessionLost: (e: unknown) => boolean) {
         if (id === loadId.current) setIsLoading(false);
       }
     },
-    [month, onSessionLost],
+    [month],
   );
 
   useEffect(() => {

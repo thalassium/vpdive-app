@@ -1,6 +1,6 @@
-import { useCallback, useState } from 'react';
-import { vpdive, isSessionLost, type Session } from '../services/vpdive';
-import { PERSIST_PREFIX } from '../services/vpdive/transport';
+import { useCallback, useEffect, useState } from 'react';
+import { vpdive, type Session } from '../services/vpdive';
+import { PERSIST_PREFIX, sessionWatch } from '../services/vpdive/transport';
 import { appApi } from '../services/appApi';
 
 /** Caches de session de l'appli (documents, adhésions, libellés, météo, sorties DP, lectures VPDive) : effacés à la déconnexion, le téléphone peut être partagé. */
@@ -37,14 +37,10 @@ export function useSessionState() {
    */
   const [lost, setLost] = useState<string | null>(null);
 
-  /** À appeler sur toute erreur : true si c'était une session perdue (la reconnexion s'ouvre). */
-  const onSessionLost = useCallback((e: unknown) => {
-    if (isSessionLost(e)) {
-      setLost(e.message);
-      return true;
-    }
-    return false;
-  }, []);
+  // Les clients réseau signalent la perte (SessionWatch) : la reconnexion s'ouvre, une fois.
+  // Seulement connecté : un appel qui échoue après « Se déconnecter » n'ouvre rien.
+  const signedIn = session !== null;
+  useEffect(() => (signedIn ? sessionWatch.watch((e) => setLost(e.message)) : undefined), [signedIn]);
 
   const logout = useCallback(async () => {
     // D'abord le serveur de l'appli (il lui faut encore la session VPDive), puis VPDive, puis le local.
@@ -58,9 +54,11 @@ export function useSessionState() {
   /** Reconnecté : même membre, l'écran continue avec la nouvelle session ; autre membre, tout repart de zéro. */
   const reconnected = (s: Session) => {
     if (session && session.userId !== s.userId) clearSessionCaches();
+    // Même si VPDive rend le même jeton (perte signalée par le serveur de l'appli).
+    sessionWatch.restored();
     setLost(null);
     setSession(s);
   };
 
-  return { session, setSession, lost, onSessionLost, logout, reconnected };
+  return { session, setSession, lost, logout, reconnected };
 }

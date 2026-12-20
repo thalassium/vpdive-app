@@ -5,12 +5,13 @@ import { GabianLoader } from '../Gabian';
 import { useConfirm } from '../../hooks/useConfirm';
 import { communityApi, icalUrl } from '../../services/communityApi';
 import { message } from '../../lib/errors';
+import { isSessionLost } from '../../services/vpdive';
 
 /**
  * Abonnement à « Mes événements » depuis Google Agenda ou l'iPhone : une adresse
  * .ics personnelle et secrète, relue par l'agenda du téléphone toutes les quelques heures.
  */
-export function SubscribeDialog({ onClose, onSessionLost }: { onClose: () => void; onSessionLost: (e: unknown) => boolean }) {
+export function SubscribeDialog({ onClose }: { onClose: () => void }) {
   const titleId = useId();
   const { confirm, confirmDialog } = useConfirm();
   const [token, setToken] = useState<string | null>(null);
@@ -21,12 +22,12 @@ export function SubscribeDialog({ onClose, onSessionLost }: { onClose: () => voi
     let live = true;
     communityApi.icalToken().then(
       (t) => live && setToken(t),
-      (e) => live && !onSessionLost(e) && setError(message(e)),
+      (e) => live && !isSessionLost(e) && setError(message(e)),
     );
     return () => {
       live = false;
     };
-  }, [onSessionLost]);
+  }, []);
 
   const url = token ? icalUrl(token) : '';
   const webcal = url.replace(/^https?:/, 'webcal:');
@@ -53,7 +54,7 @@ export function SubscribeDialog({ onClose, onSessionLost }: { onClose: () => voi
     try {
       setToken(await communityApi.resetIcal());
     } catch (e) {
-      if (!onSessionLost(e)) setError(message(e));
+      if (!isSessionLost(e)) setError(message(e));
     }
   };
 

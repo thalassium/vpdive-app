@@ -54,6 +54,44 @@ export class SessionExpiredError extends VpDiveError {
   }
 }
 
+/**
+ * Perte de session : les clients réseau (ce transport, services/appApi) la signalent ici, et
+ * un seul abonné (l'appli) ouvre la reconnexion. Les écrans n'ont plus qu'à se taire
+ * (isSessionLost). Une fois par session : les appels en vol qui échouent ensuite ne la
+ * signalent pas de nouveau ; une perte survenue avant l'abonnement lui est remise.
+ */
+export class SessionWatch {
+  private listener: ((e: SessionExpiredError) => void) | null = null;
+  private pending: SessionExpiredError | null = null;
+
+  /** L'erreur à lever : la première depuis la dernière connexion est signalée à l'abonné. */
+  expired(): SessionExpiredError {
+    const e = new SessionExpiredError();
+    if (!this.pending) {
+      this.pending = e;
+      this.listener?.(e);
+    }
+    return e;
+  }
+
+  /** L'abonné unique ; renvoie de quoi se désabonner. */
+  watch(listener: (e: SessionExpiredError) => void): () => void {
+    this.listener = listener;
+    if (this.pending) listener(this.pending);
+    return () => {
+      if (this.listener === listener) this.listener = null;
+    };
+  }
+
+  /** Nouvelle session : la prochaine perte se signale de nouveau. */
+  restored() {
+    this.pending = null;
+  }
+}
+
+/** La perte de session de l'appli, pour tous ses clients réseau. */
+export const sessionWatch = new SessionWatch();
+
 /** Réponse non JSON du pare-feu devant VPDive (403, 429, 5xx). */
 export const FIREWALL_MESSAGE = 'VPDive refuse temporairement la demande (pare-feu). Réessayez dans une minute.';
 const NETWORK_MESSAGE = 'Impossible de joindre VPDive. Vérifiez votre connexion internet.';
@@ -177,7 +215,7 @@ export class Transport {
   private generation = 0;
 
   constructor(
-    private readonly hooks: { auth: () => Auth | null; onUnauthorized: () => void },
+    private readonly hooks: { auth: () => Auth | null; onUnauthorized: () => void; watch: SessionWatch },
     deps: Partial<Deps> = {},
   ) {
     this.deps = {
@@ -209,7 +247,7 @@ export class Transport {
 
     const auth = o.auth ?? true;
     const session = auth ? this.hooks.auth() : null;
-    if (auth && !session) return Promise.reject(new SessionExpiredError());
+    if (auth && !session) return Promise.reject(this.hooks.watch.expired());
     const who = session?.token ?? o.headers?.Authorization ?? '';
     const key = `${who}|${method}|${path}|${o.body === undefined ? '' : JSON.stringify(o.body)}`;
     const ttl = o.ttl ?? 0;
@@ -386,7 +424,7 @@ export class Transport {
 
     if (auth) {
       const s = this.hooks.auth();
-      if (!s) throw new SessionExpiredError();
+      if (!s) throw this.hooks.watch.expired();
       headers.Authorization = `Bearer ${s.token}`;
       headers.userClubTraceability = s.traceability;
     }
@@ -423,7 +461,7 @@ export class Transport {
 
     if (status === 401 && auth) {
       this.hooks.onUnauthorized();
-      throw new SessionExpiredError();
+      throw this.hooks.watch.expired();
     }
 
     // Page HTML (ou vide) au lieu du JSON de VPDive, en 403, 429 ou 5xx : c'est le pare-feu

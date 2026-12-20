@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { BarChart3, FileDown, RefreshCw } from 'lucide-react';
-import { vpdive, type CalendarEvent, type RosterEntry } from '../../services/vpdive';
+import { vpdive, isSessionLost, type CalendarEvent, type RosterEntry } from '../../services/vpdive';
 import { appApi } from '../../services/appApi';
 import { computeStats, countedEvents, dateFr, isDiveActivity, monthSeries, monthShort, presetRange, seasonPresetLabel, type PresetId, type StatEvent, type StatPerson, type StatStaff, type Stats } from '../../lib/stats';
 import { Avatar } from '../Avatar';
@@ -43,7 +43,7 @@ const rosterCache = sessionCache(CACHE_PREFIX, Infinity, (v): v is Cached => isR
   storage: () => localStorage,
 });
 
-export function StatsPanel({ onClose, onSessionLost }: { onClose: () => void; onSessionLost: (e: unknown) => boolean }) {
+export function StatsPanel({ onClose }: { onClose: () => void }) {
   const lastYear = new Date().getFullYear() - 1;
   const [preset, setPreset] = useState<Preset>('season');
   const [custom, setCustom] = useState(() => presetRange('season', new Date()));
@@ -84,7 +84,7 @@ export function StatsPanel({ onClose, onSessionLost }: { onClose: () => void; on
             setRosters((r) => ({ ...r, [e.token]: rows }));
             setStaff((r) => ({ ...r, [e.token]: crew }));
           } catch (err) {
-            if (onSessionLost(err) || id !== run.current) return;
+            if (isSessionLost(err) || id !== run.current) return;
             setError(`Lecture interrompue : ${message(err)}`);
             setStopped(true);
             return;
@@ -94,7 +94,7 @@ export function StatsPanel({ onClose, onSessionLost }: { onClose: () => void; on
       }
       if (id === run.current) setProgress(null);
     },
-    [onSessionLost],
+    [],
   );
 
   /** Tout repart de zéro : nouvelle période, ou « Réessayer ». */
@@ -136,14 +136,15 @@ export function StatsPanel({ onClose, onSessionLost }: { onClose: () => void; on
             // Membre ajouté dans l'appli : son identifiant est « uct:<jeton d'adhésion> » (lib/outing.ts).
             setAppMembers(Object.fromEntries(Object.entries(members).map(([k, list]) => [k, list.map((m) => ({ ...m, ...(m.id.startsWith('uct:') ? { uct: m.id.slice(4) } : {}), roles: [] }))])));
           })
-          .catch((e) => onSessionLost(e));
+          // Sans réponse (session expirée comprise) : les rôles de l'appli manquent, rien d'autre.
+          .catch(() => {});
         return readRosters(list, id);
       })
       .catch((e: unknown) => {
-        if (id !== run.current || onSessionLost(e)) return;
+        if (id !== run.current || isSessionLost(e)) return;
         setError(message(e));
       });
-  }, [range.from, range.to, readRosters, onSessionLost]);
+  }, [range.from, range.to, readRosters]);
   /** « Réessayer » (agenda illisible) : tout repart de zéro et se relit. */
   const load = () => {
     resetStats();

@@ -24,7 +24,7 @@ import {
   type OutingDoc,
 } from './outing';
 import { message } from './errors';
-import type { CalendarEvent, RosterEntry } from '../services/vpdive';
+import { isSessionLost, type CalendarEvent, type RosterEntry } from '../services/vpdive';
 import type { OutingLock } from '../services/appApi';
 
 export type SaveState = 'saved' | 'pending' | 'saving' | 'error' | 'conflict';
@@ -133,8 +133,6 @@ export interface OutingSessionDeps {
   clock: Clock;
   /** L'onglet est visible : la main ne se renouvelle et la fiche ne se relit qu'alors. */
   visible(): boolean;
-  /** Session VPDive expirée : traitée par l'appli (true), rien d'autre à faire ici. */
-  sessionLost(e: unknown): boolean;
 }
 
 type LeaseResult = 'ok' | 'taken' | 'failed';
@@ -231,7 +229,8 @@ export function createOutingSession(deps: OutingSessionDeps): OutingSession {
       }
       set({ doc: v.doc, roster: res.roster, lock: res.lock, saveState: 'saved', departed: { gone: v.gone, waitlisted: v.waitlisted }, draftOffer, loads: s.loads + 1 });
     } catch (e) {
-      if (deps.sessionLost(e)) return;
+      // Session expirée : l'appli ouvre la reconnexion (services/vpdive/transport, SessionWatch).
+      if (isSessionLost(e)) return;
       set({ loadError: message(e) });
     }
   };
@@ -247,9 +246,8 @@ export function createOutingSession(deps: OutingSessionDeps): OutingSession {
       rev = res.doc?.rev ?? 0;
       baseDoc = v.doc;
       set({ doc: v.doc });
-    } catch (e) {
-      // Réseau : on relira au prochain tour.
-      deps.sessionLost(e);
+    } catch {
+      // Réseau ou session expirée : on relira au prochain tour.
     }
   };
 
@@ -274,7 +272,7 @@ export function createOutingSession(deps: OutingSessionDeps): OutingSession {
         set({ lock: res.lock });
         return 'ok';
       } catch (e) {
-        if (deps.sessionLost(e)) return 'failed';
+        if (isSessionLost(e)) return 'failed';
         if (httpError(e, 423)) {
           set({ lock: bodyOf(e)?.lock ?? null });
           return 'taken';
@@ -311,7 +309,7 @@ export function createOutingSession(deps: OutingSessionDeps): OutingSession {
           saveState: unchanged ? 'saved' : 'pending',
         });
       } catch (e) {
-        if (deps.sessionLost(e)) return set({ saveState: 'error' });
+        if (isSessionLost(e)) return set({ saveState: 'error' });
         const body = bodyOf(e);
         if (httpError(e, 409)) set({ conflict: body?.doc ?? null, saveState: 'conflict' });
         else if (httpError(e, 423)) {
@@ -337,7 +335,7 @@ export function createOutingSession(deps: OutingSessionDeps): OutingSession {
       // Quelqu'un a enregistré pendant que l'onglet était caché : on recharge sa version.
       if ((res.rev ?? 0) !== rev && s.saveState === 'saved') void refresh();
     } catch (e) {
-      if (deps.sessionLost(e)) return;
+      if (isSessionLost(e)) return;
       if (!httpError(e, 423)) return;
       set({ lock: bodyOf(e)?.lock ?? null });
       if (s.saveState === 'saved') {

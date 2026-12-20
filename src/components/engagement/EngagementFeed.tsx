@@ -4,6 +4,7 @@ import { communityApi, type ClubEvent, type Person, type ThreadMessage, type Wor
 import { formatRange } from '../../lib/calendarLinks';
 import { ymd } from '../../lib/dates';
 import { message } from '../../lib/errors';
+import { isSessionLost } from '../../services/vpdive';
 
 const EVENTS_SHOWN = 4;
 const CHATS_SHOWN = 3;
@@ -19,7 +20,6 @@ export function EngagementFeed({
   clubChanges,
   onOpenEvent,
   onOpenGroup,
-  onSessionLost,
 }: {
   me: Person;
   admin: boolean;
@@ -27,7 +27,6 @@ export function EngagementFeed({
   clubChanges: number;
   onOpenEvent: (e: ClubEvent) => void;
   onOpenGroup: (g: WorkGroup) => void;
-  onSessionLost: (e: unknown) => boolean;
 }) {
   const [events, setEvents] = useState<ClubEvent[] | null>(null);
   const [eventsError, setEventsError] = useState<string | null>(null);
@@ -43,12 +42,12 @@ export function EngagementFeed({
     communityApi.events(today, ymd(new Date(from.getFullYear(), from.getMonth() + 6, from.getDate()))).then(
       // Le serveur ne rend déjà que ce que l'appelant peut voir ; un admin reçoit aussi les anciennes demandes en attente.
       (r) => live && setEvents(r.events.filter((e) => e.end.slice(0, 10) >= today).slice(0, EVENTS_SHOWN)),
-      (e) => live && !onSessionLost(e) && setEventsError(message(e)),
+      (e) => live && !isSessionLost(e) && setEventsError(message(e)),
     );
     return () => {
       live = false;
     };
-  }, [clubChanges, onSessionLost]);
+  }, [clubChanges]);
 
   useEffect(() => {
     let live = true;
@@ -56,12 +55,12 @@ export function EngagementFeed({
     const list = mineKey ? mineKey.split(',') : [];
     Promise.all(list.map((id) => communityApi.thread(id).then((messages) => ({ id, last: messages[messages.length - 1] })))).then(
       (threads) => live && setChats(threads.flatMap((t) => (t.last ? [{ id: t.id, last: t.last }] : [])).sort((a, b) => b.last.at.localeCompare(a.last.at))),
-      (e) => live && !onSessionLost(e) && setChatsError(message(e)),
+      (e) => live && !isSessionLost(e) && setChatsError(message(e)),
     );
     return () => {
       live = false;
     };
-  }, [mineKey, onSessionLost]);
+  }, [mineKey]);
 
   const shown = chats && chats.flatMap(({ id, last }) => groups?.filter((g) => g.id === id).map((group) => ({ group, last })) ?? []).slice(0, CHATS_SHOWN);
   const authorOf = (m: ThreadMessage) => (m.by.uct === me.uct ? 'Vous' : m.by.name.split(' ')[0]);

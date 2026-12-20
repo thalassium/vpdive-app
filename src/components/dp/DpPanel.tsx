@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, ArrowLeft, Check, ChevronRight, ClipboardList, HandHelping, Lock, Plus, RefreshCw, Trash2, Users, X } from 'lucide-react';
-import { vpdive, SessionExpiredError, type CalendarEvent, type MemberMatch, type Session } from '../../services/vpdive';
+import { vpdive, isSessionLost, SessionExpiredError, type CalendarEvent, type MemberMatch, type Session } from '../../services/vpdive';
 import { ymd, MONTHS, MONTHS_SHORT, weekdayShort } from '../../lib/dates';
 import { dpWindow } from '../../services/dpEvents';
 import type { AppRole } from '../../services/appApi';
@@ -42,7 +42,6 @@ interface Props {
   /** Opened from an outing's sheet: go straight to it. */
   initialEvent?: CalendarEvent | null;
   onClose: () => void;
-  onSessionLost: (e: unknown) => boolean;
 }
 
 /**
@@ -51,12 +50,12 @@ interface Props {
  * et les bénévoles de la journée.
  * Admins : toutes les sorties. DP : celles où VPDive l'inscrit « Directeur de plongée ».
  */
-export function DpPanel({ session, role, dpEvents, initialEvent, onClose, onSessionLost }: Props) {
+export function DpPanel({ session, role, dpEvents, initialEvent, onClose }: Props) {
   const [events, setEvents] = useState<CalendarEvent[] | null>(null);
   const [listError, setListError] = useState<string | null>(null);
   const [selected, setSelected] = useState<CalendarEvent | null>(initialEvent ?? null);
   /** La sortie ouverte : ce qui reste s'enregistre en la quittant. */
-  const outing = useOutingSession(selected, session, onSessionLost);
+  const outing = useOutingSession(selected, session);
   /** La prochaine sortie a déjà été ouverte d'office (pas à chaque relecture de la liste). */
   const autoOpened = useRef(false);
 
@@ -80,11 +79,11 @@ export function DpPanel({ session, role, dpEvents, initialEvent, onClose, onSess
         if (next) setSelected((current) => current ?? next);
       },
       (e: unknown) => {
-        if (onSessionLost(e)) return;
+        if (isSessionLost(e)) return;
         setListError(message(e));
       },
     );
-  }, [role, dpEvents, onSessionLost]);
+  }, [role, dpEvents]);
   /** « Réessayer » : l'erreur s'efface, la liste est relue. */
   const loadList = () => {
     setListError(null);

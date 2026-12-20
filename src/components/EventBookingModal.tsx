@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Check, CheckCircle2, AlertCircle, Calendar as CalendarIcon, ExternalLink, RefreshCw, MapPin, Clock, Pencil, Users, Wind } from 'lucide-react';
-import { vpdive, type CalendarEvent, type EventDetail, type MaterialOption, type RoleOption } from '../services/vpdive';
+import { vpdive, isSessionLost, type CalendarEvent, type EventDetail, type MaterialOption, type RoleOption } from '../services/vpdive';
 import { BuddyField } from './BuddyField';
 import { useConfirm } from '../hooks/useConfirm';
 import { GabianLoader } from './Gabian';
@@ -40,14 +40,13 @@ interface Props {
   /** Called after a successful booking or cancellation so the agenda refreshes. */
   onChanged: () => void;
   /** Returns true when the error was an expired session (the app then shows the login page). */
-  onSessionLost: (e: unknown) => boolean;
   /** Admin mode only: opens the palanquées screen for this outing. */
   onOpenPalanquees?: () => void;
 }
 
 type Status = { kind: 'idle' } | { kind: 'success'; text: string } | { kind: 'error'; text: string };
 
-export function EventBookingModal({ event, onClose, onChanged, onSessionLost, onOpenPalanquees }: Props) {
+export function EventBookingModal({ event, onClose, onChanged, onOpenPalanquees }: Props) {
   const [detail, setDetail] = useState<EventDetail | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   /** Prévisions de Pointe Rouge (le port), comme l'agenda : un bonus, absent si Open-Meteo ne répond pas. */
@@ -132,7 +131,7 @@ export function EventBookingModal({ event, onClose, onChanged, onSessionLost, on
       if (roles.instructor && !labelsAsked.current) {
         labelsAsked.current = true;
         vpdive.myAptitudeLabels().then(setLabels, (e) => {
-          if (!onSessionLost(e)) setLabels(null);
+          if (!isSessionLost(e)) setLabels(null);
         });
       }
       setGear({});
@@ -147,10 +146,10 @@ export function EventBookingModal({ event, onClose, onChanged, onSessionLost, on
       .fetchEventDetail(event.token, { priority: 'high' })
       .then(fill)
       .catch((e: unknown) => {
-        if (id !== loadRequest.current || onSessionLost(e)) return;
+        if (id !== loadRequest.current || isSessionLost(e)) return;
         setLoadError(message(e, 'Impossible de charger la sortie.'));
       });
-  }, [event.token, onSessionLost]);
+  }, [event.token]);
   /** Reload (retry, after booking): back to the loading state, then read again. */
   const load = useCallback(async () => {
     setLoadError(null);
@@ -273,7 +272,7 @@ export function EventBookingModal({ event, onClose, onChanged, onSessionLost, on
           setStatus((s) => (s.kind === 'error' && s.text.startsWith(PRICE_ERROR) ? { kind: 'idle' } : s));
         },
         (e) => {
-          if (onSessionLost(e)) return;
+          if (isSessionLost(e)) return;
           quotedKey.current = null;
           if (id === priceRequest.current) {
             setStatus({ kind: 'error', text: `${PRICE_ERROR} : ${message(e)}` });
@@ -283,7 +282,7 @@ export function EventBookingModal({ event, onClose, onChanged, onSessionLost, on
       .finally(() => {
         if (id === priceRequest.current) setPricesLoading(false);
       });
-  }, [detail, showForm, roleRequired, roleKeyToSend, onSessionLost, priceAttempt]);
+  }, [detail, showForm, roleRequired, roleKeyToSend, priceAttempt]);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -319,7 +318,7 @@ export function EventBookingModal({ event, onClose, onChanged, onSessionLost, on
       onChanged();
       await load(); // show the registered state as VPDive now reports it
     } catch (err) {
-      if (onSessionLost(err)) return;
+      if (isSessionLost(err)) return;
       setStatus({ kind: 'error', text: message(err, editing ? 'Modification impossible.' : 'Inscription impossible.') });
     } finally {
       setBusy(false);
@@ -338,7 +337,7 @@ export function EventBookingModal({ event, onClose, onChanged, onSessionLost, on
       onChanged();
       await load();
     } catch (err) {
-      if (onSessionLost(err)) return;
+      if (isSessionLost(err)) return;
       setStatus({ kind: 'error', text: message(err, 'Désinscription impossible.') });
     } finally {
       setBusy(false);
@@ -625,7 +624,7 @@ export function EventBookingModal({ event, onClose, onChanged, onSessionLost, on
                           </select>
                         </div>
                       )}
-                      {asks.buddy && <BuddyField value={buddy} onChange={setBuddy} onSessionLost={onSessionLost} />}
+                      {asks.buddy && <BuddyField value={buddy} onChange={setBuddy} />}
                       <div>
                         <label htmlFor="comment" className="label block mb-1.5">
                           Message pour le club / le DP <span className="font-normal text-muted">(facultatif)</span>

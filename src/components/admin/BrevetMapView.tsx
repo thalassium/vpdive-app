@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ArrowLeft, Plus, RotateCcw, X } from 'lucide-react';
-import { vpdive } from '../../services/vpdive';
+import { vpdive, isSessionLost } from '../../services/vpdive';
 import { automaticLevels, type BrevetMap } from '../../lib/membership';
 import { message } from '../../lib/errors';
 import { SectionTitle } from '../SectionTitle';
@@ -17,14 +17,12 @@ export function BrevetMapView({
   map,
   onSave,
   onClose,
-  onSessionLost,
 }: {
   /** Brevets présents dans l'export FFESSM déposé. */
   brevets: string[];
   map: BrevetMap;
   onSave: (brevet: string, levels: string[]) => Promise<void>;
   onClose: () => void;
-  onSessionLost: (e: unknown) => boolean;
 }) {
   const [names, setNames] = useState<string[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -33,9 +31,9 @@ export function BrevetMapView({
   useEffect(() => {
     vpdive.capacityNames().then(
       (groups) => setNames([...groups.filter((g) => /F\.F\.E\.S\.S\.M\./.test(g.group)), ...groups.filter((g) => !/F\.F\.E\.S\.S\.M\./.test(g.group))].flatMap((g) => g.names)),
-      (e) => onSessionLost(e) || setError(message(e)),
+      (e) => isSessionLost(e) || setError(message(e)),
     );
-  }, [onSessionLost]);
+  }, []);
 
   const all = [...new Set([...brevets, ...Object.keys(map)])].sort((a, b) => a.localeCompare(b, 'fr'));
 

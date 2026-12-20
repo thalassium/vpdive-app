@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Avatar } from './Avatar';
 import { AlertTriangle, ChevronDown, ExternalLink, IdCard, Lock, RefreshCw, Search, ShieldCheck, Users } from 'lucide-react';
-import { vpdive, isUnavailable, type MemberMatch } from '../services/vpdive';
+import { vpdive, isSessionLost, isUnavailable, type MemberMatch } from '../services/vpdive';
 import { appApi, type AppRole, type Me, type RoleEntry } from '../services/appApi';
 import { normalizeName, rankByName } from '../lib/fuzzy';
 import { findDuplicates, type DuplicateGroup } from '../lib/duplicates';
@@ -15,7 +15,6 @@ import { useMemberSheet } from './member/sheetContext';
 interface Props {
   me: Me;
   onClose: () => void;
-  onSessionLost: (e: unknown) => boolean;
 }
 
 const VPDIVE_MEMBERS_URL = 'https://septentrion-env.vpdive.com/app/members';
@@ -28,7 +27,7 @@ const byName = (a: MemberMatch, b: MemberMatch) => a.name.localeCompare(b.name, 
  * les admins et les super-admins. Les noms et photos viennent de la recherche
  * VPDive ; le filtre tolère les fautes, comme le choix du binôme.
  */
-export function MembersPanel({ me, onClose, onSessionLost }: Props) {
+export function MembersPanel({ me, onClose }: Props) {
   const [members, setMembers] = useState<MemberMatch[] | null>(null);
   const [roles, setRoles] = useState<Map<string, RoleEntry>>(new Map());
   /** Dernière connexion à l'appli (pas à VPDive), par membre. */
@@ -48,10 +47,10 @@ export function MembersPanel({ me, onClose, onSessionLost }: Props) {
       setSeen(lastSeen);
       setMembers(list);
     } catch (e) {
-      if (onSessionLost(e)) return;
+      if (isSessionLost(e)) return;
       setError(message(e));
     }
-  }, [onSessionLost]);
+  }, []);
   /** Relire (bouton) : on repart de l'état de chargement. */
   const load = () => {
     setError(null);
@@ -74,7 +73,7 @@ export function MembersPanel({ me, onClose, onSessionLost }: Props) {
       const entries = await appApi.setRole(m.id, patch);
       setRoles(new Map(entries.map((e) => [e.uct, e])));
     } catch (e) {
-      if (onSessionLost(e)) return;
+      if (isSessionLost(e)) return;
       setRoleError(`${m.name} : ${message(e)}`);
     } finally {
       setBusy(null);
@@ -130,7 +129,7 @@ export function MembersPanel({ me, onClose, onSessionLost }: Props) {
           memberCache.write(id, ok);
           if (live) setMemberOk((p) => ({ ...p, [id]: ok }));
         } catch (e) {
-          if (onSessionLost(e)) return;
+          if (isSessionLost(e)) return;
           if (live) setMemberOk((p) => ({ ...p, [id]: null }));
           // VPDive ne répond plus (pare-feu, réseau) : les fiches suivantes restent non vérifiées (gardées).
           if (isUnavailable(e)) break;
@@ -141,7 +140,7 @@ export function MembersPanel({ me, onClose, onSessionLost }: Props) {
     return () => {
       live = false;
     };
-  }, [candidates, onSessionLost]);
+  }, [candidates]);
   const duplicates = useMemo(
     () => candidates.map((g) => ({ ...g, members: g.members.filter((m) => memberOk[m.id] !== false) })).filter((g) => g.members.length >= 2),
     [candidates, memberOk],

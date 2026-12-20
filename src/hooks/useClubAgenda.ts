@@ -6,6 +6,7 @@ import { clubToCalendar, externalToCalendar, outingItems } from '../lib/clubAgen
 import { gridRange } from '../lib/agenda';
 import { ymd } from '../lib/dates';
 import { message } from '../lib/errors';
+import { isSessionLost } from '../services/vpdive';
 
 /**
  * L'agenda participatif autour des sorties VPDive : événements proposés dans
@@ -20,7 +21,6 @@ export function useClubAgenda(
   vpdive: { events: CalendarEvent[]; loadedRange: [string, string] | null },
   me: { uct: string } | null,
   admin: boolean,
-  onSessionLost: (e: unknown) => boolean,
 ) {
   const [clubEvents, setClubEvents] = useState<ClubEvent[]>([]);
   const [external, setExternal] = useState<ExternalEvent[]>([]);
@@ -49,10 +49,10 @@ export function useClubAgenda(
       setFailed(r.failed);
       setClubError(null);
     } catch (e) {
-      if (id !== loadId.current || onSessionLost(e)) return;
+      if (id !== loadId.current || isSessionLost(e)) return;
       setClubError(message(e));
     }
-  }, [month, meUct, onSessionLost]);
+  }, [month, meUct]);
 
   const reloadGroups = useCallback(async () => {
     if (!meUct) return;
@@ -62,10 +62,10 @@ export function useClubAgenda(
       setThemes(t);
       setGroupsError(null);
     } catch (e) {
-      if (onSessionLost(e)) return;
+      if (isSessionLost(e)) return;
       setGroupsError(message(e));
     }
-  }, [meUct, onSessionLost, setThemes]);
+  }, [meUct, setThemes]);
 
   // Lecture au montage et à chaque mois : l'état n'est posé qu'à l'arrivée de la réponse.
   useEffect(() => {

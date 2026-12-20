@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Check, ChevronDown, Copy, Package } from 'lucide-react';
-import { vpdive, type CalendarEvent, type RosterEntry } from '../../services/vpdive';
+import { vpdive, isSessionLost, type CalendarEvent, type RosterEntry } from '../../services/vpdive';
 import { ymd, shortDay } from '../../lib/dates';
 import { appApi } from '../../services/appApi';
 import { BOTTLES } from '../../lib/gear';
@@ -27,7 +27,7 @@ const timeLabel = (e: CalendarEvent) => (e.allDay ? 'Journée' : new Date(e.star
  * inscrits sauf pilote, sécurité surface et DP qui ne font que cela. La liste
  * d'attente est montrée à part, sans être comptée.
  */
-export function MaterialPanel({ onClose, onSessionLost }: { onClose: () => void; onSessionLost: (e: unknown) => boolean }) {
+export function MaterialPanel({ onClose }: { onClose: () => void }) {
   const [events, setEvents] = useState<CalendarEvent[] | null>(null);
   const [listError, setListError] = useState<string | null>(null);
   const [selectedToken, setSelectedToken] = useState<string | null>(null);
@@ -39,10 +39,10 @@ export function MaterialPanel({ onClose, onSessionLost }: { onClose: () => void;
     const to = new Date();
     to.setDate(to.getDate() + 60);
     return vpdive.fetchEvents(ymd(from), ymd(to)).then(setEvents, (e: unknown) => {
-      if (onSessionLost(e)) return;
+      if (isSessionLost(e)) return;
       setListError(message(e));
     });
-  }, [onSessionLost]);
+  }, []);
   /** « Réessayer » : la liste repasse en lecture, puis est relue. */
   const loadList = () => {
     setListError(null);
@@ -135,7 +135,7 @@ export function MaterialPanel({ onClose, onSessionLost }: { onClose: () => void;
               </div>
             )}
 
-            {selected && <OutingMaterial key={selected.token} event={selected} onSessionLost={onSessionLost} />}
+            {selected && <OutingMaterial key={selected.token} event={selected} />}
           </div>
         </main>
       </div>
@@ -167,7 +167,7 @@ function OutingButton({ event: e, active, onSelect }: { event: CalendarEvent; ac
   );
 }
 
-function OutingMaterial({ event, onSessionLost }: { event: CalendarEvent; onSessionLost: (e: unknown) => boolean }) {
+function OutingMaterial({ event }: { event: CalendarEvent }) {
   const [roster, setRoster] = useState<RosterEntry[] | null>(null);
   /** Fiche de sortie du DP, si elle existe : elle dit qui plonge réellement. */
   const [outing, setOuting] = useState<OutingDoc | null>(null);
@@ -184,7 +184,7 @@ function OutingMaterial({ event, onSessionLost }: { event: CalendarEvent; onSess
         appApi.getOuting(event.token).then(
           (x) => x.doc,
           (e) => {
-            if (onSessionLost(e)) throw e;
+            if (isSessionLost(e)) throw e;
             return null;
           },
         ),
@@ -195,10 +195,10 @@ function OutingMaterial({ event, onSessionLost }: { event: CalendarEvent; onSess
           setRoster(r);
         })
         .catch((e: unknown) => {
-          if (onSessionLost(e)) return;
+          if (isSessionLost(e)) return;
           setError(message(e));
         }),
-    [event.token, onSessionLost],
+    [event.token],
   );
   /** « Réessayer » : tout repasse en lecture, puis est relu. */
   const load = () => {

@@ -4,7 +4,7 @@
  */
 import { fromVpdive, OTHER_ACTIVITY, type VpdiveQualif } from '../../lib/vpdiveLevels';
 import { searchFragments } from '../../lib/fuzzy';
-import { SessionExpiredError, type ReadOptions } from './transport';
+import { SessionExpiredError, sessionWatch, type ReadOptions } from './transport';
 import { obj, str, num, pictureUrl, VPDIVE_ORIGIN, type Json } from './parse';
 import { getSession, request, requestList } from './auth';
 import { frDate } from '../../lib/dates';
@@ -367,7 +367,7 @@ export async function myFile(uct: string): Promise<{ profile: MemberProfile; doc
  */
 export async function myAptitudeLabels(): Promise<string[] | null> {
   const s = getSession();
-  if (!s) throw new SessionExpiredError();
+  if (!s) throw sessionWatch.expired();
   const uct = s.traceability;
   const cached = labelsCache.read(uct);
   if (cached) return cached;

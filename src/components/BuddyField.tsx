@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, UserRound, X } from 'lucide-react';
-import { vpdive, isAborted, type MemberMatch } from '../services/vpdive';
+import { vpdive, isSessionLost, isAborted, type MemberMatch } from '../services/vpdive';
 import { rankByName } from '../lib/fuzzy';
 
 interface Props {
   /** Name as it will be sent: a member's exact name once one is picked, else what was typed. */
   value: string;
   onChange: (name: string) => void;
-  onSessionLost: (e: unknown) => boolean;
 }
 
 type Search = { state: 'idle' } | { state: 'busy' } | { state: 'done'; matches: MemberMatch[] } | { state: 'unavailable' };
@@ -20,7 +19,7 @@ const tooShort = (text: string) => text.trim().replace(/\s/g, '').length < 3;
  * plus (fautes, accents, ordre prénom/nom). Choisir une suggestion n'est pas
  * obligatoire : si la recherche VPDive n'est pas accessible, le nom tapé part tel quel.
  */
-export function BuddyField({ value, onChange, onSessionLost }: Props) {
+export function BuddyField({ value, onChange }: Props) {
   const [typed, setTyped] = useState(value);
   const [picked, setPicked] = useState<MemberMatch | null>(null);
   const [search, setSearch] = useState<Search>({ state: 'idle' });
@@ -42,7 +41,7 @@ export function BuddyField({ value, onChange, onSessionLost }: Props) {
         if (id !== requestId.current) return;
         setSearch({ state: 'done', matches: rankByName(q, unique, (m) => m.name).slice(0, 4).map((r) => r.item) });
       } catch (e) {
-        if (isAborted(e) || id !== requestId.current || onSessionLost(e)) return;
+        if (isAborted(e) || id !== requestId.current || isSessionLost(e)) return;
         setSearch({ state: 'unavailable' });
       }
     }, 400);
@@ -50,7 +49,7 @@ export function BuddyField({ value, onChange, onSessionLost }: Props) {
       clearTimeout(timer);
       abort.abort();
     };
-  }, [typed, picked, onSessionLost]);
+  }, [typed, picked]);
 
   const type = (text: string) => {
     setTyped(text);

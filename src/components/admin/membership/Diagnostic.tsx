@@ -9,10 +9,11 @@ import { message } from '../../../lib/errors';
 import { decodeExport, parseFfessmBrevets, parseFfessmCsv, seasonLabel, type Cell, type ItemView, type Match } from '../../../lib/membership';
 import { hasGap, type Filter, type Row, type StepProps } from './shared';
 import { MemberSheetButton } from '../../member/MemberLink';
+import { isSessionLost } from '../../../services/vpdive';
 
 /** Étape 2 : chaque personne vue par HelloAsso, la FFESSM et VPDive (✅ ❌ ⚠️). */
 export function Diagnostic(props: StepProps) {
-  const { season, ffessm, setFfessm, brevetsImport, setBrevetsImport, rows, loading, haError, loadError, filter, setFilter, matches, errors, progressBar, refreshButton, search, setConfigOpen, onSessionLost } = props;
+  const { season, ffessm, setFfessm, brevetsImport, setBrevetsImport, rows, loading, haError, loadError, filter, setFilter, matches, errors, progressBar, refreshButton, search, setConfigOpen } = props;
   const counts = { gaps: rows.filter(hasGap).length, ok: rows.filter((r) => !hasGap(r)).length, all: rows.length };
   const shown = rows.filter((r) => matches(r) && (filter === 'all' || (filter === 'gaps') === hasGap(r)));
   const FILTERS: { key: Filter; label: string }[] = [
@@ -38,7 +39,6 @@ export function Diagnostic(props: StepProps) {
             parse={parseFfessmCsv}
             save={appApi.saveFfessmImport}
             onImported={setFfessm}
-            onSessionLost={onSessionLost}
             note={(rows) => {
               const n = rows.filter((r) => r.season === season).length;
               return n
@@ -46,7 +46,7 @@ export function Diagnostic(props: StepProps) {
                 : { text: `Aucune licence pour ${seasonLabel(season)} : export d’une autre saison ?`, warn: true };
             }}
           />
-          <FfessmImportBox what="brevets" current={brevetsImport} parse={parseFfessmBrevets} save={appApi.saveFfessmBrevets} onImported={setBrevetsImport} onSessionLost={onSessionLost} />
+          <FfessmImportBox what="brevets" current={brevetsImport} parse={parseFfessmBrevets} save={appApi.saveFfessmBrevets} onImported={setBrevetsImport} />
         </div>
         <button type="button" onClick={() => setConfigOpen(true)} className="icon-btn ml-auto" aria-label="Réglages : correspondance des brevets" title="Correspondance des brevets">
           <Settings className="w-5 h-5" />
@@ -219,7 +219,6 @@ function FfessmImportBox<Row>({
   parse,
   save,
   onImported,
-  onSessionLost,
   note,
 }: {
   what: 'licences' | 'brevets';
@@ -227,7 +226,6 @@ function FfessmImportBox<Row>({
   parse: (text: string) => { rows: Row[]; period: string };
   save: (rows: Row[], period: string) => Promise<FfessmImport<Row>>;
   onImported: (i: FfessmImport<Row>) => void;
-  onSessionLost: (e: unknown) => boolean;
   /** Ce que l'export apporte à la saison (« 42 licences pour 2026/2027 ») ; `warn` : rien pour elle. */
   note?: (rows: Row[]) => { text: string; warn: boolean };
 }) {
@@ -245,7 +243,7 @@ function FfessmImportBox<Row>({
       if (!rows.length) throw new Error(`Rien trouvé : est-ce bien l’export « Liste des ${what} » de Mon Club (CSV) ?`);
       onImported(await save(rows, period));
     } catch (e) {
-      if (!onSessionLost(e)) setError(message(e));
+      if (!isSessionLost(e)) setError(message(e));
     } finally {
       setBusy(false);
       if (input.current) input.current.value = '';

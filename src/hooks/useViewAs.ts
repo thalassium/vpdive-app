@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { vpdive } from '../services/vpdive';
+import { vpdive, isSessionLost } from '../services/vpdive';
 import { dpWindow, findDpEvents } from '../services/dpEvents';
 import { sameName } from '../lib/fuzzy';
 import type { ViewAsPick } from '../components/AccountMenu';
@@ -12,7 +12,7 @@ import type { ViewAsPick } from '../components/AccountMenu';
 export type ViewAs = ViewAsPick & { dpEvents: string[] | null; progress: { done: number; total: number } | null; failed: boolean };
 
 /** `onSwitch` : appelé en entrant et en sortant (l'écran ferme ce qui était ouvert). */
-export function useViewAs(onSessionLost: (e: unknown) => boolean, onSwitch: () => void) {
+export function useViewAs(onSwitch: () => void) {
   const [viewAs, setViewAs] = useState<ViewAs | null>(null);
   const viewAsId = useRef(0);
   const switched = useRef(onSwitch);
@@ -41,11 +41,11 @@ export function useViewAs(onSessionLost: (e: unknown) => boolean, onSwitch: () =
         });
         if (scan) update({ dpEvents: scan.tokens, progress: null, failed: !scan.complete });
       } catch (e) {
-        if (onSessionLost(e)) return;
+        if (isSessionLost(e)) return;
         update({ dpEvents: [], progress: null, failed: true });
       }
     },
-    [onSessionLost],
+    [],
   );
 
   const stop = () => {

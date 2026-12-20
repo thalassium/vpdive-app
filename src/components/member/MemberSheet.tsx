@@ -1,6 +1,6 @@
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { Award, ExternalLink, FolderOpen, IdCard, Lock, UserRound } from 'lucide-react';
-import { vpdive, type MemberSheet as Sheet, type RosterEntry } from '../../services/vpdive';
+import { vpdive, isSessionLost, type MemberSheet as Sheet, type RosterEntry } from '../../services/vpdive';
 import { frDate } from '../../lib/dates';
 import { message } from '../../lib/errors';
 import { sheetFallback, VPDIVE_MEMBER } from '../../lib/memberSheet';
@@ -33,7 +33,7 @@ type State =
  * refusée (403), elle retombe sur la fiche « plongée » si l'écran a fourni la
  * ligne d'inscrit. Sinon (DP non admin) : directement la fiche « plongée ».
  */
-export function MemberSheet({ member, full, onClose, onSessionLost }: { member: MemberRef; full: boolean; onClose: () => void; onSessionLost: (e: unknown) => boolean }) {
+export function MemberSheet({ member, full, onClose }: { member: MemberRef; full: boolean; onClose: () => void }) {
   const titleId = useId();
   const [state, setState] = useState<State>(full ? { kind: 'loading' } : member.roster ? { kind: 'dive' } : { kind: 'forbidden' });
   const [attempt, setAttempt] = useState(0);
@@ -47,7 +47,7 @@ export function MemberSheet({ member, full, onClose, onSessionLost }: { member: 
       (e) => {
         if (!live) return;
         // Session perdue : la reconnexion s'ouvre par-dessus ; « Réessayer » relira ensuite.
-        if (onSessionLost(e)) return setState({ kind: 'error', text: message(e) });
+        if (isSessionLost(e)) return setState({ kind: 'error', text: message(e) });
         const fallback = sheetFallback(e, !!roster);
         setState(fallback === 'error' ? { kind: 'error', text: message(e) } : { kind: fallback });
       },
@@ -55,7 +55,7 @@ export function MemberSheet({ member, full, onClose, onSessionLost }: { member: 
     return () => {
       live = false;
     };
-  }, [full, uct, roster, onSessionLost, attempt]);
+  }, [full, uct, roster, attempt]);
 
   const retry = () => {
     setState({ kind: 'loading' });

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Award, ExternalLink, Eye, FolderOpen, IdCard, LogOut, Settings } from 'lucide-react';
 import type { HeaderMenuItem } from '../HeaderMenu';
 import { MENU_ITEM_CLS } from '../menuKeys';
-import { vpdive, type EmergencyContact, type MemberDocument, type MemberInfo, type Session } from '../../services/vpdive';
+import { vpdive, isSessionLost, type EmergencyContact, type MemberDocument, type MemberInfo, type Session } from '../../services/vpdive';
 import { ymd } from '../../lib/dates';
 import type { AppRole, Me } from '../../services/appApi';
 import { ViewAsPicker, type ViewAsPick } from '../AccountMenu';
@@ -41,7 +41,6 @@ const LOADING: FileState = { quals: undefined, qualsError: null, documents: unde
 async function readMyFile(
   meUct: string | null,
   userId: number | null,
-  onSessionLost: (e: unknown) => boolean,
   live: () => boolean,
   show: (patch: Partial<FileState>) => void,
 ): Promise<FileState | null> {
@@ -56,13 +55,13 @@ async function readMyFile(
       info = file.info;
       show({ documents, info });
     } catch (e) {
-      if (!live() || onSessionLost(e)) return null;
+      if (!live() || isSessionLost(e)) return null;
       show({ documents: null, info: null });
       try {
         found = fromProfile(await vpdive.memberProfile(meUct));
       } catch (e2) {
         // Refusée aux simples membres (403) : on passe à la liste des inscrits.
-        if (!live() || onSessionLost(e2)) return null;
+        if (!live() || isSessionLost(e2)) return null;
       }
     }
   } else {
@@ -79,7 +78,7 @@ async function readMyFile(
         if (entry) found = fromRoster(entry);
       }
     } catch (e) {
-      if (!live() || onSessionLost(e)) return null;
+      if (!live() || isSessionLost(e)) return null;
       return { quals: undefined, qualsError: message(e), documents, info };
     }
   }
@@ -91,7 +90,7 @@ async function readMyFile(
  * membre ou relecture : l'écran repasse « en cours » pendant le rendu, la lecture part
  * dans l'effet et n'écrit plus rien une fois le profil fermé.
  */
-function useMyFile(meUct: string | null, userId: number | null, onSessionLost: (e: unknown) => boolean) {
+function useMyFile(meUct: string | null, userId: number | null) {
   const [state, setState] = useState<FileState>(LOADING);
   const [attempt, setAttempt] = useState(0);
   const key = `${meUct}|${userId}|${attempt}`;
@@ -102,13 +101,13 @@ function useMyFile(meUct: string | null, userId: number | null, onSessionLost: (
   }
   useEffect(() => {
     let live = true;
-    void readMyFile(meUct, userId, onSessionLost, () => live, (patch) => live && setState((s) => ({ ...s, ...patch }))).then((done) => {
+    void readMyFile(meUct, userId, () => live, (patch) => live && setState((s) => ({ ...s, ...patch }))).then((done) => {
       if (live && done) setState(done);
     });
     return () => {
       live = false;
     };
-  }, [meUct, userId, onSessionLost, attempt]);
+  }, [meUct, userId, attempt]);
   const reload = useCallback(() => setAttempt((n) => n + 1), []);
   return { ...state, reload };
 }
@@ -122,7 +121,6 @@ export function ProfileView({
   adminItems,
   onViewAs,
   onLogout,
-  onSessionLost,
 }: {
   session: Session;
   me: Me | null;
@@ -135,7 +133,6 @@ export function ProfileView({
   adminItems?: HeaderMenuItem[];
   onViewAs: (pick: ViewAsPick) => void;
   onLogout: () => void;
-  onSessionLost: (e: unknown) => boolean;
 }) {
   const [viewAsOpen, setViewAsOpen] = useState(false);
   const viewAsTitleId = useId();
@@ -153,13 +150,13 @@ export function ProfileView({
         setFreshPicture(p);
         onPictureRef.current?.(p);
       },
-      (e) => live && !onSessionLost(e) && console.warn('Photo non relue :', e),
+      (e) => live && !isSessionLost(e) && console.warn('Photo non relue :', e),
     );
     return () => {
       live = false;
     };
-  }, [onSessionLost]);
-  const { quals, qualsError, documents, info, reload } = useMyFile(me?.uct ?? null, session.userId, onSessionLost);
+  }, []);
+  const { quals, qualsError, documents, info, reload } = useMyFile(me?.uct ?? null, session.userId);
 
   const name = `${session.firstName} ${session.lastName}`.trim() || me?.name || session.email;
   const roleLabel = me?.role === 'superadmin' ? 'Super-admin' : me?.role === 'admin' ? 'Admin' : null;
@@ -210,7 +207,7 @@ export function ProfileView({
           ) : (
             <InfoList info={info} />
           )}
-          <EmergencyBlock onSessionLost={onSessionLost} />
+          <EmergencyBlock />
           <div className="px-4 pb-4">
             <a href={VPDIVE_URL} target="_blank" rel="noreferrer" className="btn btn-quiet">
               <ExternalLink className="w-4 h-4" />
@@ -266,7 +263,6 @@ export function ProfileView({
                 onViewAs(pick);
               }}
               onSheet={() => setViewAsOpen(false)}
-              onSessionLost={onSessionLost}
             />
           </Dialog>
         )}
@@ -308,7 +304,7 @@ const telHref = (n: string) => `tel:${n.replace(/[^\d+]/g, '')}`;
  * réussi, la modification est fermée (un formulaire vide écraserait le contact
  * existant).
  */
-function EmergencyBlock({ onSessionLost }: { onSessionLost: (e: unknown) => boolean }) {
+function EmergencyBlock() {
   /** undefined : en cours ; null : illisible. */
   const [contact, setContact] = useState<EmergencyContact | null | undefined>(undefined);
   const [draft, setDraft] = useState<EmergencyContact | null>(null);
@@ -325,12 +321,12 @@ function EmergencyBlock({ onSessionLost }: { onSessionLost: (e: unknown) => bool
     let cancelled = false;
     vpdive.myEmergencyContact().then(
       (c) => !cancelled && setContact(c),
-      (e) => !cancelled && !onSessionLost(e) && setContact(null),
+      (e) => !cancelled && !isSessionLost(e) && setContact(null),
     );
     return () => {
       cancelled = true;
     };
-  }, [onSessionLost, attempt]);
+  }, [attempt]);
 
   const filled = !!contact && Object.values(contact).some(Boolean);
   const save = async () => {
@@ -349,7 +345,7 @@ function EmergencyBlock({ onSessionLost }: { onSessionLost: (e: unknown) => bool
       setDraft(null);
       setSaved(true);
     } catch (e) {
-      if (!onSessionLost(e)) setError(message(e));
+      if (!isSessionLost(e)) setError(message(e));
     } finally {
       setSaving(false);
     }

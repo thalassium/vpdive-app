@@ -100,7 +100,6 @@ function setup(opts: { doc?: OutingDoc | null; lock?: OutingLock | null; draft?:
   const net = memoryStore(opts);
   const clock = fakeClock();
   const drafts = memoryDrafts(opts.draft ?? null);
-  const lost: unknown[] = [];
   const session = createOutingSession({
     event,
     clubName: 'Club',
@@ -109,7 +108,6 @@ function setup(opts: { doc?: OutingDoc | null; lock?: OutingLock | null; draft?:
     drafts,
     clock,
     visible: opts.visible ?? (() => true),
-    sessionLost: (e) => (e instanceof Error && e.message === 'session' ? (lost.push(e), true) : false),
   });
   return { session, net, clock, drafts };
 }

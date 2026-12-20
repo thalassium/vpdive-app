@@ -9,7 +9,7 @@ import { ymd } from '../lib/dates';
  * Lu une fois le compte connu (`ready`), relu par `refreshTraining` à la
  * fermeture de l'écran. Sans réponse du serveur : rien à montrer, sans bruit.
  */
-export function useTraining(ready: boolean, onSessionLost: (e: unknown) => boolean) {
+export function useTraining(ready: boolean) {
   const [training, setTraining] = useState({ todo: 0 });
 
   const refreshTraining = useCallback(() => {
@@ -20,9 +20,9 @@ export function useTraining(ready: boolean, onSessionLost: (e: unknown) => boole
           todo: r.fiches.reduce((n, f) => n + todoCount(f, today), 0),
         });
       },
-      (e: unknown) => void onSessionLost(e),
+      () => {},
     );
-  }, [onSessionLost]);
+  }, []);
 
   useEffect(() => {
     if (ready) refreshTraining();

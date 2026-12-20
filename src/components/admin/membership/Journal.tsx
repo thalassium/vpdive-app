@@ -8,6 +8,7 @@ import type { Capacity } from '../../../lib/membership';
 import { message } from '../../../lib/errors';
 import { VPDIVE_MEMBER } from './shared';
 import { MemberSheetButton } from '../../member/MemberLink';
+import { isSessionLost } from '../../../services/vpdive';
 
 const KIND_LABEL: Record<string, string> = { season: 'saison', licence: 'date de licence', 'licence-add': 'licence ajoutée', insurance: 'assurance', brevets: 'niveaux' };
 
@@ -16,19 +17,19 @@ const KIND_LABEL: Record<string, string> = { season: 'saison', licence: 'date de
  * rapides, la plus récente d'abord, avec la fiche d'avant (de quoi tout
  * remettre à la main dans VPDive). Partagé entre admins, lu sur le serveur.
  */
-export function Journal({ catalog, onClose, onSessionLost }: { catalog: Capacity[] | null; onClose: () => void; onSessionLost: (e: unknown) => boolean }) {
+export function Journal({ catalog, onClose }: { catalog: Capacity[] | null; onClose: () => void }) {
   const [writes, setWrites] = useState<MemberWriteLog[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
     appApi.memberWrites().then(
       (w) => live && setWrites([...w].reverse()),
-      (e) => live && !onSessionLost(e) && setError(message(e)),
+      (e) => live && !isSessionLost(e) && setError(message(e)),
     );
     return () => {
       live = false;
     };
-  }, [onSessionLost]);
+  }, []);
   const levelName = useMemo(() => {
     const names = new Map((catalog ?? []).map((c) => [c.id, c.name]));
     return (id: string) => names.get(id);

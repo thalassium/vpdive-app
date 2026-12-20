@@ -11,6 +11,7 @@ import { communityApi, type ClubEvent, type Person, type ThemeInfo, type WorkGro
 import { message } from '../../lib/errors';
 import { shrinkImage } from '../../lib/coverImage';
 import { allThemes, THEMES, themeOf, type ThemeId } from '../../lib/themes';
+import { isSessionLost } from '../../services/vpdive';
 
 /** Membres d'un ensemble de projets, sans doublon. */
 const peopleOf = (groups: WorkGroup[]): Person[] => [...new Map(groups.flatMap((g) => g.members).map((p) => [p.uct, p])).values()];
@@ -35,7 +36,6 @@ export function EngagementView({
   onCreate,
   onThemes,
   onOpenEvent,
-  onSessionLost,
 }: {
   groups: WorkGroup[] | null;
   themes: ThemeInfo[] | null;
@@ -50,7 +50,6 @@ export function EngagementView({
   onCreate: (theme: ThemeId | null) => void;
   onThemes: (themes: ThemeInfo[]) => void;
   onOpenEvent: (e: ClubEvent) => void;
-  onSessionLost: (e: unknown) => boolean;
 }) {
   const [open, setOpen] = useState<ThemeId | null>(null);
   const [busy, setBusy] = useState(false);
@@ -69,7 +68,7 @@ export function EngagementView({
     try {
       onThemes(await communityApi.setThemeCover(id, file ? await shrinkImage(file) : null));
     } catch (e) {
-      if (!onSessionLost(e)) setCoverError(message(e));
+      if (!isSessionLost(e)) setCoverError(message(e));
     } finally {
       setBusy(false);
     }
@@ -83,7 +82,7 @@ export function EngagementView({
       onThemes(await communityApi.renameTheme(id, renaming));
       setRenaming(null);
     } catch (e) {
-      if (!onSessionLost(e)) setCoverError(message(e));
+      if (!isSessionLost(e)) setCoverError(message(e));
     } finally {
       setBusy(false);
     }
@@ -262,7 +261,7 @@ export function EngagementView({
               })}
             </ul>
             <div className="mt-6">
-              <EngagementFeed me={me} admin={admin} groups={groups} clubChanges={clubChanges} onOpenEvent={onOpenEvent} onOpenGroup={onOpen} onSessionLost={onSessionLost} />
+              <EngagementFeed me={me} admin={admin} groups={groups} clubChanges={clubChanges} onOpenEvent={onOpenEvent} onOpenGroup={onOpen} />
             </div>
             {unsorted.length > 0 && <div className="mt-6">{projectList(unsorted)}</div>}
             {groups.length === 0 && <EmptyCard className="mt-6" title="Aucun projet pour l’instant." />}

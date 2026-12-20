@@ -1,4 +1,5 @@
 import { message } from './errors';
+import { isSessionLost } from '../services/vpdive/transport';
 
 /**
  * La conversation ouverte et ses envois, sans écran ni service : la messagerie
@@ -49,8 +50,6 @@ export interface ChatState<S, T> {
 type Ref = { id: string; title: string };
 
 export interface ChatSessionOptions<T> {
-  /** Vrai si l'erreur a mis fin à la session : la conversation se tait ensuite. */
-  lost: (e: unknown) => boolean;
   /**
    * optimistic (défaut) : le message part dans la boîte d'envoi, on peut écrire la suite.
    * pessimistic : rien n'est montré avant la réponse, Envoyer reste bloqué, l'échec va dans error.
@@ -62,7 +61,7 @@ export interface ChatSessionOptions<T> {
   onSent?: (id: string | null) => void;
 }
 
-export function createChatSession<S extends Ref, T>(port: ChatPort<T>, opts: ChatSessionOptions<T>) {
+export function createChatSession<S extends Ref, T>(port: ChatPort<T>, opts: ChatSessionOptions<T> = {}) {
   let state: ChatState<S, T> = { open: null, thread: null, loading: false, error: null, outbox: [], locked: false, notice: null };
   const listeners = new Set<() => void>();
   /** Change à chaque ouverture ou fermeture : une réponse d'une autre époque est périmée. */
@@ -83,7 +82,8 @@ export function createChatSession<S extends Ref, T>(port: ChatPort<T>, opts: Cha
 
   const isLost = (e: unknown) => {
     if (ended) return true;
-    if (opts.lost(e)) ended = true;
+    // Session expirée : l'appli ouvre la reconnexion, la conversation se tait ensuite.
+    if (isSessionLost(e)) ended = true;
     return ended;
   };
 

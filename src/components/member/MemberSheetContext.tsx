@@ -12,7 +12,7 @@ import { MemberSheetContext, type MemberRef } from './sheetContext';
  *
  * `canOpen` : admin ou super-admin (rôle simulé par « Voir en tant que » compris).
  */
-export function MemberSheetProvider({ canOpen, onSessionLost, children }: { canOpen: boolean; onSessionLost: (e: unknown) => boolean; children: ReactNode }) {
+export function MemberSheetProvider({ canOpen, children }: { canOpen: boolean; children: ReactNode }) {
   const [open, setOpen] = useState<{ ref: MemberRef; seq: number } | null>(null);
   const openMember = useCallback((ref: MemberRef) => setOpen((o) => ({ ref, seq: (o?.seq ?? 0) + 1 })), []);
   const api = useMemo(() => ({ openMember, canOpenMember: canOpen }), [openMember, canOpen]);
@@ -21,7 +21,7 @@ export function MemberSheetProvider({ canOpen, onSessionLost, children }: { canO
       {children}
       {open &&
         createPortal(
-          <MemberSheet key={`${open.ref.uct}|${open.seq}`} member={open.ref} full={canOpen || !!open.ref.full} onClose={() => setOpen(null)} onSessionLost={onSessionLost} />,
+          <MemberSheet key={`${open.ref.uct}|${open.seq}`} member={open.ref} full={canOpen || !!open.ref.full} onClose={() => setOpen(null)} />,
           document.body,
         )}
     </MemberSheetContext.Provider>

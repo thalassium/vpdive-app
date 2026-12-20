@@ -5,7 +5,7 @@ import { EmptyCard, Failure } from '../Feedback';
 import { Page, PageHeader } from '../Page';
 import { Fab } from '../Fab';
 import { messaging, vpdiveChat, type ChatMember, type ChatMessage, type ChatSummary, type ChatThread } from '../../services/messaging';
-import { vpdive, type MemberMatch } from '../../services/vpdive';
+import { vpdive, isSessionLost, type MemberMatch } from '../../services/vpdive';
 import { normalizeName, rankByName } from '../../lib/fuzzy';
 import { message } from '../../lib/errors';
 import { ymd } from '../../lib/dates';
@@ -110,11 +110,9 @@ function ChatAvatar({ chat, me, size }: { chat: ChatSummary; me: Me; size: 'sm' 
 
 export function MessagesView({
   me,
-  onSessionLost,
   onRead,
 }: {
   me: Me;
-  onSessionLost: (e: unknown) => boolean;
   onRead: () => void;
 }) {
   const [chats, setChats] = useState<ChatSummary[] | null>(null);
@@ -125,12 +123,9 @@ export function MessagesView({
   const [draft, setDraft] = useState('');
 
   // Les props, lues depuis les minuteries sans les relancer.
-  const lostRef = useRef(false);
-  const onSessionLostRef = useRef(onSessionLost);
   const onReadRef = useRef(onRead);
   const meRef = useRef(me);
   useEffect(() => {
-    onSessionLostRef.current = onSessionLost;
     onReadRef.current = onRead;
     meRef.current = me;
   });
@@ -141,21 +136,10 @@ export function MessagesView({
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const scrollKeyRef = useRef('');
 
-  /** Vrai si l'erreur a mis fin à la session (l'app reprend la main). */
-  const lost = useCallback((e: unknown) => {
-    if (lostRef.current) return true;
-    if (onSessionLostRef.current(e)) {
-      lostRef.current = true;
-      return true;
-    }
-    return false;
-  }, []);
-
   /** La conversation ouverte et sa boîte d'envoi (lib/chatSession). */
   const [chat, session] = useChatSession<ChatSummary, ChatThread>(
     vpdiveChat(me),
     {
-      lost,
       // Le fil dit qui a écrit le dernier message : l'aperçu de la liste (« Vous : ») suit.
       onThread: (id, t) => {
         const last = t.last;
@@ -165,7 +149,7 @@ export function MessagesView({
         // Envoyé, mais VPDive ne liste pas encore la conversation : la session l'a fermée, l'historique suit.
         if (id === null) backToList();
         void loadList(true);
-        if (!lostRef.current) onReadRef.current();
+        onReadRef.current();
       },
     },
   );
@@ -173,7 +157,6 @@ export function MessagesView({
 
   const loadList = useCallback(
     async (quiet = false) => {
-      if (lostRef.current) return;
       if (!quiet) {
         setListLoading(true);
         setListError('');
@@ -186,15 +169,16 @@ export function MessagesView({
         setChats(list.map((c) => (c.id === openId ? { ...c, unread: false } : c)));
         setListError('');
         // La pastille de l'onglet se recalcule sur cette liste, sans relire VPDive.
-        if (!lostRef.current) onReadRef.current();
+        onReadRef.current();
       } catch (e) {
-        if (lost(e)) return;
+        // Session expirée : l'appli ouvre la reconnexion, rien à montrer ici.
+        if (isSessionLost(e)) return;
         if (!quiet) setListError(message(e, 'Les conversations n’ont pas pu être chargées.'));
       } finally {
         if (!quiet) setListLoading(false);
       }
     },
-    [lost, session],
+    [session],
   );
 
   // Au montage : toute la liste. Puis une relecture toutes les 20 s tant que l'onglet est
@@ -204,7 +188,7 @@ export function MessagesView({
     const tick = () => {
       if (document.hidden) return;
       void loadList(true);
-      if (!lostRef.current) void session.reload(true);
+      void session.reload(true);
     };
     const id = window.setInterval(tick, POLL_MS);
     document.addEventListener('visibilitychange', tick);
@@ -251,8 +235,7 @@ export function MessagesView({
     scrollKeyRef.current = '';
     setDraft('');
     setChats((list) => list && list.map((x) => (x.id === c.id ? { ...x, unread: false } : x)));
-    if (lostRef.current) return;
-    if ((await session.open(c)) && !lostRef.current) onReadRef.current();
+    if (await session.open(c)) onReadRef.current();
   };
 
   // Conversation demandée de l'extérieur (groupe de travail) : ouverte une fois.
@@ -362,7 +345,7 @@ export function MessagesView({
             className={`md:w-80 md:shrink-0 md:border-r border-line md:pr-4 md:overflow-y-auto md:overscroll-contain ${open && !composing ? 'hidden md:block' : ''}`}
           >
             {composing ? (
-              <NewChat me={me} lost={lost} onCancel={() => (pushedRef.current ? history.back() : setComposing(false))} onCreated={onCreated} />
+              <NewChat me={me} onCancel={() => (pushedRef.current ? history.back() : setComposing(false))} onCreated={onCreated} />
             ) : (
               <>
                 {notice && (
@@ -540,12 +523,10 @@ function Bubble({ message: m, mine, author, onRetry }: { message: Shown; mine: b
 /** Choisir une ou plusieurs personnes dans l'annuaire du club (même filtre que « Voir en tant que »). */
 function NewChat({
   me,
-  lost,
   onCancel,
   onCreated,
 }: {
   me: Me;
-  lost: (e: unknown) => boolean;
   onCancel: () => void;
   onCreated: (c: ChatSummary) => void;
 }) {
@@ -566,14 +547,14 @@ function NewChat({
         setDirError('');
       },
       (e) => {
-        if (cancelled || lost(e)) return;
+        if (cancelled || isSessionLost(e)) return;
         setDirError(message(e, 'L’annuaire du club n’a pas pu être chargé.'));
       },
     );
     return () => {
       cancelled = true;
     };
-  }, [attempt, me.uct, me.name, lost]);
+  }, [attempt, me.uct, me.name]);
 
   const results = useMemo(() => {
     const q = query.trim();
@@ -599,7 +580,7 @@ function NewChat({
       const socket = await messaging.recipient(person.name);
       onCreated(messaging.draft({ uct: socket, name: person.name, picture: person.picture }, me));
     } catch (e) {
-      if (lost(e)) return;
+      if (isSessionLost(e)) return;
       setCreateError(message(e, 'La conversation n’a pas pu être créée.'));
       setCreating(false);
     }

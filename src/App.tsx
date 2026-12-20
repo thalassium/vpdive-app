@@ -18,7 +18,7 @@ import { PlaceholderView } from './components/views/PlaceholderView';
 import { SitesView } from './components/views/SitesView';
 import { Gorgon } from './components/Gorgon';
 import { MenuSheet } from './components/MenuSheet';
-import { vpdive, type CalendarEvent, type Session } from './services/vpdive';
+import { vpdive, isSessionLost, type CalendarEvent, type Session } from './services/vpdive';
 import { DP_SCAN_FAILED } from './services/dpEvents';
 import type { AppRole } from './services/appApi';
 import { inBackground } from './lib/clientErrors';
@@ -109,7 +109,7 @@ function preloadScreens(list: Screen[]): () => void {
 }
 
 export default function App() {
-  const { session, setSession, lost, onSessionLost, logout, reconnected } = useSessionState();
+  const { session, setSession, lost, logout, reconnected } = useSessionState();
 
   // Premier lancement, ou après « Se déconnecter » : la page de connexion entière.
   if (!session) return <LoginPage onLoginSuccess={setSession} />;
@@ -117,15 +117,15 @@ export default function App() {
   return (
     <>
       {/* Clé = membre : un autre compte remonte tout de zéro, rien (rôle, menu DP, pastille, « voir en tant que ») ne survit au changement. */}
-      <SignedIn key={String(session.userId ?? session.email)} session={session} onLogout={logout} onSessionLost={onSessionLost} />
+      <SignedIn key={String(session.userId ?? session.email)} session={session} onLogout={logout} />
       {lost && <ReconnectDialog notice={lost} email={session.email} onReconnected={reconnected} onLogout={() => void logout()} />}
     </>
   );
 }
 
 /** Tout ce qui dépend d'une session connectée : état, appels VPDive et écran principal. */
-function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { session: Session; onLogout: () => void; onSessionLost: (e: unknown) => boolean }) {
-  const { month, setMonth, events: vpdiveEvents, loadedRange, isLoading, error, loadEvents } = useAgenda(handleSessionLost);
+function SignedIn({ session, onLogout }: { session: Session; onLogout: () => void }) {
+  const { month, setMonth, events: vpdiveEvents, loadedRange, isLoading, error, loadEvents } = useAgenda();
   const [activeEvent, setActiveEvent] = useState<CalendarEvent | null>(null);
   const [diveSheet, setDiveSheet] = useState(false);
   /** Téléphone : la place du titre de l'écran dans l'en-tête, à droite du logo. */
@@ -141,19 +141,19 @@ function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { ses
   const [groupOpen, setGroupOpen] = useState<string | null>(null);
   const [groupForm, setGroupForm] = useState<{ group: WorkGroup | null; theme?: ThemeId | null } | null>(null);
   const [dpEvent, setDpEvent] = useState<CalendarEvent | null>(null);
-  const { me, meError, fetchMe, retryMe } = useMe(handleSessionLost);
+  const { me, meError, fetchMe, retryMe } = useMe();
   /** Photo relue sur VPDive pour les sessions enregistrées avant que la session la garde. */
   const [fetchedPicture, setFetchedPicture] = useState<string | undefined>(undefined);
   // La photo relue (à l’ouverture du profil) passe avant celle gardée dans la session.
   const picture = fetchedPicture ?? session.picture;
   const { tab, goTo } = useTab();
-  const { unread, refreshUnread } = useUnread(handleSessionLost);
+  const { unread, refreshUnread } = useUnread();
   const {
     viewAs,
     start: startViewAs,
     stop: stopViewAs,
     retry: retryViewAs,
-  } = useViewAs(handleSessionLost, () => {
+  } = useViewAs(() => {
     setActiveEvent(null);
     setPanel(null);
   });
@@ -162,8 +162,8 @@ function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { ses
   const realRole = me?.role ?? 'member';
   const role = viewAs?.role ?? realRole;
   const isAdmin = role === 'admin' || role === 'superadmin';
-  const dp = useDpEvents(session, me?.role === 'member', handleSessionLost);
-  const club = useClubAgenda(month, { events: vpdiveEvents, loadedRange }, me, isAdmin, handleSessionLost);
+  const dp = useDpEvents(session, me?.role === 'member');
+  const club = useClubAgenda(month, { events: vpdiveEvents, loadedRange }, me, isAdmin);
   const events = club.events;
   const meRef = { uct: me?.uct ?? '', name: `${session.firstName} ${session.lastName}`.trim() || session.email };
   const groups = club.groups ?? [];
@@ -206,7 +206,7 @@ function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { ses
   const diveActive = isDiveScreen(tab) || panel === 'dp' || panel === 'weather' || panel === 'material';
   // Fiches de suivi de formation : admins et super-admins seulement (menu Admin), comme le serveur.
   // Lues seulement pour eux (un membre aurait un refus) ; « voir comme » un membre les cache (isAdmin).
-  const training = useTraining(!!me && realRole !== 'member', handleSessionLost);
+  const training = useTraining(!!me && realRole !== 'member');
   const canTrain = isAdmin;
   const adminItems: HeaderMenuItem[] = [
     { icon: <Users className="w-4 h-4" />, label: 'Gestion des membres', hint: realRole === 'superadmin' ? 'Rôles et doublons' : 'Doublons', onClick: () => setPanel('members') },
@@ -231,8 +231,8 @@ function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { ses
   const sessionPicture = session.picture;
   useEffect(() => {
     if (sessionPicture !== undefined) return;
-    vpdive.refreshPicture().then(setFetchedPicture, (e) => handleSessionLost(e) || console.warn('Photo non lue :', e));
-  }, [sessionPicture, handleSessionLost]);
+    vpdive.refreshPicture().then(setFetchedPicture, (e) => isSessionLost(e) || console.warn('Photo non lue :', e));
+  }, [sessionPicture]);
 
   // Après une reconnexion (fenêtre ReconnectDialog), ce qui avait échoué faute de session est relu.
   const tokenSeen = useRef(session.token);
@@ -255,7 +255,7 @@ function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { ses
 
   return (
     // Fiche membre ouverte depuis n'importe quel nom : fiche complète pour un admin (rôle simulé compris).
-    <MemberSheetProvider canOpen={canOpenMember(role)} onSessionLost={handleSessionLost}>
+    <MemberSheetProvider canOpen={canOpenMember(role)}>
     <PageTitleSlot value={titleSlot}>
     <div className="min-h-dvh text-ink flex flex-col font-sans">
       <SeaBackdrop boat />
@@ -310,7 +310,6 @@ function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { ses
                   onProfile={() => goTo('profil')}
                   onViewAs={startViewAs}
                   onLogout={onLogout}
-                  onSessionLost={handleSessionLost}
                 />
               </div>
             </div>
@@ -386,14 +385,12 @@ function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { ses
                   setClubSnapshot(e);
                   setClubOpen(e.id);
                 }}
-                onSessionLost={handleSessionLost}
               />
             )}
             {tab === 'messages' &&
               (me ? (
                 <MessagesView
                   me={{ uct: me.uct, name: displayName, picture: picture ?? '' }}
-                  onSessionLost={handleSessionLost}
                   onRead={refreshUnread}
                 />
               ) : meError ? (
@@ -416,7 +413,6 @@ function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { ses
                 adminItems={isAdmin ? adminItems : undefined}
                 onViewAs={startViewAs}
                 onLogout={onLogout}
-                onSessionLost={handleSessionLost}
               />
             )}
           </Suspense>
@@ -499,7 +495,7 @@ function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { ses
           }}
         />
       )}
-      {subscribing && <SubscribeDialog onClose={() => setSubscribing(false)} onSessionLost={handleSessionLost} />}
+      {subscribing && <SubscribeDialog onClose={() => setSubscribing(false)} />}
 
       {activeEvent && !panel && (
         <ErrorBoundary key={activeEvent.token} where="fiche de sortie" fallback={(e) => <PanelError error={e} onClose={() => setActiveEvent(null)} />}>
@@ -507,7 +503,6 @@ function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { ses
             event={activeEvent}
             onClose={() => setActiveEvent(null)}
             onChanged={() => void loadEvents()}
-            onSessionLost={handleSessionLost}
             onOpenPalanquees={
               canDp
                 ? () => {
@@ -532,13 +527,12 @@ function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { ses
               dpEvents={viewAs && viewAs.role === 'member' ? (viewAs.dpEvents ?? []) : role === 'member' ? (dpEvents ?? []) : undefined}
               initialEvent={dpEvent}
               onClose={closePanel}
-              onSessionLost={handleSessionLost}
             />
           )}
-          {panel === 'members' && isAdmin && me && <MembersPanel me={{ ...me, role }} onClose={() => setPanel(null)} onSessionLost={handleSessionLost} />}
-          {panel === 'weather' && canDp && <WeatherPanel onClose={() => setPanel(null)} onSessionLost={handleSessionLost} />}
-          {panel === 'material' && isAdmin && <MaterialPanel onClose={() => setPanel(null)} onSessionLost={handleSessionLost} />}
-          {panel === 'stats' && realRole === 'superadmin' && <StatsPanel onClose={() => setPanel(null)} onSessionLost={handleSessionLost} />}
+          {panel === 'members' && isAdmin && me && <MembersPanel me={{ ...me, role }} onClose={() => setPanel(null)} />}
+          {panel === 'weather' && canDp && <WeatherPanel onClose={() => setPanel(null)} />}
+          {panel === 'material' && isAdmin && <MaterialPanel onClose={() => setPanel(null)} />}
+          {panel === 'stats' && realRole === 'superadmin' && <StatsPanel onClose={() => setPanel(null)} />}
           {panel === 'training' && canTrain && (
             <TrainingPanel
               onClose={() => {
@@ -546,10 +540,9 @@ function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { ses
                 // Des séances ont pu être remplies : le compteur du menu est relu.
                 training.refreshTraining();
               }}
-              onSessionLost={handleSessionLost}
             />
           )}
-          {panel === 'feeds' && isAdmin && <CalendarFeedsPanel onClose={() => setPanel(null)} onChanged={() => void club.reloadClub()} onSessionLost={handleSessionLost} />}
+          {panel === 'feeds' && isAdmin && <CalendarFeedsPanel onClose={() => setPanel(null)} onChanged={() => void club.reloadClub()} />}
           {openGroup && !groupForm && !eventForm && !clubEvent && (
             <GroupDialog
               group={openGroup}
@@ -564,7 +557,6 @@ function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { ses
                 setClubSnapshot(e);
                 setClubOpen(e.id);
               }}
-              onSessionLost={handleSessionLost}
             />
           )}
           {groupForm && (
@@ -580,7 +572,7 @@ function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { ses
             />
           )}
           {panel === 'docs' && isAdmin && me && (
-            <DocsPanel me={{ uct: me.uct, name: displayName, picture: picture ?? '' }} onClose={() => setPanel(null)} onSessionLost={handleSessionLost} />
+            <DocsPanel me={{ uct: me.uct, name: displayName, picture: picture ?? '' }} onClose={() => setPanel(null)} />
           )}
         </Suspense>
       </ErrorBoundary>

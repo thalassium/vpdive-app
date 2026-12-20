@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { vpdive, isUnavailable } from '../../../services/vpdive';
+import { vpdive, isSessionLost, isUnavailable } from '../../../services/vpdive';
 import { ymd } from '../../../lib/dates';
 import { appApi, type FfessmImport } from '../../../services/appApi';
 import { applyJob, type WriteJob } from '../../../services/memberWriter';
@@ -39,7 +39,6 @@ const MAX_FAILURES = 3;
 
 interface Options {
   onCounts?: (c: { fixes: number; cases: number }) => void;
-  onSessionLost: (e: unknown) => boolean;
   /** Écriture dans VPDive en cours ou finie : le panneau ne se ferme pas pendant. */
   onWriting?: (busy: boolean) => void;
   /** Rempli ici : à appeler après une validation (étape 1), la fiche de ce membre est relue. */
@@ -52,7 +51,7 @@ interface Options {
  * VPDive (une à une, gardées 6 h), rapprochements et validations manuelles. Et
  * l'écriture des corrections rapides, qui continue quand on change d'étape.
  */
-export function useMembershipData({ onCounts, onSessionLost, onWriting, forgetRef }: Options) {
+export function useMembershipData({ onCounts, onWriting, forgetRef }: Options) {
   // Une seule saison : celle en cours (l'export FFESSM déposé est celui de la saison), d'après la date locale.
   const season = useMemo(() => seasonOf(ymd(new Date())), []);
   const [items, setItems] = useState<HaItem[] | null>(null);
@@ -81,22 +80,20 @@ export function useMembershipData({ onCounts, onSessionLost, onWriting, forgetRe
   const stopWriting = useRef(false);
   /** Compte rendu des écritures, ramené à l'écran à la fin du lot. */
   const resultsRef = useRef<HTMLElement>(null);
-  const lost = useRef(onSessionLost);
-  lost.current = onSessionLost;
 
   // Une fois : exports FFESSM, correspondance des brevets, membres VPDive, rapprochements choisis.
   useEffect(() => {
-    appApi.ffessmImport().then(setFfessm, (e) => lost.current(e) || setLoadError(message(e)));
-    appApi.ffessmBrevets().then(setBrevetsImport, (e) => lost.current(e) || setLoadError(message(e)));
-    appApi.brevetMap().then(setBrevetMap, (e) => lost.current(e) || setLoadError(message(e)));
-    appApi.memberLinks().then(setLinks, (e) => lost.current(e) || setLoadError(message(e)));
-    appApi.arbitrageChecks().then(setChecks, (e) => lost.current(e) || setLoadError(message(e)));
-    vpdive.fetchMemberDirectory().then(setDirectory, (e) => lost.current(e) || setLoadError(message(e)));
+    appApi.ffessmImport().then(setFfessm, (e) => isSessionLost(e) || setLoadError(message(e)));
+    appApi.ffessmBrevets().then(setBrevetsImport, (e) => isSessionLost(e) || setLoadError(message(e)));
+    appApi.brevetMap().then(setBrevetMap, (e) => isSessionLost(e) || setLoadError(message(e)));
+    appApi.memberLinks().then(setLinks, (e) => isSessionLost(e) || setLoadError(message(e)));
+    appApi.arbitrageChecks().then(setChecks, (e) => isSessionLost(e) || setLoadError(message(e)));
+    vpdive.fetchMemberDirectory().then(setDirectory, (e) => isSessionLost(e) || setLoadError(message(e)));
   }, []);
 
   // Une lecture : le compteur de l'onglet 3 en a besoin (une correction de brevets sans niveau à cocher ne compte pas).
   useEffect(() => {
-    vpdive.capacities().then(setCatalog, (e) => lost.current(e) || setLoadError(message(e)));
+    vpdive.capacities().then(setCatalog, (e) => isSessionLost(e) || setLoadError(message(e)));
   }, []);
 
   // Le panneau ne se ferme pas en pleine écriture ; fermé quand même (démontage), le lot s'arrête après la fiche en cours.
@@ -115,7 +112,7 @@ export function useMembershipData({ onCounts, onSessionLost, onWriting, forgetRe
   const loadHelloasso = useCallback(() => {
     setItems(null);
     setHaError(null);
-    appApi.helloasso(season).then(setItems, (e) => lost.current(e) || setHaError(message(e)));
+    appApi.helloasso(season).then(setItems, (e) => isSessionLost(e) || setHaError(message(e)));
   }, [season]);
   useEffect(loadHelloasso, [loadHelloasso]);
 
@@ -161,7 +158,7 @@ export function useMembershipData({ onCounts, onSessionLost, onWriting, forgetRe
         setRecords((r) => ({ ...r, [u]: record }));
         failures = 0;
       } catch (e) {
-        if (lost.current(e)) return;
+        if (isSessionLost(e)) return;
         if (++failures >= MAX_FAILURES || isUnavailable(e)) {
           setReadError(`VPDive ne répond plus aux lectures de fiches (${message(e)}).`);
           setProgress(null);
@@ -252,7 +249,7 @@ export function useMembershipData({ onCounts, onSessionLost, onWriting, forgetRe
       }
       setLinks(await appApi.setMemberLink(p.key, uct, relation));
     } catch (e) {
-      if (!lost.current(e)) setLoadError(message(e));
+      if (!isSessionLost(e)) setLoadError(message(e));
     }
   };
   /** Relit sans cache les fiches des membres reconnus (après corrections ou validations). */
@@ -288,7 +285,7 @@ const writeJobs = async (jobs: WriteJob[]) => {
         // Au premier problème, on s'arrête : à regarder avant de continuer.
         if (!res.ok) break;
       } catch (e) {
-        if (lost.current(e)) break;
+        if (isSessionLost(e)) break;
         setResults((rs) => [...rs, { uct: job.uct, name: job.name, ok: false, message: message(e) }]);
         break;
       }
@@ -306,7 +303,7 @@ const saveCheck = async (key: string, checked: boolean | undefined, comment: str
   try {
     setChecks(await appApi.setArbitrageCheck(key, checked, comment));
   } catch (e) {
-    if (!lost.current(e)) setLoadError(message(e));
+    if (!isSessionLost(e)) setLoadError(message(e));
   }
 };
 

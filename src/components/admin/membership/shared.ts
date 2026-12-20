@@ -32,5 +32,4 @@ export type StepProps = MembershipData & {
   search: ReactNode;
   setConfigOpen: (open: boolean) => void;
   setLogOpen: (open: boolean) => void;
-  onSessionLost: (e: unknown) => boolean;
 };

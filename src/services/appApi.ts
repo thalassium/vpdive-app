@@ -3,7 +3,8 @@
  * and the dives and safety sheets of each outing. Every call carries the VPDive
  * session; the server checks it with VPDive before answering.
  */
-import { vpdive, SessionExpiredError } from './vpdive';
+import { vpdive } from './vpdive';
+import { sessionWatch } from './vpdive/transport';
 import type { OutingDoc } from '../lib/outing';
 import type { CaseCheck, FfessmBrevet, FfessmRow, HaItem, LinkChoice } from '../lib/membership';
 import type { Fiche, FicheLevel, FicheSession, FicheSummary, ReviewStatus } from '../lib/training';
@@ -111,7 +112,7 @@ async function call<T>(query: string, init: { method?: 'GET' | 'POST'; body?: un
     throw new AppApiError('Serveur de l’appli injoignable. Vérifiez votre connexion.', 0);
   }
   const body = (await res.json().catch(() => null)) as (T & { error?: string }) | null;
-  if (res.status === 401) throw new SessionExpiredError();
+  if (res.status === 401) throw sessionWatch.expired();
   if (!res.ok || !body) throw new AppApiError(body?.error ?? `Erreur du serveur de l’appli (HTTP ${res.status}).`, res.status, body);
   return body;
 }

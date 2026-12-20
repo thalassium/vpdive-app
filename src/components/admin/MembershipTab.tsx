@@ -31,19 +31,17 @@ export type MembershipStep = 'diagnostic' | 'quickfix' | 'arbitrage';
 export function MembershipTab({
   step,
   onCounts,
-  onSessionLost,
   onWriting,
   forgetRef,
 }: {
   step: MembershipStep;
   onCounts?: (c: { fixes: number; cases: number }) => void;
-  onSessionLost: (e: unknown) => boolean;
   /** Écriture dans VPDive en cours ou finie : le panneau ne se ferme pas pendant. */
   onWriting?: (busy: boolean) => void;
   /** Rempli ici : à appeler après une validation (étape 1), la fiche de ce membre est relue. */
   forgetRef?: { current: ((uct: string) => void) | null };
 }) {
-  const data = useMembershipData({ onCounts, onSessionLost, onWriting, forgetRef });
+  const data = useMembershipData({ onCounts, onWriting, forgetRef });
   const { brevetsImport, brevetMap, setBrevetMap, catalog, progress, readError, loading, haError, loadError, loadHelloasso, refresh, stopReading, resumeReading, busy } = data;
   const [configOpen, setConfigOpen] = useState(false);
   const [filter, setFilter] = useState<Filter>('gaps');
@@ -53,7 +51,7 @@ export function MembershipTab({
   const q = normalizeName(query);
   const matches = (r: Row) => !q || normalizeName(`${r.p.name} ${r.match.member?.name ?? ''} ${r.p.ffessm?.licence ?? ''}`).includes(q);
 
-  if (logOpen) return <Journal catalog={catalog} onClose={() => setLogOpen(false)} onSessionLost={onSessionLost} />;
+  if (logOpen) return <Journal catalog={catalog} onClose={() => setLogOpen(false)} />;
 
   if (configOpen) {
     return (
@@ -62,7 +60,6 @@ export function MembershipTab({
         map={brevetMap}
         onSave={async (brevet, levels) => setBrevetMap(await appApi.setBrevetMap(brevet, levels))}
         onClose={() => setConfigOpen(false)}
-        onSessionLost={onSessionLost}
       />
     );
   }
@@ -120,7 +117,7 @@ export function MembershipTab({
     </label>
   );
 
-  const props: StepProps = { ...data, filter, setFilter, matches, errors, progressBar, refreshButton, search, setConfigOpen, setLogOpen, onSessionLost };
+  const props: StepProps = { ...data, filter, setFilter, matches, errors, progressBar, refreshButton, search, setConfigOpen, setLogOpen };
   if (step === 'diagnostic') return <Diagnostic {...props} />;
   if (step === 'quickfix') return <QuickFixes {...props} />;
   return <Arbitrage {...props} />;

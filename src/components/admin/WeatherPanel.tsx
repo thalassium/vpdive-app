@@ -1,6 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Wind } from 'lucide-react';
-import { vpdive, type CalendarEvent } from '../../services/vpdive';
+import { vpdive, isSessionLost, type CalendarEvent } from '../../services/vpdive';
 import { ymd } from '../../lib/dates';
 import { SPOTS, forecastAt, type Spot } from '../../services/marineWeather';
 import { SEUILS, beaufort, compass, level, metres, outingWindow, windColor, worstIn, type Level, type Slot } from '../../lib/marine';
@@ -122,7 +122,7 @@ function SlotRow({ s, active, onSelect }: { s: Slot; active: boolean; onSelect: 
  * Météo (admin et DP) : vent, rafales et mer sur 7 jours au point choisi,
  * niveau de chaque sortie VPDive de la semaine, carte du vent.
  */
-export function WeatherPanel({ onClose, onSessionLost }: { onClose: () => void; onSessionLost: (e: unknown) => boolean }) {
+export function WeatherPanel({ onClose }: { onClose: () => void }) {
   const [spotId, setSpotId] = useState<string>(SPOTS[0].id);
   const [picked, setPicked] = useState<Spot | null>(null);
   const spot: Spot = (spotId === PICKED_ID ? picked : null) ?? SPOTS.find((s) => s.id === spotId) ?? SPOTS[0];
@@ -168,10 +168,6 @@ export function WeatherPanel({ onClose, onSessionLost }: { onClose: () => void; 
   // Sorties de la semaine : un seul appel, indépendant de la prévision.
   const [events, setEvents] = useState<CalendarEvent[] | null>(null);
   const [eventsError, setEventsError] = useState<string | null>(null);
-  const sessionLost = useRef(onSessionLost);
-  useEffect(() => {
-    sessionLost.current = onSessionLost;
-  });
   const loadEvents = useCallback(async () => {
     setEventsError(null);
     setEvents(null);
@@ -179,7 +175,7 @@ export function WeatherPanel({ onClose, onSessionLost }: { onClose: () => void; 
       const list = await vpdive.fetchEvents(days[0]!, days[days.length - 1]!);
       setEvents(list);
     } catch (e) {
-      if (sessionLost.current(e)) return;
+      if (isSessionLost(e)) return;
       setEventsError(message(e));
     }
   }, [days]);

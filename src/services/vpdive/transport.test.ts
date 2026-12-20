@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { GAP_MS, Transport, formErrors, isAborted, isNetwork, isRateLimited, isSessionLost, isUnavailable, type Auth } from './transport';
+import { GAP_MS, SessionWatch, Transport, formErrors, isAborted, isNetwork, isRateLimited, isSessionLost, isUnavailable, type Auth } from './transport';
 
 /**
  * Banc d'essai : horloge simulée (les pauses avancent l'horloge sans attendre),
@@ -15,8 +15,11 @@ function bench(opts: { auth?: Auth | null; latency?: number; storage?: Storage }
   let maxActive = 0;
   let unauthorized = 0;
   const latency = opts.latency ?? 100;
+  const watch = new SessionWatch();
+  const lost: unknown[] = [];
+  watch.watch((e) => lost.push(e));
   const transport = new Transport(
-    { auth: () => (opts.auth === undefined ? { token: 'jwt', traceability: 'uct' } : opts.auth), onUnauthorized: () => unauthorized++ },
+    { auth: () => (opts.auth === undefined ? { token: 'jwt', traceability: 'uct' } : opts.auth), onUnauthorized: () => unauthorized++, watch },
     {
       now: () => now,
       sleep: async (ms) => {
@@ -39,6 +42,8 @@ function bench(opts: { auth?: Auth | null; latency?: number; storage?: Storage }
   );
   return {
     transport,
+    watch,
+    lost,
     calls,
     sleeps,
     answers,
@@ -213,7 +218,7 @@ test('5xx sans JSON : indisponible, sans nouvelle tentative ; 403 en JSON : une 
 
 test('réseau coupé : isNetwork', async () => {
   const t = new Transport(
-    { auth: () => ({ token: 'jwt', traceability: 'uct' }), onUnauthorized: () => {} },
+    { auth: () => ({ token: 'jwt', traceability: 'uct' }), onUnauthorized: () => {}, watch: new SessionWatch() },
     { fetch: () => Promise.reject(new TypeError('Failed to fetch')), sleep: async () => {}, storage: () => null },
   );
   const e = await t.call('/e').catch((x: unknown) => x);
@@ -231,6 +236,37 @@ test('session : 401 la perd (isSessionLost) ; sans session, rien ne part', async
   const c = bench({ auth: null });
   assert.ok(isSessionLost(await c.transport.call('/e').catch((x: unknown) => x)));
   assert.equal(c.calls.length, 0);
+});
+
+test('session perdue : signalée une seule fois à l\'abonné, même par deux appels à la fois', async () => {
+  const b = bench();
+  b.answers.push(() => json({ code: 401, message: 'Expired JWT' }));
+  b.answers.push(() => json({ code: 401, message: 'Expired JWT' }));
+  const [x, y] = await Promise.all([b.transport.call('/x'), b.transport.call('/y', { method: 'POST' })].map((p) => p.catch((e: unknown) => e)));
+  assert.ok(isSessionLost(x) && isSessionLost(y));
+  assert.equal(b.lost.length, 1);
+
+  // Reconnecté : une nouvelle perte se signale de nouveau.
+  b.watch.restored();
+  b.answers.push(() => json({ code: 401, message: 'Expired JWT' }));
+  await b.transport.call('/z').catch(() => {});
+  assert.equal(b.lost.length, 2);
+});
+
+test('session perdue : une erreur métier ne la signale pas', async () => {
+  const b = bench();
+  b.answers.push(() => json({ message: 'Sortie complète' }, 400));
+  const e = await b.transport.call('/e').catch((x: unknown) => x);
+  assert.ok(e instanceof Error && !isSessionLost(e));
+  assert.equal(b.lost.length, 0);
+});
+
+test('session perdue : survenue avant l\'abonnement, elle lui est remise', async () => {
+  const watch = new SessionWatch();
+  const e = watch.expired();
+  const seen: unknown[] = [];
+  watch.watch((x) => seen.push(x));
+  assert.deepEqual(seen, [e]);
 });
 
 test('priorité : un appel pressé passe devant les lectures en lot', async () => {

@@ -10,6 +10,7 @@ import { GabianLoader } from '../Gabian';
 import { Failure } from '../Feedback';
 import { FicheView } from './FicheView';
 import { NewFiche } from './NewFiche';
+import { isSessionLost } from '../../services/vpdive';
 
 type Show = 'todo' | 'open' | 'certified';
 const SHOW_LABEL: Record<Show, string> = { todo: 'À remplir', open: 'En cours', certified: 'Certifiés' };
@@ -20,7 +21,7 @@ const SHOW_LABEL: Record<Show, string> = { todo: 'À remplir', open: 'En cours',
  * droite la fiche choisie. Les fiches et leurs séances naissent des sorties ;
  * un admin peut aussi en créer une à la main (« + Fiche », NewFiche).
  */
-export function TrainingPanel({ onClose, onSessionLost }: { onClose: () => void; onSessionLost: (e: unknown) => boolean }) {
+export function TrainingPanel({ onClose }: { onClose: () => void }) {
   const [data, setData] = useState<{ fiches: FicheSummary[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
@@ -33,10 +34,10 @@ export function TrainingPanel({ onClose, onSessionLost }: { onClose: () => void;
   const fetchList = useCallback(
     () =>
       appApi.fiches().then(setData, (e: unknown) => {
-        if (onSessionLost(e)) return;
+        if (isSessionLost(e)) return;
         setError(message(e));
       }),
-    [onSessionLost],
+    [],
   );
   useEffect(() => {
     void fetchList();
@@ -165,7 +166,7 @@ export function TrainingPanel({ onClose, onSessionLost }: { onClose: () => void;
 
         <main className={`${selected ? 'flex' : 'hidden lg:flex'} flex-1 min-w-0 flex-col overflow-y-auto overscroll-contain bg-canvas`}>
           {selected ? (
-            <FicheView key={selected} id={selected} today={today} onChanged={() => void fetchList()} onGone={() => setSelected(null)} onSessionLost={onSessionLost} />
+            <FicheView key={selected} id={selected} today={today} onChanged={() => void fetchList()} onGone={() => setSelected(null)} />
           ) : null}
         </main>
       </div>
@@ -177,7 +178,6 @@ export function TrainingPanel({ onClose, onSessionLost }: { onClose: () => void;
           setSelected(id);
         }}
         onClose={() => setCreating(false)}
-        onSessionLost={onSessionLost}
       />
     )}
     </>

@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createChatSession, type ChatPort } from './chatSession';
+import { SessionExpiredError } from '../services/vpdive/transport';
 
 type Conv = { id: string; title: string };
 type Fil = { id: string; texts: string[] };
@@ -66,13 +67,12 @@ function memoryChat() {
   };
 }
 
-const never = () => false;
 
 test('envoi optimiste : le message attend dans la boîte d’envoi, puis rejoint le fil confirmé', async () => {
   const chat = memoryChat();
   chat.fils.set('a', ['bonjour']);
   const sent: (string | null)[] = [];
-  const s = createChatSession<Conv, Fil>(chat.port, { lost: never, onSent: (id) => sent.push(id) });
+  const s = createChatSession<Conv, Fil>(chat.port, { onSent: (id) => sent.push(id) });
   assert.equal(await s.open({ id: 'a', title: 'Alice' }), true);
   assert.deepEqual(s.getState().thread?.texts, ['bonjour']);
 
@@ -96,7 +96,7 @@ test('envoi optimiste : le message attend dans la boîte d’envoi, puis rejoint
 test('premier message d’une nouvelle conversation : Envoyer bloqué jusqu’au retour, puis l’id réel remplace le brouillon', async () => {
   const chat = memoryChat();
   chat.created.set('new:bob', 'b1');
-  const s = createChatSession<Conv, Fil>(chat.port, { lost: never });
+  const s = createChatSession<Conv, Fil>(chat.port);
   await s.open({ id: 'new:bob', title: 'Bob' });
 
   chat.hold();
@@ -119,7 +119,7 @@ test('VPDive ne liste pas encore la nouvelle conversation : elle se ferme et un 
   const chat = memoryChat();
   chat.created.set('new:bob', null);
   const sent: (string | null)[] = [];
-  const s = createChatSession<Conv, Fil>(chat.port, { lost: never, onSent: (id) => sent.push(id) });
+  const s = createChatSession<Conv, Fil>(chat.port, { onSent: (id) => sent.push(id) });
   await s.open({ id: 'new:bob', title: 'Bob' });
 
   assert.equal(await s.send('salut'), true);
@@ -137,7 +137,7 @@ test('VPDive ne liste pas encore la nouvelle conversation : elle se ferme et un 
 test('changer de conversation pendant un envoi qui échoue : un avis nomme la conversation quittée', async () => {
   const chat = memoryChat();
   chat.failures.set('a', new Error('VPDive ne répond pas'));
-  const s = createChatSession<Conv, Fil>(chat.port, { lost: never });
+  const s = createChatSession<Conv, Fil>(chat.port);
   await s.open({ id: 'a', title: 'Alice' });
 
   chat.hold();
@@ -157,7 +157,7 @@ test('changer de conversation pendant un envoi qui échoue : un avis nomme la co
 test('un envoi échoué reste dans la boîte d’envoi, et un nouvel essai l’envoie', async () => {
   const chat = memoryChat();
   chat.failures.set('a', new Error('Hors ligne'));
-  const s = createChatSession<Conv, Fil>(chat.port, { lost: never });
+  const s = createChatSession<Conv, Fil>(chat.port);
   await s.open({ id: 'a', title: 'Alice' });
 
   assert.equal(await s.send('photo du site'), false);
@@ -174,7 +174,7 @@ test('une réponse lente de l’ancienne conversation n’écrase pas la nouvell
   const chat = memoryChat();
   chat.fils.set('a', ['ancien']);
   chat.fils.set('c', ['nouveau']);
-  const s = createChatSession<Conv, Fil>(chat.port, { lost: never });
+  const s = createChatSession<Conv, Fil>(chat.port);
   chat.hold();
   const slow = s.open({ id: 'a', title: 'Alice' });
   const fast = s.open({ id: 'c', title: 'Claire' });
@@ -188,9 +188,9 @@ test('une réponse lente de l’ancienne conversation n’écrase pas la nouvell
 
 test('session perdue : l’échec n’est ni montré ni annoncé', async () => {
   const chat = memoryChat();
-  const expired = new Error('Session expirée');
+  const expired = new SessionExpiredError();
   chat.failures.set('a', expired);
-  const s = createChatSession<Conv, Fil>(chat.port, { lost: (e) => e === expired });
+  const s = createChatSession<Conv, Fil>(chat.port);
   await s.open({ id: 'a', title: 'Alice' });
   assert.equal(await s.send('x'), false);
   assert.equal(s.getState().outbox[0]?.status, 'sending');
@@ -235,7 +235,7 @@ function memoryProject() {
 test('fil de projet (envoi pessimiste) : rien dans la boîte d’envoi, Envoyer bloqué jusqu’à la réponse, le fil rendu fait foi', async () => {
   const project = memoryProject();
   project.fils.set('g1', [{ id: 'm0', text: 'Qui vient samedi ?' }]);
-  const s = createChatSession<Conv, { id: string; text: string }[]>(project.port, { lost: never, delivery: 'pessimistic' });
+  const s = createChatSession<Conv, { id: string; text: string }[]>(project.port, { delivery: 'pessimistic' });
   await s.open({ id: 'g1', title: '' });
 
   project.hold();
@@ -259,7 +259,7 @@ test('fil de projet (envoi pessimiste) : rien dans la boîte d’envoi, Envoyer 
 
 test('fil de projet : un envoi refusé laisse le fil intact et donne l’erreur', async () => {
   const project = memoryProject();
-  const s = createChatSession<Conv, { id: string; text: string }[]>(project.port, { lost: never, delivery: 'pessimistic' });
+  const s = createChatSession<Conv, { id: string; text: string }[]>(project.port, { delivery: 'pessimistic' });
   await s.open({ id: 'g1', title: '' });
   project.fail(new Error('Réservé aux membres du projet.'));
   assert.equal(await s.send('Moi'), false);
@@ -273,7 +273,7 @@ test('fil de projet : un envoi refusé laisse le fil intact et donne l’erreur'
 test('relecture : la discrète (minuterie) tait ses échecs, celle demandée les montre', async () => {
   const chat = memoryChat();
   chat.fils.set('a', ['un']);
-  const s = createChatSession<Conv, Fil>(chat.port, { lost: never });
+  const s = createChatSession<Conv, Fil>(chat.port);
   await s.open({ id: 'a', title: 'Alice' });
   chat.fils.set('a', ['un', 'deux']);
   assert.equal(await s.reload(true), true);

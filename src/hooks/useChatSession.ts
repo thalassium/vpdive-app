@@ -5,7 +5,7 @@ import { createChatSession, type ChatPort, type ChatSessionOptions } from '../li
  * Une conversation (lib/chatSession) pour la durée de l'écran. Le mode d'envoi
  * est pris au montage ; le port et les rappels suivent le dernier rendu.
  */
-export function useChatSession<S extends { id: string; title: string }, T>(port: ChatPort<T>, opts: ChatSessionOptions<T>) {
+export function useChatSession<S extends { id: string; title: string }, T>(port: ChatPort<T>, opts: ChatSessionOptions<T> = {}) {
   const [{ session, follow }] = useState(() => {
     let live = { port, opts };
     const session = createChatSession<S, T>(
@@ -17,7 +17,6 @@ export function useChatSession<S extends { id: string; title: string }, T>(port:
       },
       {
         delivery: opts.delivery,
-        lost: (e) => live.opts.lost(e),
         onThread: (id, t) => live.opts.onThread?.(id, t),
         onSent: (id) => live.opts.onSent?.(id),
       },

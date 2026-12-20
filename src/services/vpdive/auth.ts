@@ -3,7 +3,7 @@
  * déconnexion. Tous les appels passent par le transport créé ici, qui ajoute les
  * en-têtes de la session et la perd sur un 401.
  */
-import { Transport, VpDiveError, SessionExpiredError, type CallOptions } from './transport';
+import { Transport, VpDiveError, sessionWatch, type CallOptions } from './transport';
 import { obj, str, num, pictureUrl, type Json } from './parse';
 
 const API_BASE = '/api/vpdive'; // Vite proxy → https://septentrion-env.vpdive.com/api
@@ -76,6 +76,7 @@ export const http = new Transport({
     return s ? { token: s.token, traceability: s.traceability } : null;
   },
   onUnauthorized: () => setSession(null),
+  watch: sessionWatch,
 });
 
 export function getSession(): Session | null {
@@ -85,7 +86,11 @@ export function getSession(): Session | null {
 
 function setSession(next: Session | null) {
   // Autre session (connexion, déconnexion) : rien de ce qui a été lu ne lui revient.
-  if (next?.token !== session?.token) http.clear();
+  if (next?.token !== session?.token) {
+    http.clear();
+    // Nouvelle connexion : sa perte se signalera de nouveau.
+    if (next) sessionWatch.restored();
+  }
   session = next;
   try {
     if (next) localStorage.setItem(SESSION_KEY, JSON.stringify(next));
@@ -178,6 +183,6 @@ export function logout() {
 /** Same headers as VPDive calls, for the app's own API (/api/app), which checks them with VPDive. */
 export function authHeaders(): Record<string, string> {
   const s = getSession();
-  if (!s) throw new SessionExpiredError();
+  if (!s) throw sessionWatch.expired();
   return { Authorization: `Bearer ${s.token}`, userClubTraceability: s.traceability };
 }

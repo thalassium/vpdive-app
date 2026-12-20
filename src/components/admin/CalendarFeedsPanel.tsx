@@ -6,6 +6,7 @@ import { GabianLoader } from '../Gabian';
 import { useConfirm } from '../../hooks/useConfirm';
 import { communityApi, type FeedInfo } from '../../services/communityApi';
 import { message } from '../../lib/errors';
+import { isSessionLost } from '../../services/vpdive';
 
 const COLORS = ['#5b6b7f', '#2cb763', '#e07b39', '#8e5bd1', '#d14b6a', '#2a7fd4'];
 
@@ -14,7 +15,7 @@ const COLORS = ['#5b6b7f', '#2cb763', '#e07b39', '#8e5bd1', '#d14b6a', '#2a7fd4'
  * iCloud), par leur adresse iCal secrète. Le serveur garde l'adresse ; l'appli
  * n'en montre que le domaine.
  */
-export function CalendarFeedsPanel({ onClose, onChanged, onSessionLost }: { onClose: () => void; onChanged: () => void; onSessionLost: (e: unknown) => boolean }) {
+export function CalendarFeedsPanel({ onClose, onChanged }: { onClose: () => void; onChanged: () => void }) {
   const titleId = useId();
   const { confirm, confirmDialog } = useConfirm();
   const [feeds, setFeeds] = useState<FeedInfo[] | null>(null);
@@ -31,12 +32,12 @@ export function CalendarFeedsPanel({ onClose, onChanged, onSessionLost }: { onCl
     let live = true;
     communityApi.feeds().then(
       (f) => live && setFeeds(f),
-      (e) => live && !onSessionLost(e) && setLoadError(message(e)),
+      (e) => live && !isSessionLost(e) && setLoadError(message(e)),
     );
     return () => {
       live = false;
     };
-  }, [onSessionLost, attempt]);
+  }, [attempt]);
 
   const add = async (e: FormEvent) => {
     e.preventDefault();
@@ -51,7 +52,7 @@ export function CalendarFeedsPanel({ onClose, onChanged, onSessionLost }: { onCl
       setUrl('');
       onChanged();
     } catch (err) {
-      if (!onSessionLost(err)) setError(message(err));
+      if (!isSessionLost(err)) setError(message(err));
     } finally {
       setBusy(false);
     }
@@ -63,7 +64,7 @@ export function CalendarFeedsPanel({ onClose, onChanged, onSessionLost }: { onCl
       setFeeds(await communityApi.removeFeed(f.id));
       onChanged();
     } catch (err) {
-      if (!onSessionLost(err)) setError(message(err));
+      if (!isSessionLost(err)) setError(message(err));
     }
   };
 
