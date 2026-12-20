@@ -124,41 +124,6 @@ test('roleOf : sans SUPER_ADMIN_EMAILS, personne n’est verrouillé', async () 
   });
 });
 
-// ── Migration des membres connus vers club:<id>:known ──
-
-test('migration : l’ancien « known » du doc des rôles passe dans club:12:known, le doc n’est réécrit que par action=role', async () => {
-  const store = memStore({ 'club:12:roles': rolesDoc({ superAdmins: [SUPER], known: known({ [OLD]: { vpdiveAdmin: true } }) }) });
-  const me = await handleWith(req('GET', 'action=me'), deps(store));
-  assert.equal(me.status, 200);
-  assert.equal(((await me.json()) as { role: string }).role, 'superadmin');
-
-  const migrated = store.data.get('club:12:known') as KnownMap;
-  assert.ok(migrated[OLD], 'ancien membre connu repris');
-  assert.ok(migrated[SUPER], 'appelant ajouté');
-  assert.ok(!store.writes.includes('club:12:roles'), 'le doc des rôles n’est pas touché par action=me');
-  assert.ok((store.data.get('club:12:roles') as RolesDoc).known, 'l’ancien champ reste jusqu’au prochain changement de rôle');
-
-  // Deuxième passage : la nouvelle clé existe, plus de fusion.
-  store.writes.length = 0;
-  await handleWith(req('GET', 'action=me'), deps(store));
-  assert.deepEqual(store.writes, [], 'appelant déjà à jour : aucune écriture');
-
-  const seen = await handleWith(req('GET', 'action=roles'), deps(store));
-  const body = (await seen.json()) as { roles: { uct: string; role: string }[]; seen: Record<string, string> };
-  assert.deepEqual(Object.keys(body.seen).sort(), [OLD, SUPER].sort(), '« seen » vient de la nouvelle clé');
-  assert.ok(body.roles.some((r) => r.uct === OLD && r.role === 'admin'));
-
-  const change = await handleWith(req('POST', 'action=role', JSON.stringify({ uct: OTHER, admin: true })), deps(store));
-  assert.equal(change.status, 200);
-  const after = store.data.get('club:12:roles') as RolesDoc;
-  assert.equal(after.known, undefined, 'le champ « known » est retiré du doc des rôles');
-  assert.deepEqual(after.admins, [OTHER]);
-  assert.ok((store.data.get('club:12:known') as KnownMap)[OLD], 'les membres connus restent dans leur clé');
-  const list = ((await change.json()) as { roles: { uct: string; role: string }[] }).roles;
-  assert.ok(list.some((r) => r.uct === OTHER && r.role === 'admin'));
-  assert.ok(list.some((r) => r.uct === OLD && r.role === 'admin'));
-});
-
 test('action=me : seule la clé des membres connus est écrite', async () => {
   const store = memStore();
   const res = await handleWith(req('GET', 'action=me'), deps(store, caller({ vpdiveAdmin: true })));
@@ -577,13 +542,13 @@ test('journal des écritures : liste, 300 dernières dans l’ordre chronologiqu
   assert.match(((await big.json()) as { error: string }).error, /8 Ko/);
 });
 
-test('journal des écritures : l’ancien tableau est repris une fois ; les entrées de plus d’un an disparaissent', async () => {
+test('journal des écritures : les entrées de plus d’un an disparaissent', async () => {
   const old = (name: string, daysAgo: number) => ({ uct: OTHER, name, kinds: [], ok: true, message: '', before: null, by: 'X', at: new Date(Date.now() - daysAgo * 86_400_000).toISOString() });
-  const store = memStore({ 'club:12:member-writes': [old('vieux', 400), old('a', 30), old('b', 10)] });
+  const store = memStore();
+  for (const w of [old('vieux', 400), old('a', 30), old('b', 10)]) await store.listPush('club:12:member-writes-log', w, { max: 300 });
   const admin = deps(store, caller({ vpdiveAdmin: true }));
   let log = (await (await handleWith(req('GET', 'action=member_writes'), admin)).json()) as { writes: { name: string }[] };
   assert.deepEqual(log.writes.map((w) => w.name), ['a', 'b'], 'plus d’un an : non rendu');
-  assert.equal(store.data.get('club:12:member-writes'), undefined, 'ancienne clé effacée');
   await handleWith(req('POST', 'action=member_writes', JSON.stringify({ uct: OTHER, name: 'c', kinds: [], ok: true })), admin);
   assert.deepEqual((store.data.get('club:12:member-writes-log') as { name: string }[]).map((w) => w.name), ['c', 'b', 'a'], 'le vieux est retiré de la liste');
   log = (await (await handleWith(req('GET', 'action=member_writes'), admin)).json()) as typeof log;

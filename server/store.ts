@@ -22,8 +22,6 @@ export interface Store {
   /** Écrit la valeur ; sans `ex`, une éventuelle expiration précédente est levée (comme SET dans Redis). */
   set<T>(key: string, value: T, options?: SetOptions): Promise<void>;
   del(key: string): Promise<void>;
-  /** Supprime les clés qui correspondent au motif (« * » = n'importe quoi) ; renvoie leur nombre. */
-  deleteMatching(pattern: string): Promise<number>;
   /** Les clés qui correspondent au motif (SCAN dans Redis). */
   keys(pattern: string): Promise<string[]>;
   /** Ajoute en tête de liste (LPUSH) et ne garde que les `max` plus récents (LTRIM). */
@@ -102,11 +100,6 @@ function redisStore(): Store | null {
     },
     del: async (key) => {
       await redis.del(key);
-    },
-    deleteMatching: async (pattern) => {
-      let deleted = 0;
-      for (const part of chunks(await keys(pattern), 500)) deleted += await redis.del(...part);
-      return deleted;
     },
     keys,
     listPush: async (key, value, { max, ex }) => {
@@ -225,14 +218,6 @@ function stateStore(load: () => Promise<StoreState>, save: (state: StoreState) =
     del: async (key) => {
       const s = await current();
       if (remove(s, key)) await save(s);
-    },
-    deleteMatching: async (pattern) => {
-      const s = await current();
-      const keys = keysOf(s, pattern);
-      if (!keys.length) return 0;
-      for (const k of keys) remove(s, k);
-      await save(s);
-      return keys.length;
     },
     keys: async (pattern) => keysOf(await current(), pattern),
     listPush: async (key, value, { max, ex }) => {

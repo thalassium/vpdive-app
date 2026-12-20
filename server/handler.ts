@@ -75,7 +75,6 @@
  *   club:<id>:arbitrage-checks       cas d'arbitrage vérifiés (qui, quand, commentaire)
  *   club:<id>:member-writes-log      journal des écritures de fiches VPDive : liste Redis, la plus récente
  *                                    en tête, les 300 dernières [chaque entrée 1 an]
- *   club:<id>:member-writes          ancien journal (un tableau dans une clé), repris dans la liste puis effacé
  *   club:<id>:brevet-map             correspondance des brevets
  *   club:<id>:fiche:<fiche>          fiche de suivi de formation d'un élève [3 ans après le dernier enregistrement]
  *   club:<id>:fiches                 résumé de chaque fiche de suivi (liste, séances à remplir, qui la voit)
@@ -132,12 +131,6 @@ export interface RolesDoc {
   admins: string[];
   /** Admins VPDive à qui le rôle admin de l'appli a été retiré. */
   revoked: string[];
-  /**
-   * Ancien emplacement des membres connus (avant la clé club:<id>:known) :
-   * fusionné dans la nouvelle clé à la première lecture, retiré d'ici au
-   * prochain enregistrement d'un rôle.
-   */
-  known?: KnownMap;
 }
 
 const emptyRoles = (): RolesDoc => ({ version: 2, superAdmins: [], admins: [], revoked: [] });
@@ -151,8 +144,6 @@ const ffessmKey = (c: Caller, kind: string) => `club:${c.clubId}:ffessm${kind ==
 const linksKey = (c: Caller) => `club:${c.clubId}:member-links`;
 const brevetMapKey = (c: Caller) => `club:${c.clubId}:brevet-map`;
 const checksKey = (c: Caller) => `club:${c.clubId}:arbitrage-checks`;
-/** Ancien journal : un tableau dans une seule clé (jusqu'à 18 Mo), repris dans la liste. */
-const oldWritesKey = (c: Caller) => `club:${c.clubId}:member-writes`;
 const writesKey = (c: Caller) => `club:${c.clubId}:member-writes-log`;
 const ficheKey = (c: Caller, id: string) => `club:${c.clubId}:fiche:${id}`;
 const fichesKey = (c: Caller) => `club:${c.clubId}:fiches`;
@@ -307,24 +298,6 @@ function safePageUrl(raw: unknown): string {
     return `${u.pathname}${hash}`.slice(0, 200);
   } catch {
     return '';
-  }
-}
-
-/** Le journal des écritures quitte l'ancienne clé (un gros tableau) pour la liste, une seule fois. */
-async function migrateWrites(store: Store, caller: Caller): Promise<void> {
-  const old = await store.get<MemberWrite[]>(oldWritesKey(caller));
-  if (old === null) return;
-  const lockKey = `${writesKey(caller)}:lock`;
-  if (!(await acquireLock(store, lockKey))) throw new HttpError(409, BUSY);
-  try {
-    const again = await store.get<MemberWrite[]>(oldWritesKey(caller));
-    if (again === null) return;
-    // Du plus ancien au plus récent : le plus récent finit en tête de liste.
-    for (const w of (Array.isArray(again) ? again : []).slice(-WRITES_MAX)) await store.listPush(writesKey(caller), w, { max: WRITES_MAX, ex: WRITES_TTL_S });
-    await store.del(oldWritesKey(caller));
-    log('info', { action: 'member_writes', message: 'Ancien journal des écritures repris dans la liste', count: Array.isArray(again) ? again.length : 0 });
-  } finally {
-    await store.unlock(lockKey).catch(() => {});
   }
 }
 
@@ -496,37 +469,14 @@ async function isDpCached(deps: Deps, caller: Caller, event: string): Promise<bo
 }
 
 /**
- * La messagerie de l'appli est désormais celle de VPDive : les conversations de
- * l'ancienne messagerie maison (club:<id>:chat…) sont effacées une fois pour toutes,
- * au premier appel qui suit la mise en ligne. Une fois fait, on ne relit plus la
- * marque tant que l'instance reste chaude.
- */
-const CHAT_PURGED = 'app:chat-purged-v1';
-let purged = false;
-async function purgeOldChat(store: Store): Promise<void> {
-  if (purged) return;
-  if (!(await store.get(CHAT_PURGED))) {
-    const deleted = await store.deleteMatching('club:*:chat*');
-    await store.set(CHAT_PURGED, { at: new Date().toISOString(), deleted });
-  }
-  purged = true;
-}
-
-/**
  * Rôles et membres connus du club. Les membres connus ont leur propre clé
  * (écrite à chaque passage) pour ne pas écraser un changement de rôle en cours.
- * Un ancien document qui les contient encore est fusionné une fois dans la nouvelle clé.
  */
 async function loadRoles(store: Store, caller: Caller): Promise<{ roles: RolesDoc; known: KnownMap }> {
   const [savedRoles, savedKnown] = await Promise.all([store.get<RolesDoc | { version?: number }>(rolesKey(caller)), store.get<KnownMap>(knownKey(caller))]);
   // Première version (rôles par identifiant de compte, avant octobre 2026) : on repart de zéro.
   const roles: RolesDoc = savedRoles && savedRoles.version === 2 ? (savedRoles as RolesDoc) : emptyRoles();
-  let known: KnownMap = savedKnown ?? {};
-  if (savedKnown === null && roles.known) {
-    known = { ...roles.known };
-    await store.set(knownKey(caller), known);
-  }
-  return { roles, known };
+  return { roles, known: savedKnown ?? {} };
 }
 
 /** Ce dont `handle` a besoin ; remplaçable dans les tests (pas de VPDive ni de base). */
@@ -585,7 +535,6 @@ export async function handleWith(request: Request, deps: Deps): Promise<Response
     }
 
     const store = withRetention(deps.store());
-    await purgeOldChat(store);
     const loaded = await loadRoles(store, caller);
     const { roles } = loaded;
     let { known } = loaded;
@@ -652,8 +601,6 @@ export async function handleWith(request: Request, deps: Deps): Promise<Response
           next.superAdmins = drop(next.superAdmins);
           next.revoked = add(next.revoked);
         }
-        // Les membres connus vivent désormais dans leur propre clé : on ne les réécrit plus ici.
-        delete next.known;
         return next;
       });
       log('info', { action: 'role', status: 200, message: 'Rôle modifié', club: caller.clubId });
@@ -763,7 +710,6 @@ export async function handleWith(request: Request, deps: Deps): Promise<Response
     // Une liste Redis (la plus récente en tête, 300 au plus, chaque entrée gardée un an).
     if (action === 'member_writes') {
       if (role === 'member') throw new HttpError(403, 'Réservé aux admins.');
-      await migrateWrites(store, caller);
       if (request.method === 'GET') {
         const cutoff = Date.now() - WRITES_TTL_S * 1000;
         const recent = await store.listRange<MemberWrite>(writesKey(caller), 0, WRITES_MAX - 1);

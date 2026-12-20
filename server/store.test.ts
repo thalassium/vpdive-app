@@ -32,7 +32,7 @@ test('fileStore.lock : expire de lui-même après la durée de vie', async () =>
   assert.equal(await store.lock('k', 20), true, 'repris après expiration');
 });
 
-test('fileStore : get/set/deleteMatching dans un fichier temporaire', async () => {
+test('fileStore : get/set/del dans un fichier temporaire', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'vpdive-store-'));
   try {
     const store = fileStore(join(dir, 'sub', 'store.json'));
@@ -40,7 +40,7 @@ test('fileStore : get/set/deleteMatching dans un fichier temporaire', async () =
     await store.set('club:1:roles', { version: 2 });
     await store.set('club:1:chat:x', 1);
     assert.deepEqual(await store.get('club:1:roles'), { version: 2 });
-    assert.equal(await store.deleteMatching('club:*:chat*'), 1);
+    await store.del('club:1:chat:x');
     assert.equal(await store.get('club:1:chat:x'), null);
     assert.deepEqual(await store.get('club:1:roles'), { version: 2 });
   } finally {
