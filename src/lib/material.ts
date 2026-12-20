@@ -54,7 +54,7 @@ export interface MaterialSummary {
   waiting: MaterialPerson[];
 }
 
-export const UNKNOWN_SIZE = 'taille ?';
+const UNKNOWN_SIZE = 'taille ?';
 /** Une taille à demander au plongeur (inconnue en tout ou en partie). */
 export const isUnknownSize = (size: string) => size.includes('?');
 

@@ -25,7 +25,7 @@ const focusables = (root: HTMLElement) =>
  * partie, comme la liste d'un menu déroulant (components/Menu.tsx) : le focus peut y aller
  * sans sortir du dialogue, et ils gèrent eux-mêmes Échap et Tab.
  */
-export const DIALOG_PORTAL_ATTR = 'data-dialog-portal';
+const DIALOG_PORTAL_ATTR = 'data-dialog-portal';
 const inPortal = (el: Element | null) => !!el?.closest(`[${DIALOG_PORTAL_ATTR}]`);
 
 let seq = 0;

@@ -36,7 +36,6 @@ interface Props {
 const eventDay = (ev: CalendarEvent) => ymd(new Date(ev.start));
 const timeOf = (ev: CalendarEvent) =>
   ev.allDay ? 'Journée' : new Date(ev.start).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
-const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? 's' : ''}`;
 
 /**
  * Météo de l'agenda = celle de l'onglet Météo : Pointe Rouge (le port, SPOTS[0]),
@@ -634,15 +633,7 @@ export function EventCard({ ev, today, wind, onClick }: { ev: CalendarEvent; tod
 }
 const left0 = (ev: CalendarEvent) => ev.availableSpots === 0;
 
-/** Availability wording + tone, shared by cards and chips. */
-function availability(ev: CalendarEvent): { text: string; tone: 'ok' | 'warn' | 'muted' } | null {
-  if (ev.availableSpots === null) return null;
-  if (ev.availableSpots === 0) return { text: ev.hasWaitingList ? 'Complet · liste d’attente' : 'Complet', tone: 'warn' };
-  return { text: `${plural(ev.availableSpots, 'place')} libre${ev.availableSpots > 1 ? 's' : ''}`, tone: ev.availableSpots <= 2 ? 'warn' : 'muted' };
-}
-
 function EventChip({ ev, onClick }: { ev: CalendarEvent; onClick: () => void }) {
-  const a = availability(ev);
   return (
     <button
       onClick={onClick}
@@ -663,8 +654,8 @@ function EventChip({ ev, onClick }: { ev: CalendarEvent; onClick: () => void }) 
             <Check className="w-3 h-3" strokeWidth={3} /> Inscrit
           </span>
         ) : (
-          a && (
-            <span className={`${a.tone === 'warn' ? 'text-warn font-semibold' : 'text-muted'}`}>
+          ev.availableSpots !== null && (
+            <span className={ev.availableSpots <= 2 ? 'text-warn font-semibold' : 'text-muted'}>
               {ev.availableSpots === 0 ? 'complet' : `${ev.availableSpots} pl.`}
             </span>
           )

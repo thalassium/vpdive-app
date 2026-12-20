@@ -8,7 +8,7 @@ export interface SantaStatus {
   exclusions: [string, string][];
 }
 
-export class SantaError extends Error {
+class SantaError extends Error {
   constructor(
     readonly status: number,
     message: string,

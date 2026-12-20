@@ -100,7 +100,7 @@ const WHAT: Record<DocKind, (year: string) => { text: string; it: string }> = {
 const joinFr = (items: string[]): string =>
   items.length <= 1 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} et ${items[items.length - 1]}`;
 
-export const PROFILE_URL = 'https://septentrion-env.vpdive.com/app/profile';
+const PROFILE_URL = 'https://septentrion-env.vpdive.com/app/profile';
 
 /** Relance d'une personne, pour sa prochaine sortie concernée. */
 export function reminderText(p: { firstName: string; date: string; title: string; kinds: DocKind[]; year: string; from: string }): string {

@@ -8,7 +8,7 @@ import { useEffect, useState } from 'react';
  * Cinq onglets (NAV) : Agenda, Environnement, Engagement, Messagerie, Profil. Cours et Sites
  * de plongée s'ouvrent depuis le menu Plongée (DIVE_SCREENS).
  */
-export const DIVE_SCREENS = ['cours', 'sites'] as const;
+const DIVE_SCREENS = ['cours', 'sites'] as const;
 export type DiveScreen = (typeof DIVE_SCREENS)[number];
 export type NavId = 'agenda' | 'environnement' | 'engagement' | 'messages' | 'profil';
 export type Tab = NavId | DiveScreen;
