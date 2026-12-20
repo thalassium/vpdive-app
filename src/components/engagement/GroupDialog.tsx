@@ -55,14 +55,18 @@ export function GroupDialog({
     const from = new Date();
     const to = new Date(from.getFullYear(), from.getMonth() + 6, from.getDate());
     communityApi.events(ymd(from), ymd(to)).then(
-      // Les actions validées, et celles que j'ai proposées (en attente ou refusées).
-      (r) => live && setEvents(r.events.filter((e) => e.groupId === group.id && (e.status === 'approved' || e.by.uct === me.uct))),
-      (e) => live && !onSessionLost(e) && setEvents([]),
+      // Les actions validées, celles que j'ai proposées (en attente ou refusées), et pour un admin celles à valider.
+      (r) => live && setEvents(r.events.filter((e) => e.groupId === group.id && (e.status === 'approved' || e.by.uct === me.uct || (admin && e.status === 'pending')))),
+      (e) => {
+        if (!live || onSessionLost(e)) return;
+        setEvents([]);
+        setError(message(e));
+      },
     );
     return () => {
       live = false;
     };
-  }, [group.id, me.uct, onSessionLost]);
+  }, [group.id, me.uct, admin, onSessionLost]);
 
   const run = async (body: Parameters<typeof communityApi.group>[0], close = false) => {
     setBusy(true);
@@ -130,7 +134,7 @@ export function GroupDialog({
                     <span className="flex-1 min-w-0">
                       <span className="flex items-center gap-2">
                         <span className="font-semibold text-ink truncate">{e.title}</span>
-                        {e.status === 'pending' && <span className="shrink-0 rounded-full bg-warn-soft text-warn px-2 py-0.5 text-xs font-semibold">En attente</span>}
+                        {e.status === 'pending' && <span className="shrink-0 rounded-full bg-warn-soft text-warn px-2 py-0.5 text-xs font-semibold">{admin ? 'À valider' : 'En attente'}</span>}
                         {e.status === 'refused' && <span className="shrink-0 rounded-full bg-danger-soft text-danger px-2 py-0.5 text-xs font-semibold">Refusée</span>}
                       </span>
                       <span className="block text-sm text-muted first-letter:uppercase">

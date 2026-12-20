@@ -28,6 +28,8 @@ interface Props {
   onSubscribe?: () => void;
   /** Agendas importés qui n'ont pas répondu. */
   failedFeeds?: string[];
+  /** Événements du club (Gabian) illisibles. */
+  clubError?: string | null;
 }
 
 const eventDay = (ev: CalendarEvent) => ymd(new Date(ev.start));
@@ -91,7 +93,7 @@ const FAMILIES: { id: FamilyFilter; label: string }[] = [
   { id: 'event', label: 'Événements' },
 ];
 
-export function StandardCalendar({ month, onMonthChange, events, isLoading, error, onRefresh, onOpenEvent, onPropose, pendingCount = 0, onReview, onSubscribe, failedFeeds = [] }: Props) {
+export function StandardCalendar({ month, onMonthChange, events, isLoading, error, onRefresh, onOpenEvent, onPropose, pendingCount = 0, onReview, onSubscribe, failedFeeds = [], clubError = null }: Props) {
   // Météo : un bonus. Si Open-Meteo ne répond pas, l'agenda s'affiche sans le vent.
   const [slots, setSlots] = useState<Slot[] | null>(null);
   useEffect(() => {
@@ -280,6 +282,11 @@ export function StandardCalendar({ month, onMonthChange, events, isLoading, erro
       </div>
 
       {failedFeeds.length > 0 && <p className="mt-3 text-sm text-warn">Agenda injoignable : {failedFeeds.join(', ')}</p>}
+      {clubError && (
+        <p role="alert" className="mt-3 text-sm text-danger">
+          Événements du club non chargés : {clubError}
+        </p>
+      )}
 
       {error && (
         <div className="mt-5">

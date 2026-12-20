@@ -362,6 +362,7 @@ function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { ses
                 onReview={() => setReviewing(true)}
                 onSubscribe={me ? () => setSubscribing(true) : undefined}
                 failedFeeds={club.failed}
+                clubError={club.clubError}
               />
             )}
             {(tab === 'cours' || tab === 'environnement') && <PlaceholderView screen={tab} />}
@@ -477,7 +478,11 @@ function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { ses
           onClose={() => setEventForm(null)}
           onSaved={(saved) => {
             setEventForm(null);
-            if (saved) setClubSnapshot(saved);
+            if (saved) {
+              // Ce qu'on vient de proposer s'ouvre : publié, ou en attente de validation.
+              setClubSnapshot(saved);
+              setClubOpen(saved.id);
+            }
             void club.reloadClub();
           }}
         />
