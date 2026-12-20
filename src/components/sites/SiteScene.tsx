@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
-import { Line, MapControls, OrbitControls } from '@react-three/drei';
+import { Html, Line, MapControls, OrbitControls } from '@react-three/drei';
 import { BuoyTag } from './BuoyTag';
-import { DoubleSide, MOUSE, type Object3D, PerspectiveCamera, TOUCH, Vector3 } from 'three';
+import { DoubleSide, type Group, MOUSE, type Object3D, PerspectiveCamera, TOUCH, Vector3 } from 'three';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import { heightAt, type Pt } from '../../lib/diveRoute';
 import type { PilotInput, Telemetry } from './pilot';
@@ -159,6 +159,20 @@ function Scene({ data, view, route, tracing, onAddPoint, followLeg, resetKey, on
     // eslint-disable-next-line react-hooks/exhaustive-deps -- ground ne dépend que du relief
   }, [route, terrain]);
 
+  // Sonde de la carte (souris seulement) : la profondeur sous le pointeur, mise à jour sans rendu React.
+  const probeRef = useRef<Group>(null);
+  const probeText = useRef<HTMLDivElement>(null);
+  const onProbe = (e: ThreeEvent<PointerEvent>) => {
+    const g = probeRef.current;
+    const t = probeText.current;
+    if (!g || !t || e.nativeEvent.pointerType !== 'mouse') return;
+    const h = groundXZ(e.point.x, e.point.z);
+    g.position.copy(e.point);
+    t.textContent = `${Math.round(-h)} m`;
+    t.style.display = h < 0 ? '' : 'none';
+  };
+  const hideProbe = () => probeText.current && (probeText.current.style.display = 'none');
+
   const extent = (meta.size - 1) * meta.spacing;
   return (
     <>
@@ -170,7 +184,16 @@ function Scene({ data, view, route, tracing, onAddPoint, followLeg, resetKey, on
       ) : (
         <CameraRig resetKey={resetKey} route={route} followLeg={followLeg} ground={ground} buoys={buoys} onCamera={onCamera} />
       )}
-      <mesh geometry={geometry} material={seabed} onClick={onClick} />
+      <mesh geometry={geometry} material={seabed} onClick={onClick} onPointerMove={dive ? undefined : onProbe} onPointerOut={hideProbe} />
+      {!dive && (
+        <group ref={probeRef}>
+          <Html style={{ pointerEvents: 'none' }}>
+            <div ref={probeText} style={{ display: 'none' }} className="ml-3 -mt-7 whitespace-nowrap rounded-full bg-white/90 px-2 py-0.5 text-xs font-semibold tabular-nums text-ink shadow-card">
+              0 m
+            </div>
+          </Html>
+        </group>
+      )}
 
       {dive ? (
         <>
@@ -203,6 +226,7 @@ function Scene({ data, view, route, tracing, onAddPoint, followLeg, resetKey, on
       {/* Les bouées d'amarrage : un bout du fond jusqu'à la surface, la bouée blanche, son nom (touchable). */}
       {buoys.map((b, i) => {
         const bottom = ground(b);
+        const label = bottom < 0 ? `${b.label} · ${Math.round(-bottom)} m` : b.label;
         const pick = (e: ThreeEvent<MouseEvent>) => {
           if (tracing || e.delta > 6) return;
           e.stopPropagation();
@@ -221,7 +245,7 @@ function Scene({ data, view, route, tracing, onAddPoint, followLeg, resetKey, on
               <meshLambertMaterial color={i === buoy ? '#ffffff' : '#eef1f4'} />
             </mesh>
             <group position-y={dive ? 1.2 : 2}>
-              <BuoyTag label={b.label} chosen={i === buoy} height={dive ? 0.04 : 0.034} onPick={pick} />
+              <BuoyTag label={label} chosen={i === buoy} height={dive ? 0.04 : 0.034} onPick={pick} />
             </group>
           </group>
         );
@@ -368,12 +392,12 @@ function CameraRig({
   const stop = () => (goalRef.current = null);
   const common = { ref: controlsRef, makeDefault: true, enableDamping: true, dampingFactor: 0.12, onStart: stop } as const;
   return followLeg === null ? (
-    // Carte : elle glisse sous le doigt, deux doigts pour zoomer et tourner.
+    // Carte : elle glisse sous le doigt, deux doigts pour zoomer, tourner et incliner (clic droit à la souris).
     <MapControls
       {...common}
       minDistance={12}
       maxDistance={900}
-      maxPolarAngle={0.0001}
+      maxPolarAngle={Math.PI * 0.42}
       screenSpacePanning
       touches={{ ONE: TOUCH.PAN, TWO: TOUCH.DOLLY_ROTATE }}
       mouseButtons={{ LEFT: MOUSE.PAN, MIDDLE: MOUSE.DOLLY, RIGHT: MOUSE.ROTATE }}
