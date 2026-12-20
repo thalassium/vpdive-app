@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
-import { communityApi, type ClubEvent, type Person, type ThreadMessage, type WorkGroup } from '../../services/communityApi';
+import { communityApi, type ClubEvent, type GroupSummary, type Person, type WorkGroup } from '../../services/communityApi';
 import { formatRange } from '../../lib/calendarLinks';
 import { ymd } from '../../lib/dates';
 import { message } from '../../lib/errors';
 import { isSessionLost } from '../../services/vpdive';
+
+type Last = NonNullable<GroupSummary['last']>;
 
 const EVENTS_SHOWN = 4;
 const CHATS_SHOWN = 3;
@@ -30,7 +32,7 @@ export function EngagementFeed({
 }) {
   const [events, setEvents] = useState<ClubEvent[] | null>(null);
   const [eventsError, setEventsError] = useState<string | null>(null);
-  const [chats, setChats] = useState<{ id: string; last: ThreadMessage }[] | null>(null);
+  const [chats, setChats] = useState<{ id: string; last: Last }[] | null>(null);
   const [chatsError, setChatsError] = useState<string | null>(null);
   // Identifiants des projets du membre (null : projets pas encore lus) : l'effet relit les fils quand ils changent.
   const mineKey = groups && groups.filter((g) => g.members.some((m) => m.uct === me.uct)).map((g) => g.id).join(',');
@@ -52,9 +54,9 @@ export function EngagementFeed({
   useEffect(() => {
     let live = true;
     if (mineKey === null) return;
-    const list = mineKey ? mineKey.split(',') : [];
-    Promise.all(list.map((id) => communityApi.thread(id).then((messages) => ({ id, last: messages[messages.length - 1] })))).then(
-      (threads) => live && setChats(threads.flatMap((t) => (t.last ? [{ id: t.id, last: t.last }] : [])).sort((a, b) => b.last.at.localeCompare(a.last.at))),
+    // Un appel pour tous les projets du membre : le serveur rend déjà le dernier message de chacun.
+    communityApi.myGroups().then(
+      (mine) => live && setChats(mine.flatMap((g) => (g.last ? [{ id: g.id, last: g.last }] : [])).sort((a, b) => b.last.at.localeCompare(a.last.at))),
       (e) => live && !isSessionLost(e) && setChatsError(message(e)),
     );
     return () => {
@@ -63,7 +65,7 @@ export function EngagementFeed({
   }, [mineKey]);
 
   const shown = chats && chats.flatMap(({ id, last }) => groups?.filter((g) => g.id === id).map((group) => ({ group, last })) ?? []).slice(0, CHATS_SHOWN);
-  const authorOf = (m: ThreadMessage) => (m.by.uct === me.uct ? 'Vous' : m.by.name.split(' ')[0]);
+  const authorOf = (m: Last) => (m.by.uct === me.uct ? 'Vous' : m.by.name.split(' ')[0]);
 
   return (
     <div className="grid sm:grid-cols-2 gap-3">

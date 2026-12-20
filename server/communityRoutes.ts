@@ -191,10 +191,16 @@ async function readBody(ctx: CommunityContext, max = MAX_BODY): Promise<Record<s
  * Marque lu le fil d'un groupe jusqu'à son dernier message, et le rend.
  * Une marque par membre : lu sur un appareil, lu sur les autres.
  */
-async function markRead(store: Store, club: string, uct: string, id: string, groups: GroupsDoc | null): Promise<ThreadMessage[]> {
+async function markRead(ctx: CommunityContext, club: string, uct: string, id: string, groups: GroupsDoc | null): Promise<ThreadMessage[]> {
+  const { store } = ctx;
   const [thread, marks] = await Promise.all([store.get<ThreadMessage[]>(threadKey(club, id)), store.get<ReadMarks>(readKey(club, uct))]);
   const mark = markOf(thread);
-  if (mark && marks?.[id]?.id !== mark.id) await store.set(readKey(club, uct), setMark(marks, id, mark, groups, uct));
+  // Sous verrou, relu : deux groupes lus en même temps (téléphone et ordinateur) ne s'effacent pas.
+  // Verrou pris (l'autre appareil écrit à l'instant) : le fil se lit quand même, la marque suivra à la prochaine lecture.
+  if (mark && marks?.[id]?.id !== mark.id)
+    await ctx.updateShared<ReadMarks>(store, readKey(club, uct), (cur) => setMark(cur, id, mark, groups, uct)).catch((e: unknown) => {
+      if (!(e instanceof HttpError && e.status === 409)) throw e;
+    });
   return thread ?? [];
 }
 
@@ -306,7 +312,7 @@ export async function communityAction(action: string, ctx: CommunityContext): Pr
     const { group } = out;
     if (kind === 'delete' && group) await store.del(threadKey(club, group.id));
     // Qui arrive dans un groupe ne trouve pas son historique en non-lus.
-    if (out.arriving && isMember(saved[body.id as string], out.arriving)) await markRead(store, club, out.arriving, body.id as string, saved);
+    if (out.arriving && isMember(saved[body.id as string], out.arriving)) await markRead(ctx, club, out.arriving, body.id as string, saved);
     return json({ groups: sorted(saved), ...(kind === 'create' && group ? { id: group.id } : {}) });
   }
 
@@ -350,7 +356,7 @@ export async function communityAction(action: string, ctx: CommunityContext): Pr
     if (url.searchParams.get('read') === '1') {
       const groups = await store.get<GroupsDoc>(groupsKey(club));
       if (!isMember(groups?.[id], me.uct)) throw new HttpError(403, 'Réservé aux membres du groupe.');
-      return json({ messages: await markRead(store, club, me.uct, id, groups) });
+      return json({ messages: await markRead(ctx, club, me.uct, id, groups) });
     }
     return json({ messages: (await store.get<ThreadMessage[]>(threadKey(club, id))) ?? [] });
   }

@@ -173,7 +173,9 @@ export function MessagesView({
 
   // Les groupes connus ici, pour la pastille de l'onglet : elle ne relit pas le serveur pour les compter.
   const groupsRef = useRef(groups);
-  groupsRef.current = groups;
+  useEffect(() => {
+    groupsRef.current = groups;
+  }, [groups]);
   const notifyRead = () => onReadRef.current(groupsRef.current ? groupsUnread(groupsRef.current) : undefined);
 
   const loadList = useCallback(

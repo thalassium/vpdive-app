@@ -160,12 +160,15 @@ export const communityApi = {
   myOutings: (from: string, to: string, items: OutingItem[]) => appCall<{ ok: true }>('action=my_outings', { method: 'POST', body: { from, to, items } }),
 };
 
-/** Le fil d'un projet derrière le port de la conversation ouverte (lib/chatSession) : chaque écriture rend tout le fil. */
-export const projectThread: ChatPort<ThreadMessage[]> = {
-  read: (id) => communityApi.thread(id),
+/**
+ * Le fil d'un projet derrière le port de la conversation ouverte (lib/chatSession) : chaque écriture rend tout le fil.
+ * Un membre qui le lit le marque lu (comme dans la Messagerie) ; un non-membre le lit seulement.
+ */
+export const projectThread = (member: boolean): ChatPort<ThreadMessage[]> => ({
+  read: (id) => communityApi.thread(id, member),
   send: async (id, text) => ({ id, thread: await communityApi.post(id, text) }),
   remove: communityApi.unpost,
-};
+});
 
 /** Adresse du flux « Mes événements » d'un membre. */
 export const icalUrl = (token: string) => `${location.origin}/api/app?action=ical&t=${encodeURIComponent(token)}`;

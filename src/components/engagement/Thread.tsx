@@ -10,7 +10,7 @@ const when = (iso: string) => new Date(iso).toLocaleString('fr-FR', { day: 'nume
 /** Le fil d'un projet : tous le lisent, ses membres y écrivent. */
 export function Thread({ groupId, me, member, admin }: { groupId: string; me: Person; member: boolean; admin: boolean }) {
   // Envoi pessimiste : le message n'apparaît qu'une fois enregistré, le brouillon reste en cas d'échec.
-  const [chat, session] = useChatSession<{ id: string; title: string }, ThreadMessage[]>(projectThread, { delivery: 'pessimistic' });
+  const [chat, session] = useChatSession<{ id: string; title: string }, ThreadMessage[]>(projectThread(member), { delivery: 'pessimistic' });
   const [draft, setDraft] = useState('');
   const end = useRef<HTMLDivElement>(null);
 
