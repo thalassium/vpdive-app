@@ -62,8 +62,6 @@ export interface WorkGroup {
   description: string;
   themeId?: ThemeId | null;
   section: { token: string; name: string } | null;
-  /** Version du visuel ; null sans visuel. */
-  cover?: string | null;
   members: Person[];
   by: string;
   byUct?: string;
@@ -77,9 +75,10 @@ export interface GroupInput {
   section: { token: string; name: string } | null;
 }
 
-export interface ThemeMembers {
+/** Un thème : la version de son visuel, null sans visuel. */
+export interface ThemeInfo {
   id: ThemeId;
-  members: Person[];
+  cover: string | null;
 }
 
 export interface ThreadMessage {
@@ -125,14 +124,12 @@ export const communityApi = {
   event: (body: EventOp) => appCall<{ ok: true; event: ClubEvent | null }>('action=club_events', { method: 'POST', body }),
   groups: () => appCall<{ groups: WorkGroup[] }>('action=groups').then((r) => r.groups),
   group: (body: GroupOp) => appCall<{ groups: WorkGroup[] }>('action=groups', { method: 'POST', body }).then((r) => r.groups),
-  themes: () => appCall<{ themes: ThemeMembers[] }>('action=themes').then((r) => r.themes),
-  theme: (id: ThemeId, join: boolean) =>
-    appCall<{ themes: ThemeMembers[]; groups?: WorkGroup[] }>('action=themes', { method: 'POST', body: { op: join ? 'join' : 'leave', id } }),
+  themes: () => appCall<{ themes: ThemeInfo[] }>('action=themes').then((r) => r.themes),
+  /** Super-admins : visuel d'un thème (data URL), null pour le retirer. */
+  setThemeCover: (id: ThemeId, image: string | null) =>
+    appCall<{ themes: ThemeInfo[] }>('action=themes&op=cover', { method: 'POST', body: { id, image } }).then((r) => r.themes),
   createGroup: (group: GroupInput) => appCall<{ groups: WorkGroup[]; id: string }>('action=groups', { method: 'POST', body: { op: 'create', group } }),
-  setCover: (id: string, image: string | null) =>
-    appCall<{ groups: WorkGroup[] }>('action=groups&op=cover', { method: 'POST', body: { id, image } }).then((r) => r.groups),
-  cover: (id: string, version: string) =>
-    appCall<{ image: string }>(`action=cover&id=${encodeURIComponent(id)}&v=${encodeURIComponent(version)}`).then((r) => r.image),
+  cover: (theme: ThemeId, version: string) => appCall<{ image: string }>(`action=cover&theme=${theme}&v=${encodeURIComponent(version)}`).then((r) => r.image),
   thread: (id: string) => appCall<{ messages: ThreadMessage[] }>(`action=thread&id=${encodeURIComponent(id)}`).then((r) => r.messages),
   post: (id: string, text: string) => appCall<{ messages: ThreadMessage[] }>('action=thread', { method: 'POST', body: { op: 'post', id, text } }).then((r) => r.messages),
   unpost: (id: string, message: string) =>

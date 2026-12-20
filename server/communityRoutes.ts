@@ -4,11 +4,11 @@
  *   GET  ?action=club_events&from=AAAA-MM-JJ&to=AAAA-MM-JJ   événements du club et des agendas importés
  *   POST ?action=club_events {op: propose|edit|review|delete|join|leave, …}
  *   GET  ?action=groups                                       projets (groupes de travail)
- *   POST ?action=groups {op: create|update|delete|join|leave|remove|cover, …}
- *                                                            create : tous ; update/delete/cover : créateur ou admin ; remove : admins
- *   GET  ?action=themes                                       membres de chaque thème
- *   POST ?action=themes {op: join|leave, id}                  quitter un thème fait quitter ses projets
- *   GET  ?action=cover&id=<projet>&v=<version>                visuel d'un projet (data URL, gardé en cache)
+ *   POST ?action=groups {op: create|update|delete|join|leave|remove, …}
+ *                                                            create : tous ; update/delete : créateur ou admin ; remove : admins
+ *   GET  ?action=themes                                       thèmes et version de leur visuel
+ *   POST ?action=themes&op=cover {id, image|null}             super-admins : visuel d'un thème
+ *   GET  ?action=cover&theme=<thème>&v=<version>              visuel d'un thème (data URL, gardé en cache)
  *   GET  ?action=thread&id=<projet>                           fil de discussion d'un projet
  *   POST ?action=thread {op: post|delete, id, …}              écrire : membres du projet ; supprimer : auteur ou admin
  *   GET  ?action=calendar_feeds                               admins : agendas importés (adresse masquée)
@@ -21,8 +21,8 @@
  * Stockage :
  *   club:<id>:club-events              événements proposés et validés
  *   club:<id>:groups                   projets (groupes de travail)
- *   club:<id>:theme-members            membres de chaque thème
- *   club:<id>:cover:<projet>           visuel d'un projet
+ *   club:<id>:theme-covers             version du visuel de chaque thème
+ *   club:<id>:theme-cover:<thème>      visuel d'un thème
  *   club:<id>:thread:<projet>          fil de discussion d'un projet
  *   club:<id>:calendar-feeds           agendas importés (adresses secrètes)
  *   club:<id>:calendar-cache:<feed>    événements lus dans un agenda importé [15 min]
@@ -52,11 +52,8 @@ import {
   isMember,
   joinEvent,
   joinGroup,
-  joinTheme,
-  leaveThemeGroups,
   needGroup,
   postMessage,
-  setCover,
   themesView,
   validId,
   validTheme,
@@ -74,7 +71,7 @@ import {
   type GroupsDoc,
   type OutingSnapshot,
   type Person,
-  type ThemeMembersDoc,
+  type ThemeCoversDoc,
   type ThreadMessage,
   type WorkGroup,
 } from './community.js';
@@ -95,8 +92,8 @@ export interface CommunityContext {
 
 const eventsKey = (club: string) => `club:${club}:club-events`;
 const groupsKey = (club: string) => `club:${club}:groups`;
-const themesKey = (club: string) => `club:${club}:theme-members`;
-const coverKey = (club: string, id: string) => `club:${club}:cover:${id}`;
+const themeCoversKey = (club: string) => `club:${club}:theme-covers`;
+const coverKey = (club: string, theme: string) => `club:${club}:theme-cover:${theme}`;
 const threadKey = (club: string, id: string) => `club:${club}:thread:${id}`;
 const feedsKey = (club: string) => `club:${club}:calendar-feeds`;
 const feedCacheKey = (club: string, feed: string) => `club:${club}:calendar-cache:${feed}`;
@@ -243,10 +240,8 @@ export async function communityAction(action: string, ctx: CommunityContext): Pr
   }
 
   if (action === 'groups' && request.method === 'POST') {
-    // Le visuel s'envoie à part (?op=cover) : seule demande autorisée à être lourde.
-    const isCover = url.searchParams.get('op') === 'cover';
-    const body = await readBody(ctx, isCover ? MAX_COVER_BODY : MAX_BODY);
-    const kind = isCover ? 'cover' : body.op;
+    const body = await readBody(ctx);
+    const kind = body.op;
     if (kind === 'remove' && !admin) throw new HttpError(403, 'Réservé aux admins.');
     const manager = async () => {
       const g = await guard(async () => needGroup(await store.get<GroupsDoc>(groupsKey(club)), body.id));
@@ -255,15 +250,6 @@ export async function communityAction(action: string, ctx: CommunityContext): Pr
     };
     const out: { group?: WorkGroup } = {};
     if (kind === 'update' || kind === 'delete') out.group = await manager();
-    if (kind === 'cover') {
-      const group = await manager();
-      const image = body.image === null ? null : await guard(() => coverImage(body.image));
-      if (image) await store.set(coverKey(club, group.id), image);
-      else await store.del(coverKey(club, group.id));
-      const stamp = image ? new Date().toISOString() : null;
-      const saved = await guard(() => ctx.updateShared<GroupsDoc>(store, groupsKey(club), (doc) => setCover(doc, body.id, stamp)));
-      return json({ groups: sorted(saved) });
-    }
     const saved = await guard(() =>
       ctx.updateShared<GroupsDoc>(store, groupsKey(club), (doc) => {
         if (kind === 'create') {
@@ -274,44 +260,37 @@ export async function communityAction(action: string, ctx: CommunityContext): Pr
         if (kind === 'update') return updateGroup(doc, body.id, groupFields(body.group));
         if (kind === 'delete') return deleteGroup(doc, body.id);
         if (kind === 'remove') return removeMember(doc, body.id, body.uct);
-        if (kind === 'join' || kind === 'leave') {
-          const r = joinGroup(doc, body.id, me, kind === 'join');
-          out.group = r[body.id as string];
-          return r;
-        }
+        if (kind === 'join' || kind === 'leave') return joinGroup(doc, body.id, me, kind === 'join');
         throw new HttpError(400, 'Opération inconnue.');
       }),
     );
-    // Créer ou rejoindre un projet inscrit dans son thème.
     const { group } = out;
-    const themeId = group?.themeId;
-    if ((kind === 'create' || kind === 'join') && validTheme(themeId)) {
-      await ctx.updateShared<ThemeMembersDoc>(store, themesKey(club), (doc) => joinTheme(doc, themeId, me, true));
-    }
-    if (kind === 'delete' && group) await Promise.all([store.del(coverKey(club, group.id)), store.del(threadKey(club, group.id))]);
+    if (kind === 'delete' && group) await store.del(threadKey(club, group.id));
     return json({ groups: sorted(saved), ...(kind === 'create' && group ? { id: group.id } : {}) });
   }
 
   if (action === 'themes' && request.method === 'GET') {
-    return json({ themes: themesView(await store.get<ThemeMembersDoc>(themesKey(club))) });
+    return json({ themes: themesView(await store.get<ThemeCoversDoc>(themeCoversKey(club))) });
   }
 
   if (action === 'themes' && request.method === 'POST') {
-    const body = await readBody(ctx);
-    if (body.op !== 'join' && body.op !== 'leave') throw new HttpError(400, 'Opération inconnue.');
-    const join = body.op === 'join';
-    const doc = await guard(() => ctx.updateShared<ThemeMembersDoc>(store, themesKey(club), (cur) => joinTheme(cur, body.id, me, join)));
-    let groups: WorkGroup[] | undefined;
-    if (!join && validTheme(body.id)) {
-      const themeId = body.id;
-      groups = sorted(await ctx.updateShared<GroupsDoc>(store, groupsKey(club), (cur) => leaveThemeGroups(cur, themeId, me.uct)));
-    }
-    return json({ themes: themesView(doc), ...(groups ? { groups } : {}) });
+    if (url.searchParams.get('op') !== 'cover') throw new HttpError(400, 'Opération inconnue.');
+    if (role !== 'superadmin') throw new HttpError(403, 'Réservé aux super-admins.');
+    // Le visuel s'envoie seul (?op=cover) : seule demande autorisée à être lourde.
+    const body = await readBody(ctx, MAX_COVER_BODY);
+    if (!validTheme(body.id)) throw new HttpError(400, 'Thème inconnu.');
+    const id = body.id;
+    const image = body.image === null ? null : await guard(() => coverImage(body.image));
+    if (image) await store.set(coverKey(club, id), image);
+    else await store.del(coverKey(club, id));
+    const stamp = image ? new Date().toISOString() : undefined;
+    const covers = await ctx.updateShared<ThemeCoversDoc>(store, themeCoversKey(club), (cur) => ({ ...cur, [id]: stamp }));
+    return json({ themes: themesView(covers) });
   }
 
   if (action === 'cover' && request.method === 'GET') {
-    const id = url.searchParams.get('id');
-    if (!validId(id)) throw new HttpError(400, 'Projet inconnu.');
+    const id = url.searchParams.get('theme');
+    if (!validTheme(id)) throw new HttpError(400, 'Thème inconnu.');
     const image = await store.get<string>(coverKey(club, id));
     if (!image) throw new HttpError(404, 'Pas de visuel.');
     // L'adresse porte la version du visuel (v=) : un nouveau visuel change d'adresse.

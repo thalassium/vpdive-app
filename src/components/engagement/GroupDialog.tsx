@@ -2,7 +2,7 @@ import { useEffect, useId, useState } from 'react';
 import { CalendarPlus, ChevronRight, MessageCircle, Pencil, Trash2, X } from 'lucide-react';
 import { Dialog, DialogHeader } from '../Dialog';
 import { Avatar } from '../Avatar';
-import { ProjectCover } from './ProjectCover';
+import { ThemeCover } from './ThemeCover';
 import { Thread } from './Thread';
 import { themeOf } from '../../lib/themes';
 import { useConfirm } from '../../hooks/useConfirm';
@@ -18,6 +18,7 @@ import { message } from '../../lib/errors';
  */
 export function GroupDialog({
   group,
+  themeCover,
   me,
   admin,
   onClose,
@@ -29,6 +30,8 @@ export function GroupDialog({
   onSessionLost,
 }: {
   group: WorkGroup;
+  /** Version du visuel du thème du projet. */
+  themeCover: string | null;
   me: Person;
   admin: boolean;
   onClose: () => void;
@@ -99,7 +102,7 @@ export function GroupDialog({
       />
       <div className="flex-1 overflow-y-auto px-5 sm:px-6 py-5 space-y-6">
         <div className="-mx-5 sm:-mx-6 -mt-5">
-          <ProjectCover group={group} className="relative h-44 sm:h-52" iconClass="left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-20 h-20" />
+          {group.themeId && <ThemeCover theme={group.themeId} cover={themeCover} className="relative h-28 sm:h-36" iconClass="left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-14 h-14" />}
           <div className="h-1" style={{ backgroundColor: theme.color }} />
         </div>
         <p className="inline-flex items-center gap-2 text-sm font-semibold" style={{ color: theme.color }}>

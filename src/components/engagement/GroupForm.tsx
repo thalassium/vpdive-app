@@ -1,15 +1,13 @@
 import { useEffect, useId, useState, type FormEvent } from 'react';
-import { ImagePlus, Lightbulb, X } from 'lucide-react';
+import { Lightbulb } from 'lucide-react';
 import { Dialog, DialogHeader } from '../Dialog';
 import { communityApi, type GroupInput, type WorkGroup } from '../../services/communityApi';
 import { messaging } from '../../services/messaging';
 import { message } from '../../lib/errors';
-import { shrinkImage } from '../../lib/coverImage';
 import { THEMES, type ThemeId } from '../../lib/themes';
-import { ProjectCover } from './ProjectCover';
 
 /**
- * Créer ou modifier un projet : thème, nom, description, visuel. Un admin peut
+ * Créer ou modifier un projet : thème, nom, description. Un admin peut
  * aussi lui relier une section VPDive.
  */
 export function GroupForm({
@@ -32,8 +30,6 @@ export function GroupForm({
   const [themeId, setThemeId] = useState<ThemeId | null>(group?.themeId ?? theme ?? null);
   const [section, setSection] = useState<GroupInput['section']>(group?.section ?? null);
   const [sections, setSections] = useState<{ token: string; name: string }[] | null>(null);
-  /** Nouveau visuel (data URL), null : retiré, undefined : inchangé. */
-  const [image, setImage] = useState<string | null | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -49,16 +45,6 @@ export function GroupForm({
     };
   }, [admin]);
 
-  const pick = async (file: File | undefined) => {
-    if (!file) return;
-    setError(null);
-    try {
-      setImage(await shrinkImage(file));
-    } catch (e) {
-      setError(message(e));
-    }
-  };
-
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!themeId) {
@@ -69,18 +55,11 @@ export function GroupForm({
     setError(null);
     const input: GroupInput = { name, description, themeId, section };
     try {
-      let groups: WorkGroup[];
-      let id: string;
-      if (group) {
-        groups = await communityApi.group({ op: 'update', id: group.id, group: input });
-        id = group.id;
-      } else {
+      if (group) onSaved(await communityApi.group({ op: 'update', id: group.id, group: input }), group.id);
+      else {
         const r = await communityApi.createGroup(input);
-        groups = r.groups;
-        id = r.id;
+        onSaved(r.groups, r.id);
       }
-      if (image !== undefined) groups = await communityApi.setCover(id, image);
-      onSaved(groups, id);
     } catch (err) {
       setError(message(err));
       setBusy(false);
@@ -90,7 +69,6 @@ export function GroupForm({
   // La section déjà reliée reste proposée même si l'admin n'en fait pas partie.
   const options = sections && section && !sections.some((s) => s.token === section.token) ? [section, ...sections] : (sections ?? []);
   const label = 'block text-sm font-semibold text-ink mb-1.5';
-  const hasCover = image !== undefined ? image !== null : !!group?.cover;
 
   return (
     <Dialog label="projet-form" onClose={onClose} canClose={() => !busy} titleId={titleId} className="sm:max-w-lg h-dvh sm:h-auto sm:max-h-[92vh]" layer="z-[60]">
@@ -130,30 +108,6 @@ export function GroupForm({
             Description
           </label>
           <textarea id={`${titleId}-d`} rows={4} maxLength={2000} value={description} onChange={(e) => setDescription(e.target.value)} className="field w-full h-auto py-2.5 leading-relaxed" />
-        </div>
-
-        <div>
-          <span className={label}>Visuel</span>
-          <div className="relative h-40 rounded-2xl overflow-hidden">
-            {image ? (
-              <img src={image} alt="" className="absolute inset-0 w-full h-full object-cover" />
-            ) : (
-              <ProjectCover
-                group={{ ...(group ?? { id: 'nouveau', name, description, section: null, members: [], by: '', at: '' }), themeId, cover: image === null ? null : group?.cover }}
-                className="absolute inset-0"
-                iconClass="left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-16 h-16"
-              />
-            )}
-            <label className="absolute bottom-2 left-2 btn btn-quiet bg-surface/90 sm:h-10 cursor-pointer">
-              <ImagePlus className="w-4 h-4" /> {hasCover ? 'Changer' : 'Ajouter une photo'}
-              <input type="file" accept="image/*" className="sr-only" onChange={(e) => void pick(e.target.files?.[0])} />
-            </label>
-            {hasCover && (
-              <button type="button" onClick={() => setImage(null)} aria-label="Retirer le visuel" className="absolute top-2 right-2 icon-btn bg-surface/90">
-                <X className="w-5 h-5" />
-              </button>
-            )}
-          </div>
         </div>
 
         {admin && (

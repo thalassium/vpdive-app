@@ -383,10 +383,8 @@ function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { ses
                 onRetry={() => void club.reloadGroups()}
                 onOpen={(g) => setGroupOpen(g.id)}
                 onCreate={(theme) => setGroupForm({ group: null, theme })}
-                onThemes={(r) => {
-                  club.setThemes(r.themes);
-                  if (r.groups) club.setGroups(r.groups);
-                }}
+                superAdmin={role === 'superadmin'}
+                onThemes={club.setThemes}
                 onSessionLost={handleSessionLost}
               />
             )}
@@ -548,6 +546,7 @@ function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { ses
           {openGroup && !groupForm && !eventForm && !clubEvent && (
             <GroupDialog
               group={openGroup}
+              themeCover={club.themes?.find((t) => t.id === openGroup.themeId)?.cover ?? null}
               me={meRef}
               admin={isAdmin}
               onClose={() => setGroupOpen(null)}
@@ -572,8 +571,6 @@ function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { ses
                 club.setGroups(list);
                 setGroupForm(null);
                 setGroupOpen(id);
-                // Créer un projet inscrit dans son thème : on relit les thèmes.
-                void club.reloadGroups();
               }}
             />
           )}

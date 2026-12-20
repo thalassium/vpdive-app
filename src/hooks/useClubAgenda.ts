@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CalendarEvent } from '../services/vpdive';
-import { communityApi, type ClubEvent, type ExternalEvent, type ThemeMembers, type WorkGroup } from '../services/communityApi';
+import { communityApi, type ClubEvent, type ExternalEvent, type ThemeInfo, type WorkGroup } from '../services/communityApi';
 import { clubToCalendar, externalToCalendar, outingItems } from '../lib/clubAgenda';
 import { gridRange } from '../lib/agenda';
 import { ymd } from '../lib/dates';
@@ -27,7 +27,7 @@ export function useClubAgenda(
   const [clubError, setClubError] = useState<string | null>(null);
   const [groups, setGroups] = useState<WorkGroup[] | null>(null);
   const [groupsError, setGroupsError] = useState<string | null>(null);
-  const [themes, setThemes] = useState<ThemeMembers[] | null>(null);
+  const [themes, setThemes] = useState<ThemeInfo[] | null>(null);
   const loadId = useRef(0);
   const meUct = me?.uct ?? '';
 

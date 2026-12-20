@@ -1,11 +1,10 @@
 /**
  * Agenda participatif, thèmes et projets (onglet Engagement).
  *
- *  - Thèmes : liste fixe (THEME_IDS), noms et couleurs côté appli (src/lib/themes.ts).
- *    Chacun rejoint les thèmes qu'il veut ; rejoindre un projet inscrit dans son thème,
- *    quitter un thème fait quitter ses projets.
- *  - Projets (WorkGroup) : créés par tout membre dans un thème, avec un visuel facultatif
- *    et un fil de discussion. Une action d'un projet est un événement du club (groupId),
+ *  - Thèmes : liste fixe (THEME_IDS), noms et couleurs côté appli (src/lib/themes.ts),
+ *    visuel posé par un super-admin. On n'y adhère pas : les membres d'un thème sont
+ *    ceux de ses projets.
+ *  - Projets (WorkGroup) : créés par tout membre dans un thème, avec un fil de discussion. Une action d'un projet est un événement du club (groupId),
  *    proposée par un membre du projet et validée par un admin.
  *
  *  - Événements du club : tout membre en propose, un admin les valide (ceux d'un
@@ -60,8 +59,6 @@ export interface WorkGroup {
   themeId?: string | null;
   /** Section VPDive dont la conversation de groupe sert au groupe. */
   section: { token: string; name: string } | null;
-  /** Visuel : date de son dépôt (sert de version pour le cache), null sans visuel. */
-  cover?: string | null;
   members: Person[];
   by: string;
   /** Créateur : il modifie et supprime son projet, comme les admins. */
@@ -73,8 +70,8 @@ export const THEME_IDS = ['sciences', 'explo', 'vie', 'logistique', 'com'] as co
 export type ThemeId = (typeof THEME_IDS)[number];
 export const validTheme = (v: unknown): v is ThemeId => typeof v === 'string' && (THEME_IDS as readonly string[]).includes(v);
 
-/** Membres de chaque thème. */
-export type ThemeMembersDoc = Partial<Record<ThemeId, Person[]>>;
+/** Visuel de chaque thème : date de son dépôt, qui sert de version pour le cache. */
+export type ThemeCoversDoc = Partial<Record<ThemeId, string>>;
 
 export interface ThreadMessage {
   id: string;
@@ -265,7 +262,7 @@ export function groupFields(body: unknown): Pick<WorkGroup, 'name' | 'descriptio
 
 export function createGroup(doc: GroupsDoc | null, fields: ReturnType<typeof groupFields>, by: Person, now = new Date()): { doc: GroupsDoc; group: WorkGroup } {
   if (Object.keys(doc ?? {}).length >= MAX_GROUPS) throw new InvalidInput('Trop de projets.');
-  const group: WorkGroup = { id: newId(), ...fields, cover: null, members: [by], by: by.name, byUct: by.uct, at: now.toISOString() };
+  const group: WorkGroup = { id: newId(), ...fields, members: [by], by: by.name, byUct: by.uct, at: now.toISOString() };
   return { doc: { ...(doc ?? {}), [group.id]: group }, group };
 }
 
@@ -307,28 +304,12 @@ export function removeMember(doc: GroupsDoc | null, id: unknown, uct: unknown): 
   return { ...doc, [g.id]: { ...g, members: g.members.filter((p) => p.uct !== uct) } };
 }
 
-/** Quitter un thème : on quitte aussi ses projets. */
-export function leaveThemeGroups(doc: GroupsDoc | null, themeId: ThemeId, uct: string): GroupsDoc {
-  return Object.fromEntries(Object.values(doc ?? {}).map((g) => [g.id, g.themeId === themeId ? { ...g, members: g.members.filter((p) => p.uct !== uct) } : g]));
-}
-
-export function setCover(doc: GroupsDoc | null, id: unknown, stamp: string | null): GroupsDoc {
-  const g = needGroup(doc, id);
-  return { ...doc, [g.id]: { ...g, cover: stamp } };
-}
-
 // ── Thèmes ──────────────────────────────────────────────────────
 
-export function joinTheme(doc: ThemeMembersDoc | null, themeId: unknown, who: Person, join: boolean): ThemeMembersDoc {
-  if (!validTheme(themeId)) throw new InvalidInput('Thème inconnu.');
-  const others = (doc?.[themeId] ?? []).filter((p) => p.uct !== who.uct);
-  return { ...doc, [themeId]: join ? [...others, who] : others };
-}
+/** Les thèmes dans l'ordre de THEME_IDS, avec la version de leur visuel. */
+export const themesView = (covers: ThemeCoversDoc | null) => THEME_IDS.map((id) => ({ id, cover: covers?.[id] ?? null }));
 
-/** Les thèmes avec leurs membres, dans l'ordre de THEME_IDS. */
-export const themesView = (doc: ThemeMembersDoc | null) => THEME_IDS.map((id) => ({ id, members: doc?.[id] ?? [] }));
-
-// ── Visuel d'un projet ──────────────────────────────────────────
+// ── Visuel d'un thème ───────────────────────────────────────────
 
 /** Image réduite par l'appli : JPEG, WebP ou PNG en data URL, 400 000 caractères au plus (~300 Ko). */
 export const MAX_COVER = 400_000;

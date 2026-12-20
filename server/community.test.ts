@@ -10,8 +10,6 @@ import {
   feedUrl,
   joinEvent,
   joinGroup,
-  joinTheme,
-  leaveThemeGroups,
   coverImage,
   deleteMessage,
   postMessage,
@@ -171,21 +169,13 @@ test('lecture iCal : fuseau, répétition, exception, journée entière, texte �
   );
 });
 
-test('thèmes et projets : thème obligatoire, droits du créateur, départ du thème en cascade', () => {
+test('projets : thème obligatoire, droits du créateur', () => {
   assert.throws(() => groupFields({ name: 'Sans thème' }), InvalidInput);
   assert.throws(() => groupFields({ name: 'Inconnu', themeId: 'peche' }), InvalidInput);
-  const { doc, group } = createGroup(null, groupFields({ name: 'Posidonie', themeId: 'sciences' }), ANNE);
+  const { group } = createGroup(null, groupFields({ name: 'Posidonie', themeId: 'sciences' }), ANNE);
   assert.ok(canManage(group, ANNE, false));
   assert.ok(!canManage(group, BOB, false));
   assert.ok(canManage(group, BOB, true));
-  const other = createGroup(doc, groupFields({ name: 'Forum', themeId: 'com' }), ANNE).doc;
-  const both = joinGroup(joinGroup(other, group.id, BOB, true), Object.keys(other).find((k) => k !== group.id), BOB, true);
-  const after = leaveThemeGroups(both, 'sciences', BOB.uct);
-  assert.deepEqual(Object.values(after).map((g) => [g.name, g.members.map((m) => m.name)]).sort(), [['Forum', ['Anne', 'Bob']], ['Posidonie', ['Anne']]]);
-  const themes = joinTheme(joinTheme(null, 'sciences', BOB, true), 'sciences', BOB, true);
-  assert.deepEqual(themes.sciences, [BOB]);
-  assert.deepEqual(joinTheme(themes, 'sciences', BOB, false).sciences, []);
-  assert.throws(() => joinTheme(null, 'peche', BOB, true), InvalidInput);
 });
 
 test('fil d\'un projet : borné à 200 messages, suppression par l\'auteur ou un admin', () => {
