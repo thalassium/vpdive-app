@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
-import { idlePilot, type PilotInput } from './pilot';
+import { idlePilot, liftStep, PILOT_KEYS, type PilotInput } from './pilot';
 
 const RADIUS = 44;
 const DEAD = 0.12;
@@ -15,21 +15,9 @@ const shape = (v: number) => {
   return Math.sign(v) * k * (0.45 + 0.55 * k);
 };
 
-// Clavier (ordinateur) : ZQSD (WASD en QWERTY) ou flèches pour avancer et pivoter, E pour monter, A (Q en QWERTY) pour descendre.
-const KEYS: Record<string, [keyof PilotInput, number]> = {
-  KeyW: ['fwd', 1],
-  ArrowUp: ['fwd', 1],
-  KeyS: ['fwd', -1],
-  ArrowDown: ['fwd', -1],
-  KeyA: ['turn', -1],
-  ArrowLeft: ['turn', -1],
-  KeyD: ['turn', 1],
-  ArrowRight: ['turn', 1],
-  KeyE: ['lift', 1],
-  PageUp: ['lift', 1],
-  KeyQ: ['lift', -1],
-  PageDown: ['lift', -1],
-};
+/** Un appui sur la glissière plus court, et qui bouge moins, est un clic : un pas de 2 m. */
+const HOLD_MS = 200;
+const DRAG_PX = 6;
 
 /**
  * Les commandes du ROV : un stick sous le pouce gauche (avancer, reculer, pivoter), qui se place là
@@ -43,11 +31,12 @@ export function PilotControls({ pilotRef }: { pilotRef: React.RefObject<PilotInp
   const [lift, setLift] = useState(0);
   const stickIdRef = useRef<number | null>(null);
   const liftIdRef = useRef<number | null>(null);
+  const pressRef = useRef<{ y: number; top: number; height: number; held: boolean; timer: number } | null>(null);
 
   const sync = () => {
     const sum = idlePilot();
     for (const code of keysRef.current) {
-      const k = KEYS[code];
+      const k = PILOT_KEYS[code];
       if (k) sum[k[0]] += k[1];
     }
     pilotRef.current.fwd = clamp(touchRef.current.fwd + sum.fwd);
@@ -59,7 +48,7 @@ export function PilotControls({ pilotRef }: { pilotRef: React.RefObject<PilotInp
     const input = pilotRef.current;
     const typing = (e: KeyboardEvent) => e.target instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
     const down = (e: KeyboardEvent) => {
-      if (!KEYS[e.code] || typing(e) || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (!PILOT_KEYS[e.code] || typing(e) || e.metaKey || e.ctrlKey || e.altKey) return;
       e.preventDefault();
       keysRef.current.add(e.code);
       sync();
@@ -105,9 +94,11 @@ export function PilotControls({ pilotRef }: { pilotRef: React.RefObject<PilotInp
     setStick(null);
   };
 
-  const moveLift = (e: React.PointerEvent<HTMLDivElement>) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    const v = clamp(-(e.clientY - (r.top + r.height / 2)) / (r.height / 2 - THUMB / 2));
+  const moveLift = (y: number) => {
+    const p = pressRef.current;
+    if (!p) return;
+    p.held = true;
+    const v = clamp(-(y - (p.top + p.height / 2)) / (p.height / 2 - THUMB / 2));
     touchRef.current.lift = shape(v);
     sync();
     setLift(v);
@@ -116,6 +107,11 @@ export function PilotControls({ pilotRef }: { pilotRef: React.RefObject<PilotInp
   const endLift = (e: React.PointerEvent) => {
     if (e.pointerId !== liftIdRef.current) return;
     liftIdRef.current = null;
+    const p = pressRef.current;
+    pressRef.current = null;
+    if (!p) return;
+    clearTimeout(p.timer);
+    if (!p.held && e.type === 'pointerup') pilotRef.current.step = liftStep(p.y, p.top, p.height);
     touchRef.current.lift = 0;
     sync();
     setLift(0);
@@ -176,10 +172,18 @@ export function PilotControls({ pilotRef }: { pilotRef: React.RefObject<PilotInp
           if (liftIdRef.current !== null) return;
           liftIdRef.current = e.pointerId;
           e.currentTarget.setPointerCapture(e.pointerId);
-          moveLift(e);
+          const r = e.currentTarget.getBoundingClientRect();
+          const y = e.clientY;
+          // Tenu sans bouger, l'appui devient une poussée continue.
+          const timer = window.setTimeout(() => moveLift(y), HOLD_MS);
+          pressRef.current = { y, top: r.top, height: r.height, held: false, timer };
           e.preventDefault();
         }}
-        onPointerMove={(e) => e.pointerId === liftIdRef.current && moveLift(e)}
+        onPointerMove={(e) => {
+          const p = pressRef.current;
+          if (e.pointerId !== liftIdRef.current || !p) return;
+          if (p.held || Math.abs(e.clientY - p.y) > DRAG_PX) moveLift(e.clientY);
+        }}
         onPointerUp={endLift}
         onPointerCancel={endLift}
       >
