@@ -8,7 +8,6 @@ import { GabianLoader } from '../Gabian';
 import { ThemeCover } from '../engagement/ThemeCover';
 import { EngagementFeed } from '../engagement/EngagementFeed';
 import { communityApi, type ClubEvent, type Person, type ThemeInfo, type WorkGroup } from '../../services/communityApi';
-import type { ChatSummary } from '../../services/messaging';
 import { message } from '../../lib/errors';
 import { shrinkImage } from '../../lib/coverImage';
 import { allThemes, THEMES, themeOf, type ThemeId } from '../../lib/themes';
@@ -18,8 +17,8 @@ const peopleOf = (groups: WorkGroup[]): Person[] => [...new Map(groups.flatMap((
 const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? 's' : ''}`;
 
 /**
- * Onglet Engagement : prochains événements et conversations de groupe, les
- * thèmes du club en mosaïque, puis les projets d'un
+ * Onglet Engagement : les thèmes du club en mosaïque, les prochains événements
+ * et les discussions des projets du membre, puis les projets d'un
  * thème. On n'adhère pas à un thème : on en est dès qu'on fait partie d'un de
  * ses projets. Le visuel d'un thème se change par un super-admin.
  */
@@ -35,7 +34,6 @@ export function EngagementView({
   onCreate,
   onThemes,
   onOpenEvent,
-  onOpenChat,
   onSessionLost,
 }: {
   groups: WorkGroup[] | null;
@@ -49,7 +47,6 @@ export function EngagementView({
   onCreate: (theme: ThemeId | null) => void;
   onThemes: (themes: ThemeInfo[]) => void;
   onOpenEvent: (e: ClubEvent) => void;
-  onOpenChat: (c: ChatSummary) => void;
   onSessionLost: (e: unknown) => boolean;
 }) {
   const [open, setOpen] = useState<ThemeId | null>(null);
@@ -224,9 +221,6 @@ export function EngagementView({
     <Page width="medium">
       <PageHeader title="Engagement" actions={createButton} />
       <div className="mt-4">
-        <EngagementFeed me={me} admin={admin} onOpenEvent={onOpenEvent} onOpenChat={onOpenChat} onSessionLost={onSessionLost} />
-      </div>
-      <div className="mt-6">
         {error && !groups ? (
           <Failure text={error} onRetry={onRetry} />
         ) : !groups ? (
@@ -264,6 +258,9 @@ export function EngagementView({
                 );
               })}
             </ul>
+            <div className="mt-6">
+              <EngagementFeed me={me} admin={admin} groups={groups} onOpenEvent={onOpenEvent} onOpenGroup={onOpen} onSessionLost={onSessionLost} />
+            </div>
             {unsorted.length > 0 && <div className="mt-6">{projectList(unsorted)}</div>}
             {groups.length === 0 && <EmptyCard className="mt-6" title="Aucun projet pour l’instant." />}
           </>
