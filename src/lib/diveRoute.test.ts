@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bearings, decodeRuns, decodeTerrain, decodeValueRuns, depthAt, encodeRuns, encodeValueRuns, gridBearing, heightAt, legs, NO_DATA, profile, summary, type Terrain } from './diveRoute';
+import { bearings, decodeRuns, decodeTerrain, decodeValueRuns, depthAt, depthTicks, encodeRuns, encodeValueRuns, gridBearing, heightAt, legs, NO_DATA, profile, summary, type Terrain } from './diveRoute';
 
 /** Petite grille 5 × 5 au pas de 1 m : le fond descend de 1 m par mètre vers l'est (x). */
 function slope(): Terrain {
@@ -96,4 +96,11 @@ test('carte des fonds : paires (valeur, longueur), aller-retour', () => {
   const t = decodeTerrain(raw.buffer, 2, 1, undefined, [0, 2, 4, 2]);
   assert.deepEqual([...t.habitat!], [0, 0, 4, 4]);
   assert.equal(t.approx, undefined);
+});
+
+test('graduations du profil : tous les 5 m sous 25 m de fond, sinon tous les 10 m', () => {
+  assert.deepEqual(depthTicks(12), [5, 10]);
+  assert.deepEqual(depthTicks(24.5), [5, 10, 15, 20]);
+  assert.deepEqual(depthTicks(25), [10, 20]);
+  assert.deepEqual(depthTicks(42), [10, 20, 30, 40]);
 });

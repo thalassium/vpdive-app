@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Crosshair, Expand, Fish, Map as MapIcon, Navigation2, Pencil, Shrink, Trash2, Undo2, X } from 'lucide-react';
 import { DIVE_SITES, type DiveSite } from '../../data/diveSites';
-import { legs, profile, summary, type Pt } from '../../lib/diveRoute';
+import { depthTicks, legs, profile, summary, type Pt } from '../../lib/diveRoute';
 import { Minimap } from '../sites/Minimap';
 import { idlePilot, type PilotInput, type Telemetry } from '../sites/pilot';
 import { PilotControls } from '../sites/PilotControls';
@@ -231,7 +231,7 @@ function SiteExplorer({ site, onSite }: { site: DiveSite; onSite: (id: string) =
           </div>
         )}
 
-        {data && view === 'top' && !tracing && follow === null && <DepthLegend credit={data.meta.credit} habitats={!!data.meta.habitat} />}
+        {data && view === 'top' && !tracing && follow === null && <DepthLegend credit={data.meta.credit} habitats={!!data.meta.habitat} approx={!!data.meta.approx?.length} />}
         {data && view === 'dive' && (
           <>
             <p className="absolute top-3 left-1/2 -translate-x-1/2 rounded-full bg-black/35 px-3 py-1 text-lg font-bold text-white tabular-nums pointer-events-none">
@@ -299,7 +299,7 @@ function ToolButton({ label, onClick, active, disabled, onFill, children }: { la
 }
 
 /** Légende des profondeurs, mêmes couleurs que le fond (SiteScene), et la source du relief. */
-function DepthLegend({ credit, habitats }: { credit: string; habitats: boolean }) {
+function DepthLegend({ credit, habitats, approx }: { credit: string; habitats: boolean; approx: boolean }) {
   return (
     <div className="absolute left-3 bottom-3 pointer-events-none">
       <div className="rounded-xl bg-surface/90 px-2.5 py-1.5 shadow-card">
@@ -310,16 +310,27 @@ function DepthLegend({ credit, habitats }: { credit: string; habitats: boolean }
           <span>40</span>
           <span>60 m</span>
         </div>
-        {habitats && (
-          <div className="mt-1 flex gap-3 text-[0.6875rem] text-muted">
-            <span className="flex items-center gap-1">
-              <span className="size-2.5 rounded-sm" style={{ background: '#a868d6' }} />
-              Coralligène
-            </span>
-            <span className="flex items-center gap-1">
-              <span className="size-2.5 rounded-sm" style={{ background: '#3f9a48' }} />
-              Posidonie
-            </span>
+        {(habitats || approx) && (
+          <div className="mt-1 flex flex-wrap gap-x-3 w-40 text-[0.6875rem] text-muted">
+            {habitats && (
+              <>
+                <span className="flex items-center gap-1">
+                  <span className="size-2.5 rounded-sm" style={{ background: '#a868d6' }} />
+                  Coralligène
+                </span>
+                <span className="flex items-center gap-1">
+                  <span className="size-2.5 rounded-sm" style={{ background: '#3f9a48' }} />
+                  Posidonie
+                </span>
+              </>
+            )}
+            {approx && (
+              <span className="flex items-center gap-1">
+                {/* Les hachures claires en diagonale du relief approché (mapColor, underwater.ts). */}
+                <span className="size-2.5 rounded-sm" style={{ background: 'repeating-linear-gradient(135deg, #5cbdcc 0 2px, #95d1dc 2px 4px)' }} />
+                Relief approché
+              </span>
+            )}
           </div>
         )}
       </div>
@@ -338,26 +349,31 @@ function DepthProfile({ route, data }: { route: Pt[]; data: SiteData }) {
   const x = (at: number) => (length ? (at / length) * W : 0);
   const y = (d: number) => (d / max) * (H - 8) + 4;
   const pts = p.filter((s) => s.depth !== null).map((s) => `${x(s.at).toFixed(1)},${y(s.depth!).toFixed(1)}`);
-  const ticks = [10, 20, 30, 40, 50, 60].filter((d) => d < max);
+  const ticks = depthTicks(max);
   // Le tracé s'étire sur toute la largeur ; les cotes restent en HTML pour ne pas être déformées.
   return (
-    <div className="relative mt-3 h-28" role="img" aria-label={`Profil : ${Math.round(length)} m, jusqu’à ${Math.round(max)} m de fond`}>
-      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="absolute inset-0 w-full h-full" aria-hidden>
+    <div className="mt-3" role="img" aria-label={`Profil : ${Math.round(length)} m, jusqu’à ${Math.round(max)} m de fond`}>
+      <div className="relative h-28">
+        <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="absolute inset-0 w-full h-full" aria-hidden>
+          {ticks.map((d) => (
+            <line key={d} x1={0} x2={W} y1={y(d)} y2={y(d)} className="stroke-line" strokeWidth={1} vectorEffect="non-scaling-stroke" />
+          ))}
+          {pts.length > 1 && (
+            <>
+              <polygon points={`${pts[0]!.split(',')[0]},0 ${pts.join(' ')} ${pts.at(-1)!.split(',')[0]},0`} className="fill-accent-soft" />
+              <polyline points={pts.join(' ')} fill="none" className="stroke-brand" strokeWidth={2} vectorEffect="non-scaling-stroke" />
+            </>
+          )}
+        </svg>
         {ticks.map((d) => (
-          <line key={d} x1={0} x2={W} y1={y(d)} y2={y(d)} className="stroke-line" strokeWidth={1} vectorEffect="non-scaling-stroke" />
+          <span key={d} className="absolute right-0 -translate-y-full text-[0.6875rem] text-muted tabular-nums" style={{ top: `${(y(d) / H) * 100}%` }}>
+            {d} m
+          </span>
         ))}
-        {pts.length > 1 && (
-          <>
-            <polygon points={`${pts[0]!.split(',')[0]},0 ${pts.join(' ')} ${pts.at(-1)!.split(',')[0]},0`} className="fill-accent-soft" />
-            <polyline points={pts.join(' ')} fill="none" className="stroke-brand" strokeWidth={2} vectorEffect="non-scaling-stroke" />
-          </>
-        )}
-      </svg>
-      {ticks.map((d) => (
-        <span key={d} className="absolute right-0 -translate-y-full text-[0.6875rem] text-muted tabular-nums" style={{ top: `${(y(d) / H) * 100}%` }}>
-          {d} m
-        </span>
-      ))}
+      </div>
+      <p className="text-right text-[0.6875rem] text-muted tabular-nums" aria-hidden>
+        {Math.round(length)} m
+      </p>
     </div>
   );
 }
