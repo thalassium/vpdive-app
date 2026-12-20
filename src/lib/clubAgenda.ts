@@ -8,7 +8,7 @@ import type { ClubEvent, ExternalEvent, OutingItem, WorkGroup } from '../service
 import { themeOf } from './themes';
 
 /** Couleur des événements du club : le turquoise de la gorgone. */
-export const CLUB_COLOR = '#0c8aa3';
+const CLUB_COLOR = '#0c8aa3';
 
 export const CLUB_PREFIX = 'club:';
 export const EXTERNAL_PREFIX = 'ext:';
@@ -62,7 +62,7 @@ export function outingItems(events: CalendarEvent[]): OutingItem[] {
   return events
     .filter((e) => !e.source && e.registered && !e.cancelled)
     // Heures VPDive sans fuseau = heure de Paris : envoyées en UTC au serveur.
-    .map((e) => ({ token: e.token, title: e.title, start: abs(e.start, e.allDay), end: abs(e.end, e.allDay), allDay: e.allDay, location: e.location }));
+    .map((e) => ({ token: e.token, title: e.title, start: abs(e.start, e.allDay), end: abs(e.end || e.start, e.allDay), allDay: e.allDay, location: e.location }));
 }
 
 /** Plongée (sortie VPDive) ou événement (club, action d'un projet, agenda importé). */
