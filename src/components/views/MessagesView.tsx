@@ -409,7 +409,7 @@ export function MessagesView({
           {/* Conversation ouverte */}
           <section aria-label="Conversation" className={`flex-1 min-w-0 md:min-h-0 ${open && !composing ? '' : 'hidden md:block'}`}>
             {!open || !current ? null : (
-              <div className="flex flex-col md:h-full md:min-h-0">
+              <div className="flex flex-col min-h-[calc(100dvh-8.75rem-env(safe-area-inset-bottom))] sm:min-h-[calc(100dvh-9rem)] md:min-h-0 md:h-full">
                 <div className="flex items-center gap-2.5 pb-3 md:py-3 md:px-5 border-b border-line">
                   <button type="button" onClick={backToList} className="icon-btn md:hidden -ml-2" aria-label="Retour aux conversations">
                     <ArrowLeft className="w-5 h-5" />
@@ -435,7 +435,7 @@ export function MessagesView({
                   </div>
                 )}
 
-                <div ref={scrollRef} className="py-4 space-y-4 md:flex-1 md:min-h-0 md:overflow-y-auto md:overscroll-contain md:px-5">
+                <div ref={scrollRef} className="flex-1 py-4 space-y-4 md:min-h-0 md:overflow-y-auto md:overscroll-contain md:px-5">
                   {!thread ? (
                     chat.loading && <p className="text-sm text-muted">Chargement de la conversation…</p>
                   ) : shown.length === 0 ? (
