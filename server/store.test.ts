@@ -38,10 +38,10 @@ test('fileStore : get/set/del dans un fichier temporaire', async () => {
     const store = fileStore(join(dir, 'sub', 'store.json'));
     assert.equal(await store.get('absent'), null);
     await store.set('club:1:roles', { version: 2 });
-    await store.set('club:1:chat:x', 1);
+    await store.set('club:1:tmp', 1);
     assert.deepEqual(await store.get('club:1:roles'), { version: 2 });
-    await store.del('club:1:chat:x');
-    assert.equal(await store.get('club:1:chat:x'), null);
+    await store.del('club:1:tmp');
+    assert.equal(await store.get('club:1:tmp'), null);
     assert.deepEqual(await store.get('club:1:roles'), { version: 2 });
   } finally {
     await rm(dir, { recursive: true, force: true });

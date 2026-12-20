@@ -39,7 +39,7 @@ export interface Store {
   unlock(key: string): Promise<void>;
 }
 
-/** Motif à étoiles (« club:*:chat* ») → expression régulière ancrée. */
+/** Motif à étoiles (« club:*:member-writes-log ») → expression régulière ancrée. */
 export function globToRegExp(pattern: string): RegExp {
   return new RegExp(`^${pattern.split('*').map((p) => p.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`);
 }

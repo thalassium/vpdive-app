@@ -33,8 +33,7 @@
     "lucide-react": "^0.546.0",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
-    "three": "^0.187.0",
-    "three-stdlib": "^2.36.1"
+    "three": "^0.187.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -45,6 +44,7 @@
     "@types/react-dom": "^19.3.0",
     "@types/three": "^0.187.0",
     "@vitejs/plugin-react": "^6.1.1",
+    "7z-wasm": "^1.2.0",
     "eslint": "^10.12.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.7",
@@ -53,6 +53,7 @@
     "knip": "^6.57.0",
     "proj4": "^2.23.0",
     "tailwindcss": "^4.3.3",
+    "three-stdlib": "^2.36.1",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "typescript-eslint": "^8.71.1",

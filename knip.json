@@ -11,5 +11,8 @@
     "api/**/*.ts",
     "scripts/**/*.ts"
   ],
-  "ignoreExportsUsedInFile": true
+  "ignoreExportsUsedInFile": true,
+  "ignoreDependencies": [
+    "7z-wasm"
+  ]
 }
