@@ -111,15 +111,10 @@ export function MessagesView({
   me,
   onSessionLost,
   onRead,
-  initialChat = null,
-  onInitialOpened,
 }: {
   me: Me;
   onSessionLost: (e: unknown) => boolean;
   onRead: () => void;
-  /** Conversation à ouvrir en arrivant (discussion d'un groupe de travail). */
-  initialChat?: ChatSummary | null;
-  onInitialOpened?: () => void;
 }) {
   const [chats, setChats] = useState<ChatSummary[] | null>(null);
   const [listError, setListError] = useState('');
@@ -287,17 +282,6 @@ export function MessagesView({
   };
 
   // Conversation demandée de l'extérieur (groupe de travail) : ouverte une fois.
-  const openChatRef = useRef(openChat);
-  const onInitialOpenedRef = useRef(onInitialOpened);
-  useEffect(() => {
-    openChatRef.current = openChat;
-    onInitialOpenedRef.current = onInitialOpened;
-  });
-  useEffect(() => {
-    if (!initialChat) return;
-    void openChatRef.current(initialChat);
-    onInitialOpenedRef.current?.();
-  }, [initialChat]);
 
   const startComposing = () => {
     enterSubScreen();
