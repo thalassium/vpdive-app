@@ -1,52 +1,32 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Send, Trash2 } from 'lucide-react';
 import { Avatar } from '../Avatar';
-import { communityApi, type Person, type ThreadMessage } from '../../services/communityApi';
+import { projectThread, type Person, type ThreadMessage } from '../../services/communityApi';
 import { message } from '../../lib/errors';
+import { useChatSession } from '../../hooks/useChatSession';
 
 const when = (iso: string) => new Date(iso).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 /** Le fil d'un projet : tous le lisent, ses membres y écrivent. */
 export function Thread({ groupId, me, member, admin, onSessionLost }: { groupId: string; me: Person; member: boolean; admin: boolean; onSessionLost: (e: unknown) => boolean }) {
-  const [messages, setMessages] = useState<ThreadMessage[] | null>(null);
+  // Envoi pessimiste : le message n'apparaît qu'une fois enregistré, le brouillon reste en cas d'échec.
+  const [chat, session] = useChatSession<{ id: string; title: string }, ThreadMessage[]>(projectThread, { lost: onSessionLost, delivery: 'pessimistic' });
   const [draft, setDraft] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const end = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    let live = true;
-    communityApi.thread(groupId).then(
-      (m) => live && setMessages(m),
-      (e) => {
-        if (!live || onSessionLost(e)) return;
-        setMessages([]);
-        setError(message(e));
-      },
-    );
-    return () => {
-      live = false;
-    };
-  }, [groupId, onSessionLost]);
+    void session.open({ id: groupId, title: '' });
+  }, [groupId, session]);
 
-  const act = async (run: () => Promise<ThreadMessage[]>) => {
-    setBusy(true);
-    setError(null);
-    try {
-      setMessages(await run());
-      return true;
-    } catch (e) {
-      if (!onSessionLost(e)) setError(message(e));
-      return false;
-    } finally {
-      setBusy(false);
-    }
-  };
+  // Fil illisible : le formulaire reste, l'erreur dessous.
+  const messages = chat.thread ?? (chat.error !== null ? [] : null);
+  const busy = chat.locked;
+  const error = chat.error !== null ? message(chat.error) : null;
 
   const send = async (e: FormEvent) => {
     e.preventDefault();
     if (!draft.trim()) return;
-    if (await act(() => communityApi.post(groupId, draft))) {
+    if (await session.send(draft)) {
       setDraft('');
       requestAnimationFrame(() => end.current?.scrollIntoView({ block: 'nearest' }));
     }
@@ -73,7 +53,7 @@ export function Thread({ groupId, me, member, admin, onSessionLost }: { groupId:
                 {(mine || admin) && (
                   <button
                     type="button"
-                    onClick={() => void act(() => communityApi.unpost(groupId, m.id))}
+                    onClick={() => void session.remove(m.id)}
                     disabled={busy}
                     aria-label="Supprimer le message"
                     className="text-muted hover:text-danger p-1 -m-1"
