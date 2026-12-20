@@ -3,6 +3,7 @@ import { ArrowLeft, Plus, SendHorizontal, Users, X } from 'lucide-react';
 import { Avatar } from '../Avatar';
 import { EmptyCard, Failure } from '../Feedback';
 import { Page, PageHeader } from '../Page';
+import { Fab } from '../Fab';
 import { messaging, type ChatMember, type ChatMessage, type ChatSummary, type ChatThread } from '../../services/messaging';
 import { vpdive, type MemberMatch } from '../../services/vpdive';
 import { normalizeName, rankByName } from '../../lib/fuzzy';
@@ -398,13 +399,13 @@ export function MessagesView({
       {/* Téléphone : l'en-tête laisse la place à la conversation ouverte. */}
       <PageHeader
         title="Messagerie"
-        className={`mb-6 ${open || composing ? 'hidden md:flex' : ''}`}
-        end={
+        className={`mb-4 ${open || composing ? 'hidden md:flex' : ''}`}
+        actions={
           !composing &&
           !failedFirst &&
           !empty && (
-            <button type="button" onClick={startComposing} aria-label="Nouvelle conversation" title="Nouvelle conversation" className="icon-btn-ring bg-fill text-on-fill border-fill hover:bg-fill-hover">
-              <Plus className="w-5 h-5" />
+            <button type="button" onClick={startComposing} className="btn btn-primary">
+              <Plus className="w-5 h-5" /> Nouvelle conversation
             </button>
           )
         }
@@ -431,8 +432,8 @@ export function MessagesView({
           }
         />
       ) : (
-        // Ordinateur : deux volets de hauteur fixe qui défilent chacun de leur côté (sous l'en-tête en carte).
-        <div className="md:flex md:items-stretch md:h-[calc(100dvh-17rem)] md:min-h-96">
+        // Ordinateur : deux volets de hauteur fixe qui défilent chacun de leur côté, sous la barre de titre.
+        <div className="md:flex md:items-stretch md:h-[calc(100dvh-12.5rem)] md:min-h-96">
           {/* Liste des conversations, ou le choix des personnes d'une nouvelle conversation */}
           <section
             aria-label={composing ? 'Nouvelle conversation' : 'Conversations'}
@@ -574,6 +575,11 @@ export function MessagesView({
             )}
           </section>
         </div>
+      )}
+      {!open && !composing && !failedFirst && !empty && (
+        <Fab label="Nouvelle conversation" onClick={startComposing}>
+          <Plus className="w-6 h-6" />
+        </Fab>
       )}
     </Page>
   );

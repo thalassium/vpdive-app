@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { dayWeather, metres, type DayWeather, type Slot } from '../lib/marine';
 import { gridRange, listDaysOf } from '../lib/agenda';
 import { familyOf, type AgendaFamily } from '../lib/clubAgenda';
-import { ChevronLeft, ChevronRight, Wind, RefreshCw, Check, Plus, ClipboardCheck, Link2, List, CalendarDays } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Wind, RefreshCw, Check, Plus, ClipboardCheck, Link2, List, CalendarDays, CalendarCheck } from 'lucide-react';
+import { Fab } from './Fab';
 import { CountBadge } from './CountBadge';
 import { Failure } from './Feedback';
 import { Page, PageHeader } from './Page';
@@ -192,9 +193,43 @@ export function StandardCalendar({ month, onMonthChange, events, isLoading, erro
     <AgendaList dates={dates} byDay={byDay} weatherOf={weatherOf} todayStr={todayStr} onOpenEvent={onOpenEvent} />
   );
 
+  /** Plongées, événements ou tout : un seul contrôle segmenté. */
+  const familyFilter = (
+    <div className="flex max-sm:flex-1 min-w-0 rounded-full bg-tint p-1" role="group" aria-label="Afficher">
+      {FAMILIES.map((f) => (
+        <button key={f.id} type="button" onClick={() => setFamily(f.id)} aria-pressed={family === f.id} className="tab-pill max-sm:flex-auto h-8 sm:h-9 px-2 min-[380px]:px-2.5 sm:px-3 text-[0.8125rem] min-[380px]:text-[0.875rem] sm:text-[0.9375rem]">
+          {f.label}
+        </button>
+      ))}
+    </div>
+  );
+  /** Mes inscriptions : une icône et son nombre sur téléphone, le libellé en plus sur ordinateur. */
+  const mineButton = (
+    <button
+      type="button"
+      onClick={() => setOnlyMine((v) => !v)}
+      aria-pressed={onlyMine}
+      aria-label={`Mes événements${mineCount > 0 ? ` (${mineCount})` : ''}`}
+      title="Mes événements"
+      className={`relative btn shrink-0 h-10 w-10 sm:w-auto sm:h-11 px-0 sm:px-3 gap-2 whitespace-nowrap border ${
+        onlyMine ? 'bg-fill text-on-fill border-fill hover:bg-fill-hover' : 'bg-surface text-brand border-field-border/45 hover:bg-raised'
+      }`}
+    >
+      <CalendarCheck aria-hidden className="w-5 h-5" />
+      <span aria-hidden className="max-sm:hidden">
+        Mes événements
+      </span>
+      {mineCount > 0 && (
+        <span aria-hidden className="max-sm:absolute max-sm:-top-1.5 max-sm:-right-1.5">
+          <CountBadge count={mineCount} tone={onlyMine ? 'surface' : 'soft'} />
+        </span>
+      )}
+    </button>
+  );
+
   return (
     <Page width="wide">
-      {/* Le mois est le titre de l'écran ; les flèches de part et d'autre. */}
+      {/* Le mois est le titre de l'écran. Ordinateur : les commandes sur la même ligne ; téléphone : une rangée dessous. */}
       <PageHeader
         live
         title={`${MONTHS[m]} ${year}`}
@@ -208,67 +243,54 @@ export function StandardCalendar({ month, onMonthChange, events, isLoading, erro
             <ChevronRight className="w-6 h-6" />
           </IconButton>
         }
+        actions={
+          <>
+            {familyFilter}
+            {mineButton}
+            <div className="inline-flex shrink-0 rounded-full bg-tint p-1" role="group" aria-label="Vue">
+              {(['list', 'month'] as const).map((mode) => (
+                <button key={mode} type="button" onClick={() => setViewMode(mode)} aria-pressed={viewMode === mode} aria-label={mode === 'month' ? 'Mois' : 'Liste'} title={mode === 'month' ? 'Mois' : 'Liste'} className="tab-pill h-9 w-10 px-0">
+                  {mode === 'month' ? <CalendarDays aria-hidden className="w-5 h-5" /> : <List aria-hidden className="w-5 h-5" />}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={onRefresh}
+              disabled={isLoading}
+              aria-busy={isLoading}
+              aria-label="Actualiser depuis VPDive"
+              title="Actualiser depuis VPDive"
+              className="icon-btn-ring w-11 h-11 disabled:opacity-50"
+            >
+              <RefreshCw aria-hidden className={`w-5 h-5 ${isLoading ? 'animate-spin' : ''}`} />
+            </button>
+            {onPropose && (
+              <button type="button" onClick={() => onPropose(viewMode === 'month' ? selectedDay : null)} className="btn btn-primary sm:h-11">
+                <Plus aria-hidden className="w-5 h-5" /> Proposer
+              </button>
+            )}
+          </>
+        }
       />
 
-      {/* Filtres : vue (pilule marine pour la vue choisie), Mes sorties (avec le nombre d'inscriptions), actualiser. */}
-      <div className="mt-4 flex items-center gap-2 sm:gap-3">
-        <div className="inline-flex shrink-0 rounded-full bg-tint p-1">
-          {(['list', 'month'] as const).map((mode) => (
-            <button
-              key={mode}
-              onClick={() => setViewMode(mode)}
-              aria-pressed={viewMode === mode}
-              aria-label={mode === 'month' ? 'Mois' : 'Liste'}
-              title={mode === 'month' ? 'Mois' : 'Liste'}
-              className="tab-pill h-9 min-[400px]:h-10 sm:h-10 px-3 sm:px-6 text-[0.9375rem] min-[400px]:text-base"
-            >
-              {/* Téléphone : des icônes, la place va à « Mes événements ». */}
-              <span className="sm:hidden">{mode === 'month' ? <CalendarDays aria-hidden className="w-5 h-5" /> : <List aria-hidden className="w-5 h-5" />}</span>
-              <span aria-hidden className="max-sm:hidden">{mode === 'month' ? 'Mois' : 'Liste'}</span>
-            </button>
-          ))}
-        </div>
+      {/* Téléphone : une seule rangée ; la vue (liste ou mois) se bascule d'une icône. */}
+      <div className="sm:hidden flex items-center gap-1.5">
+        {familyFilter}
+        {mineButton}
         <button
-          onClick={() => setOnlyMine((v) => !v)}
-          aria-pressed={onlyMine}
-          className={`btn h-11 max-sm:h-11 min-[400px]:h-12 min-[400px]:max-sm:h-12 min-w-0 px-2.5 gap-1.5 min-[400px]:gap-2 flex-1 sm:flex-none sm:px-5 text-[0.9375rem] min-[400px]:text-base whitespace-nowrap border ${
-            onlyMine ? 'bg-fill text-on-fill border-fill hover:bg-fill-hover' : 'bg-surface text-brand border-field-border/45 hover:bg-raised'
-          }`}
+          type="button"
+          onClick={() => setViewMode(viewMode === 'month' ? 'list' : 'month')}
+          aria-label={viewMode === 'month' ? 'Voir en liste' : 'Voir le mois'}
+          title={viewMode === 'month' ? 'Voir en liste' : 'Voir le mois'}
+          className="icon-btn-ring w-10 h-10 shrink-0"
         >
-          <span className="truncate">Mes événements</span>
-          {mineCount > 0 && <CountBadge count={mineCount} tone={onlyMine ? 'surface' : 'soft'} />}
+          {viewMode === 'month' ? <List aria-hidden className="w-5 h-5" /> : <CalendarDays aria-hidden className="w-5 h-5" />}
         </button>
-        <button
-          onClick={onRefresh}
-          disabled={isLoading}
-          aria-busy={isLoading}
-          aria-label="Actualiser depuis VPDive"
-          title="Actualiser depuis VPDive"
-          className="icon-btn-ring w-11 h-11 min-[400px]:w-12 min-[400px]:h-12 disabled:opacity-50 max-sm:hidden"
-        >
-          <RefreshCw aria-hidden className={`w-5 h-5 ${isLoading ? 'animate-spin' : ''}`} />
-        </button>
-        {onPropose && (
-          <button
-            type="button"
-            onClick={() => onPropose(viewMode === 'month' ? selectedDay : null)}
-            aria-label="Proposer un événement"
-            title="Proposer un événement"
-            className="icon-btn-ring w-11 h-11 min-[400px]:w-12 min-[400px]:h-12 bg-fill text-on-fill border-fill hover:bg-fill-hover"
-          >
-            <Plus aria-hidden className="w-6 h-6" />
-          </button>
-        )}
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        <div className="inline-flex shrink-0 rounded-full bg-tint p-1" role="group" aria-label="Afficher">
-          {FAMILIES.map((f) => (
-            <button key={f.id} type="button" onClick={() => setFamily(f.id)} aria-pressed={family === f.id} className="tab-pill h-9 px-3.5 sm:px-5 text-[0.9375rem]">
-              {f.label}
-            </button>
-          ))}
-        </div>
+      {((pendingCount > 0 && onReview) || (onlyMine && onSubscribe)) && (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
           {pendingCount > 0 && onReview && (
             <button type="button" onClick={onReview} className="btn btn-quiet sm:h-10 border-warn/40 bg-warn-soft text-warn hover:brightness-95">
               <ClipboardCheck className="w-4 h-4" /> {pendingCount} à valider
@@ -279,7 +301,8 @@ export function StandardCalendar({ month, onMonthChange, events, isLoading, erro
               <Link2 className="w-4 h-4" /> Ajouter à mon agenda
             </button>
           )}
-      </div>
+        </div>
+      )}
 
       {failedFeeds.length > 0 && <p className="mt-3 text-sm text-warn">Agenda injoignable : {failedFeeds.join(', ')}</p>}
       {clubError && (
@@ -407,6 +430,11 @@ export function StandardCalendar({ month, onMonthChange, events, isLoading, erro
           {firstLoad ? <Skeletons /> : shownCount === 0 ? !isLoading && !error && empty : agenda(listDays)}
         </div>
       )}
+      {onPropose && (
+        <Fab label="Proposer un événement" onClick={() => onPropose(viewMode === 'month' ? selectedDay : null)}>
+          <Plus aria-hidden className="w-7 h-7" />
+        </Fab>
+      )}
     </Page>
   );
 }
@@ -417,7 +445,7 @@ function IconButton({ label, onClick, children }: { label: string; onClick: () =
       onClick={onClick}
       aria-label={label}
       title={label}
-      className="icon-btn text-brand"
+      className="icon-btn text-brand sm:w-9"
     >
       {children}
     </button>

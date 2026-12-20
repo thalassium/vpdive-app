@@ -259,9 +259,9 @@ function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { ses
       <SeaBackdrop boat />
       <header className={`sticky top-0 z-30 bg-surface border-b border-line ${printPanel}`}>
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-14 sm:h-[4.75rem] gap-3">
+          <div className="flex items-center justify-between h-14 sm:h-16 gap-3">
             <a href="https://www.septentrion-env.com/" target="_blank" rel="noreferrer" className="shrink-0" title="septentrion-env.com">
-              <Logo className="h-9 sm:h-14" />
+              <Logo className="h-9 sm:h-12" />
             </a>
             <div ref={setTitleSlot} className="sm:hidden flex-1 min-w-0 flex" />
 

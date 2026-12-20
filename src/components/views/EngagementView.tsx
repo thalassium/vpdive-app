@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ArrowLeft, Check, ChevronRight, ImagePlus, Pencil, Plus, X } from 'lucide-react';
 import { Page, PageHeader } from '../Page';
+import { Fab } from '../Fab';
 import { Avatar } from '../Avatar';
 import { EmptyCard, Failure } from '../Feedback';
 import { GabianLoader } from '../Gabian';
@@ -191,23 +192,28 @@ export function EngagementView({
         )}
         <div className="mt-4 space-y-3">
           {list.length > 0 && projectList(list)}
-          <button type="button" onClick={() => onCreate(open)} className="btn btn-primary w-full sm:w-auto">
+          <button type="button" onClick={() => onCreate(open)} className={`btn btn-primary w-full sm:w-auto ${list.length > 0 ? 'max-sm:hidden' : ''}`}>
             <Plus className="w-4 h-4" /> Lancer un projet
           </button>
         </div>
+        {list.length > 0 && (
+          <Fab label="Lancer un projet" onClick={() => onCreate(open)}>
+            <Plus className="w-6 h-6" />
+          </Fab>
+        )}
       </Page>
     );
   }
 
   // ── Les thèmes en mosaïque ──
   const createButton = (
-    <button type="button" onClick={() => onCreate(null)} aria-label="Nouveau projet" title="Nouveau projet" className="icon-btn-ring bg-fill text-on-fill border-fill hover:bg-fill-hover">
-      <Plus className="w-6 h-6" />
+    <button type="button" onClick={() => onCreate(null)} className="btn btn-primary">
+      <Plus className="w-5 h-5" /> Nouveau projet
     </button>
   );
   return (
     <Page width="medium">
-      <PageHeader title="Engagement" end={createButton} />
+      <PageHeader title="Engagement" actions={createButton} />
       <div className="mt-4">
         {error && !groups ? (
           <Failure text={error} onRetry={onRetry} />
@@ -251,6 +257,9 @@ export function EngagementView({
           </>
         )}
       </div>
+      <Fab label="Nouveau projet" onClick={() => onCreate(null)}>
+        <Plus className="w-6 h-6" />
+      </Fab>
     </Page>
   );
 }

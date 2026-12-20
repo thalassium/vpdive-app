@@ -14,6 +14,9 @@ import { Page, PageHeader } from '../Page';
 import { Box, DocumentList, InfoList, QualsList, Skeleton } from '../member/MemberBlocks';
 import { fromProfile, fromRoster, hasAny, type Quals } from '../member/quals';
 
+/** Lignes de la liste des actions du compte, en bas du profil. */
+const rowClass = 'w-full flex items-center gap-3 px-4 min-h-12 text-left font-medium hover:bg-raised focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus';
+
 /** Ma page profil sur VPDive : informations, documents, niveaux. */
 const VPDIVE_URL = 'https://septentrion-env.vpdive.com/app/profile';
 
@@ -251,7 +254,7 @@ export function ProfileView({
       </div>
 
       {/* Réglages et compte */}
-      <section className="mt-8 pt-5 border-t border-line space-y-4">
+      <section className="mt-8">
         {viewAsOpen && (
           <Dialog label="Voir en tant que" titleId={viewAsTitleId} onClose={() => setViewAsOpen(false)} className="h-dvh sm:h-auto sm:max-w-md">
             <ViewAsPicker
@@ -267,22 +270,28 @@ export function ProfileView({
             />
           </Dialog>
         )}
-        <div className="flex flex-wrap items-center justify-end gap-3">
+        <ul className="card divide-y divide-line overflow-hidden">
+          <li>
+            <a href={VPDIVE_URL} target="_blank" rel="noreferrer" className={`${rowClass} text-ink`}>
+              <ExternalLink className="w-5 h-5 text-muted" />
+              Ouvrir mon profil sur VPDive
+            </a>
+          </li>
           {role === 'superadmin' && (
-            <button type="button" onClick={() => setViewAsOpen(true)} className="btn btn-quiet">
-              <Eye className="w-4 h-4" />
-              Voir en tant que…
-            </button>
+            <li>
+              <button type="button" onClick={() => setViewAsOpen(true)} className={`${rowClass} text-ink`}>
+                <Eye className="w-5 h-5 text-muted" />
+                Voir en tant que…
+              </button>
+            </li>
           )}
-          <button type="button" onClick={onLogout} className="btn btn-quiet text-danger">
-            <LogOut className="w-4 h-4" />
-            Se déconnecter
-          </button>
-        </div>
-        <a href={VPDIVE_URL} target="_blank" rel="noreferrer" className="btn btn-quiet">
-          <ExternalLink className="w-4 h-4" />
-          Ouvrir mon profil sur VPDive
-        </a>
+          <li>
+            <button type="button" onClick={onLogout} className={`${rowClass} text-danger`}>
+              <LogOut className="w-5 h-5" />
+              Se déconnecter
+            </button>
+          </li>
+        </ul>
       </section>
     </Page>
   );

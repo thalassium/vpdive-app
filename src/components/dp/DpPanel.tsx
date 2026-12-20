@@ -921,7 +921,7 @@ function OutingWorkspace({
         </div>
       )}
 
-      {/* Plongées */}
+      {/* Une seule barre : les plongées, les bénévoles, puis les onglets de la plongée ouverte. */}
       <nav className="flex flex-wrap items-center gap-2 print:hidden" aria-label="Plongées">
         {doc.dives.map((d) => (
           <button
@@ -947,19 +947,45 @@ function OutingWorkspace({
               setView('dive');
               setTab('palanquees');
             }}
-            className="btn btn-quiet sm:h-9 text-sm border-dashed"
+            aria-label="Ajouter une plongée"
+            title="Ajouter une plongée"
+            className="btn btn-quiet sm:h-9 text-sm border-dashed max-sm:w-11 max-sm:px-0"
           >
-            <Plus className="w-4 h-4" /> Plongée
+            <Plus className="w-4 h-4" />
+            <span className="max-sm:hidden">Plongée</span>
           </button>
         )}
-        <span className="w-px h-6 bg-line mx-1" aria-hidden />
+        <span className="w-px h-6 bg-line mx-1 max-sm:hidden" aria-hidden />
         <button
           onClick={() => setView('benevoles')}
           aria-pressed={view === 'benevoles'}
-          className={`btn btn-quiet sm:h-9 text-sm ${view === 'benevoles' ? PRESSED : ''}`}
+          aria-label="Bénévoles"
+          title="Bénévoles"
+          className={`btn btn-quiet sm:h-9 text-sm max-sm:w-11 max-sm:px-0 ${view === 'benevoles' ? PRESSED : ''}`}
         >
-          <HandHelping className="w-4 h-4" /> Bénévoles
+          <HandHelping className="w-4 h-4" />
+          <span className="max-sm:hidden">Bénévoles</span>
         </button>
+        {view === 'dive' && (
+          <>
+            <span className="w-px h-6 bg-line mx-1 max-sm:hidden" aria-hidden />
+            <TabList label={dive.label} className="flex gap-1.5">
+              <TabButton id={tabId('palanquees')} controls={panelId('palanquees')} active={shown === 'palanquees'} onClick={() => setTab('palanquees')} icon={<Users className="w-4 h-4" />}>
+                Palanquées
+              </TabButton>
+              <TabButton
+                id={tabId('fiche')}
+                controls={panelId('fiche')}
+                active={shown === 'fiche'}
+                disabled={!dive.validated}
+                onClick={() => setTab('fiche')}
+                icon={dive.validated ? <ClipboardList className="w-4 h-4" /> : <Lock className="w-4 h-4" />}
+              >
+                Fiche<span className="max-sm:hidden"> de sécurité</span>
+              </TabButton>
+            </TabList>
+          </>
+        )}
         {view === 'dive' && doc.dives.length > 1 && !readOnly && (
           <button
             onClick={async () => {
@@ -985,23 +1011,6 @@ function OutingWorkspace({
         </fieldset>
       ) : (
         <>
-        {/* Palanquées / Fiche */}
-        <TabList label={dive.label} className="flex flex-wrap gap-1.5 print:hidden">
-          <TabButton id={tabId('palanquees')} controls={panelId('palanquees')} active={shown === 'palanquees'} onClick={() => setTab('palanquees')} icon={<Users className="w-4 h-4" />}>
-            Palanquées
-          </TabButton>
-          <TabButton
-            id={tabId('fiche')}
-            controls={panelId('fiche')}
-            active={shown === 'fiche'}
-            disabled={!dive.validated}
-            onClick={() => setTab('fiche')}
-            icon={dive.validated ? <ClipboardList className="w-4 h-4" /> : <Lock className="w-4 h-4" />}
-          >
-            Fiche de sécurité
-          </TabButton>
-        </TabList>
-
         <TabPanel id={panelId(shown)} labelledBy={tabId(shown)}>
         {shown === 'palanquees' ? (
           <PalanqueesEditor
