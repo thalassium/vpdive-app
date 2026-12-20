@@ -67,6 +67,8 @@ export function PilotControls({ pilotRef }: { pilotRef: React.RefObject<PilotInp
       window.removeEventListener('keydown', down);
       window.removeEventListener('keyup', up);
       window.removeEventListener('blur', clear);
+      // Un appui tenu en cours ne doit pas relancer la poussée après la fermeture des commandes.
+      if (pressRef.current) clearTimeout(pressRef.current.timer);
       Object.assign(input, idlePilot());
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- sync ne lit que des refs

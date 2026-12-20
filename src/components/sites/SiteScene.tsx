@@ -4,7 +4,7 @@ import { Line, MapControls, OrbitControls } from '@react-three/drei';
 import { BuoyTag } from './BuoyTag';
 import { DoubleSide, MOUSE, type Object3D, PerspectiveCamera, TOUCH, Vector3 } from 'three';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
-import { heightAt, type Pt } from '../../lib/diveRoute';
+import { depthAt, heightAt, type Pt } from '../../lib/diveRoute';
 import type { PilotInput, Telemetry } from './pilot';
 import { RovRig } from './Rov';
 import { newRovState, ROV_CEILING, type RovState } from './rovState';
@@ -179,8 +179,9 @@ function Scene({ data, view, route, tracing, onAddPoint, followLeg, resetKey, on
 
   const onProbe = (e: ThreeEvent<PointerEvent>) => {
     if (e.nativeEvent.pointerType !== 'mouse') return;
-    const h = groundXZ(e.point.x, e.point.z);
-    showProbe(h < 0 ? { depth: -h, x: e.nativeEvent.clientX, y: e.nativeEvent.clientY } : null);
+    // Fond non relevé ou hors de l'eau : rien à sonder.
+    const d = depthAt(terrain, { x: e.point.x, y: -e.point.z });
+    showProbe(d ? { depth: d, x: e.nativeEvent.clientX, y: e.nativeEvent.clientY } : null);
   };
   const hideProbe = () => showProbe(null);
 
@@ -195,7 +196,7 @@ function Scene({ data, view, route, tracing, onAddPoint, followLeg, resetKey, on
       ) : (
         <CameraRig resetKey={resetKey} route={route} followLeg={followLeg} ground={ground} buoys={buoys} onCamera={onCamera} />
       )}
-      <mesh geometry={geometry} material={seabed} onClick={onClick} onPointerMove={dive ? undefined : onProbe} onPointerOut={hideProbe} />
+      <mesh geometry={geometry} material={seabed} onClick={onClick} onPointerMove={dive ? undefined : onProbe} onPointerOut={dive ? undefined : hideProbe} />
 
       {dive ? (
         <>
@@ -228,7 +229,8 @@ function Scene({ data, view, route, tracing, onAddPoint, followLeg, resetKey, on
       {/* Les bouées d'amarrage : un bout du fond jusqu'à la surface, la bouée blanche, son nom (touchable). */}
       {buoys.map((b, i) => {
         const bottom = ground(b);
-        const label = bottom < 0 ? `${b.label} · ${Math.round(-bottom)} m` : b.label;
+        const depth = depthAt(terrain, b);
+        const label = depth ? `${b.label} · ${Math.round(depth)} m` : b.label;
         const pick = (e: ThreeEvent<MouseEvent>) => {
           if (tracing || e.delta > 6) return;
           e.stopPropagation();
@@ -400,7 +402,8 @@ function CameraRig({
       minDistance={12}
       maxDistance={900}
       maxPolarAngle={Math.PI * 0.42}
-      screenSpacePanning
+      // Glisser déplace sur le plan du fond, même carte inclinée (sinon la cible s'enfonce dans le relief).
+      screenSpacePanning={false}
       touches={{ ONE: TOUCH.PAN, TWO: TOUCH.DOLLY_ROTATE }}
       mouseButtons={{ LEFT: MOUSE.PAN, MIDDLE: MOUSE.DOLLY, RIGHT: MOUSE.ROTATE }}
     />
