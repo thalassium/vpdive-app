@@ -4,6 +4,12 @@ export type Json = Record<string, unknown>;
 
 export const obj = (v: unknown): Json | null =>
   v && typeof v === 'object' && !Array.isArray(v) ? (v as Json) : null;
+/**
+ * Une liste VPDive. PHP envoie un objet {"0": …, "2": …} au lieu d'un tableau
+ * quand des éléments ont été retirés du milieu : on en garde les valeurs.
+ * null si ce n'est ni l'un ni l'autre.
+ */
+export const list = (v: unknown): unknown[] | null => (Array.isArray(v) ? v : v && typeof v === 'object' ? Object.values(v) : null);
 export const str = (v: unknown): string => (typeof v === 'string' ? v : '');
 export const num = (v: unknown): number | null => {
   const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN;

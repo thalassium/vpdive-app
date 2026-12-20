@@ -7,7 +7,7 @@ import { fromVpdive, type VpdiveQualif } from '../../lib/vpdiveLevels';
 import { isCancelledTitle, isoDateTime } from '../../lib/agenda';
 import { french, REFUSAL_LABELS } from '../../lib/vpdiveLabels';
 import { VpDiveError, type ReadOptions } from './transport';
-import { obj, str, num, pictureUrl, type Json } from './parse';
+import { list, obj, str, num, pictureUrl, type Json } from './parse';
 import { getSession, request } from './auth';
 
 /** Durée de vie des lectures en cache (transport.ts). */
@@ -215,8 +215,13 @@ async function getCalendarToken(): Promise<string> {
 export async function fetchEvents(start: string, end: string, opts: ReadOptions = {}): Promise<CalendarEvent[]> {
   const calToken = await getCalendarToken();
   const res = await request(`/calendar/events_refresh/${start}/${end}/${calToken}`, { ...opts, ttl: TTL.events });
-  if (!Array.isArray(res.data)) throw new VpDiveError('Réponse VPDive inattendue pour l’agenda.', 0);
-  return res.data
+  const rows = list(res.data);
+  if (!rows) {
+    // Forme jamais vue : de quoi la reconnaître dans la console, et le mot de VPDive s'il en donne un.
+    console.warn('Agenda VPDive illisible', start, end, { keys: Object.keys(res), data: typeof res.data, success: res.success, message: res.message });
+    throw new VpDiveError(str(res.message) ? `VPDive : ${str(res.message)}` : 'Réponse VPDive inattendue pour l’agenda.', 0);
+  }
+  return rows
     .map((raw) => mapEvent(obj(raw)))
     .filter((e): e is CalendarEvent => e !== null && !!e.start)
     .sort((a, b) => a.start.localeCompare(b.start));

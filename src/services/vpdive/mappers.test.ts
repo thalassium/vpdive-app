@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { documentsOf, infoOf, profileOf, sheetOf } from './members';
+import { list } from './parse';
 import { mapDetail, mapEvent, myRegistration, rosterFrom, type MaterialOption } from './calendar';
 
 const roles = [
@@ -291,4 +292,12 @@ test('liste des inscrits absente de la réponse : erreur, pas une liste vide', (
 
 test('sortie sans inscrit : VPDive envoie user_registered: [] → liste vide, pas une erreur', () => {
   assert.deepEqual(rosterFrom({ data: { user_registered: [] } }), []);
+});
+
+test('liste VPDive : tableau, ou objet indexé envoyé par PHP quand la liste a des trous', () => {
+  assert.deepEqual(list([1, 2]), [1, 2]);
+  assert.deepEqual(list({ '0': 'a', '2': 'c' }), ['a', 'c']);
+  assert.deepEqual(list({}), []);
+  assert.equal(list(null), null);
+  assert.equal(list('erreur'), null);
 });
