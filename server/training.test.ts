@@ -131,13 +131,13 @@ test('applyOutingSessions : une séance remplie ne bouge plus, une séance à re
   assert.equal(applyOutingSessions(filled, EV, [anna!.session]).sessions[0]!.comment, 'RAS', 'la sortie ne réécrit pas une séance remplie');
 });
 
-const actor = (over: Partial<FicheActor> = {}): FicheActor => ({ admin: false, ids: ['7', 'uct:lucas'], who: 'Lucas', now: '2026-10-11T10:00:00.000Z', ...over });
+const actor = (over: Partial<FicheActor> = {}): FicheActor => ({ ids: ['7', 'uct:lucas'], who: 'Lucas', now: '2026-10-11T10:00:00.000Z', ...over });
 const ficheOf = (): Fiche => {
   const [anna] = outingSessions(EV, outing());
   return applyOutingSessions(newFiche(anna!.student, 'N2', 'DP', '2026-10-10T08:00:00Z'), EV, [anna!.session]);
 };
 
-test('applyFicheOp : l’enseignant remplit sa séance, pas celle d’un autre ; les validations sont aux admins', () => {
+test('applyFicheOp : un admin remplit une séance, la valide, supprime la fiche', () => {
   const fiche = ficheOf();
   const sid = fiche.sessions[0]!.id;
   const patch = { depth: ' 18 m ', weight: '4 kg', comment: 'Bonne stabilisation', evals: { 'c-ok': 'A', 'c-bad': 'XX', 'Pas Un Id': 'A', 'c-eca': 'ECA' }, date: '2020-01-01' };
@@ -148,13 +148,9 @@ test('applyFicheOp : l’enseignant remplit sa séance, pas celle d’un autre ;
   assert.deepEqual(s.filled, { by: 'Lucas', at: '2026-10-11T10:00:00.000Z' });
   assert.equal(summarize(done).todo.length, 0);
 
-  const other = actor({ ids: ['99', 'uct:other'], who: 'Raymond' });
-  assert.throws(() => applyFicheOp(fiche, 'session', { session: sid, patch }, other), (e) => e instanceof FicheError && e.status === 403);
-  assert.throws(() => applyFicheOp(fiche, 'review', { status: { certification: 'VALIDE' } }, actor()), (e) => e instanceof FicheError && e.status === 403);
-  assert.throws(() => applyFicheOp(fiche, 'delete', null, actor()), (e) => e instanceof FicheError && e.status === 403);
-  assert.throws(() => applyFicheOp(fiche, 'remove_session', { session: sid }, actor({ admin: true })), (e) => e instanceof FicheError && e.status === 400, 'une séance de sortie suit ses palanquées');
+  assert.throws(() => applyFicheOp(fiche, 'remove_session', { session: sid }, actor()), (e) => e instanceof FicheError && e.status === 400, 'une séance de sortie suit ses palanquées');
 
-  const admin = actor({ admin: true, ids: ['1', 'uct:admin'], who: 'Fred' });
+  const admin = actor({ ids: ['1', 'uct:admin'], who: 'Fred' });
   const reviewed = applyFicheOp(done, 'review', { status: { certification: 'VALIDE', pratique: 'ATTENTE' }, certDate: '2026-10-12', responsable: 'Fred' }, admin)!;
   assert.deepEqual(reviewed.review, { status: { certification: 'VALIDE' }, theoryDate: '', certDate: '2026-10-12', responsable: 'Fred' });
   assert.equal(summarize(reviewed).certified, true);
@@ -162,7 +158,7 @@ test('applyFicheOp : l’enseignant remplit sa séance, pas celle d’un autre ;
 });
 
 test('applyFicheOp : séance ajoutée à la main, cours théorique, variante de grille', () => {
-  const admin = actor({ admin: true, ids: ['1', 'uct:admin'], who: 'Fred' });
+  const admin = actor({ ids: ['1', 'uct:admin'], who: 'Fred' });
   let fiche = applyFicheOp(ficheOf(), 'add_session', { date: '2026-08-15', slot: 'Matin', teacher: 'Raymond' }, admin)!;
   assert.deepEqual(fiche.sessions.map((s) => s.date), ['2026-08-15', '2026-10-10'], 'rangées par date');
   const manual = fiche.sessions[0]!;
@@ -183,8 +179,7 @@ test('applyFicheOp : séance ajoutée à la main, cours théorique, variante de 
 test('applyFicheOp : un admin met de côté une séance à remplir ; la remplir, ou la sortie revalidée, ne la perd pas', () => {
   const fiche = ficheOf();
   const sid = fiche.sessions[0]!.id;
-  const admin = actor({ admin: true, ids: ['1', 'uct:admin'], who: 'Fred' });
-  assert.throws(() => applyFicheOp(fiche, 'ignore', { session: sid, ignored: true }, actor()), (e) => e instanceof FicheError && e.status === 403);
+  const admin = actor({ ids: ['1', 'uct:admin'], who: 'Fred' });
 
   const ignored = applyFicheOp(fiche, 'ignore', { session: sid, ignored: true }, admin)!;
   assert.deepEqual([ignored.sessions[0]!.ignored, ignored.sessions[0]!.filled], [{ by: 'Fred', at: '2026-10-11T10:00:00.000Z' }, null]);
@@ -208,7 +203,7 @@ const req = (method: 'GET' | 'POST', query: string, body?: unknown) =>
   new Request(`http://localhost/api/app?${query}`, { method, headers: { authorization: 'Bearer t', 'content-type': 'application/json' }, body: method === 'POST' ? JSON.stringify(body) : undefined });
 const LUCAS = caller({ id: 7, uct: 'uct-lucas-'.padEnd(24, 'x'), email: 'lucas@club.fr', name: 'Lucas Moniteur', vpdiveAdmin: false });
 const RAYMOND = caller({ id: 99, uct: 'uct-raymond-'.padEnd(24, 'x'), email: 'raymond@club.fr', name: 'Raymond Autre', vpdiveAdmin: false });
-type ListBody = { fiches: FicheSummary[]; admin: boolean; me: string[] };
+type ListBody = { fiches: FicheSummary[] };
 type FicheBody = { fiche: Fiche; error?: string };
 
 test('training : valider les palanquées crée les fiches ; rouvrir la plongée retire les séances pas remplies', async () => {
@@ -235,6 +230,7 @@ test('training : valider les palanquées crée les fiches ; rouvrir la plongée 
     assert.equal((await handleWith(req('GET', 'action=training'), deps(store, who))).status, 403);
     assert.equal((await handleWith(req('GET', 'action=training&fiche=N2.21'), deps(store, who))).status, 403);
     assert.equal((await handleWith(req('GET', 'action=training&fiche=N2.404'), deps(store, who))).status, 403, 'un membre n’apprend pas qu’une fiche existe ou non');
+    assert.equal((await handleWith(req('POST', 'action=training&fiche=N2.21', { op: 'delete' }), deps(store, who))).status, 403, 'aucune opération pour un non-admin');
   }
   assert.equal((await handleWith(req('POST', 'action=training&fiche=N2.21', { op: 'session', session: `${EV}:d1`, patch: { comment: 'OK' } }), deps(store, LUCAS))).status, 403);
   assert.equal((await handleWith(req('GET', 'action=training&fiche=N2.404'), admin)).status, 404);

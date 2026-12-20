@@ -76,12 +76,6 @@ export interface OutingLock {
 
 export type IgnoredDocs =Record<string, { name: string; by: string; at: string }>;
 
-/** Ce que l'appelant peut faire des fiches de suivi : tout (admin), ou remplir les séances qu'il a encadrées (`me`). */
-export interface FicheAccess {
-  admin: boolean;
-  me: string[];
-}
-
 /** Ce qu'on peut demander sur une fiche de suivi (server/training.ts, applyFicheOp). */
 export type FicheOp =
   | { op: 'session'; session: string; patch: Partial<Pick<FicheSession, 'slot' | 'depth' | 'duration' | 'weight' | 'comment' | 'evals' | 'date'>> & { teacher?: string } }
@@ -186,12 +180,9 @@ export const appApi = {
     call<{ ok: true }>('action=member_writes', { method: 'POST', body: w }),
   /** Le journal des écritures, dans l'ordre où elles ont été faites (les 300 dernières). */
   memberWrites: () => call<{ writes: MemberWriteLog[] }>('action=member_writes').then((r) => r.writes),
-  /**
-   * Fiches de suivi de formation : toutes pour un admin, celles de ses élèves pour un encadrant.
-   * `me` : les identifiants sous lesquels l'appelant figure comme enseignant d'une séance.
-   */
-  fiches: () => call<FicheAccess & { fiches: FicheSummary[] }>('action=training'),
-  fiche: (id: string) => call<FicheAccess & { fiche: Fiche }>(`action=training&fiche=${encodeURIComponent(id)}`),
+  /** Fiches de suivi de formation (admins seulement). */
+  fiches: () => call<{ fiches: FicheSummary[] }>('action=training'),
+  fiche: (id: string) => call<{ fiche: Fiche }>(`action=training&fiche=${encodeURIComponent(id)}`),
   /**
    * Fiche créée à la main pour un membre de l'annuaire (admins). `content` : une fiche du classeur du
    * club à reprendre (lib/trainingSheets.ts) ; refusé avec 409 si ce membre a déjà une fiche de ce

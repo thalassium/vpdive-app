@@ -1,6 +1,6 @@
 import { Fragment, useCallback, useEffect, useState } from 'react';
 import { FileDown, Plus, Trash2 } from 'lucide-react';
-import { appApi, type FicheAccess, type FicheOp } from '../../services/appApi';
+import { appApi, type FicheOp } from '../../services/appApi';
 import { MODELS, VARIANTS, modelOf, progress, sessionState, SLOTS, type Fiche, type FicheModel, type FicheSession, type ReviewStatus } from '../../lib/training';
 import { frDate, shortDay } from '../../lib/dates';
 import { message } from '../../lib/errors';
@@ -18,7 +18,7 @@ import { SessionEditor } from './SessionEditor';
  * La fiche de suivi d'un élève, comme l'onglet du classeur : ses séances (une
  * par plongée de formation, à remplir par l'enseignant), la grille des
  * compétences séance par séance, les cours théoriques et ce qui est réservé aux
- * responsables plongée. Un encadrant remplit ses séances ; un admin, tout.
+ * responsables plongée. Réservée aux admins.
  */
 export function FicheView({
   id,
@@ -37,7 +37,6 @@ export function FicheView({
   onSessionLost: (e: unknown) => boolean;
 }) {
   const [fiche, setFiche] = useState<Fiche | null>(null);
-  const [access, setAccess] = useState<FicheAccess>({ admin: false, me: [] });
   const [loadError, setLoadError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
@@ -48,10 +47,7 @@ export function FicheView({
   const fetchFiche = useCallback(
     () =>
       appApi.fiche(id).then(
-        (r) => {
-          setFiche(r.fiche);
-          setAccess({ admin: r.admin, me: r.me });
-        },
+(r) => setFiche(r.fiche),
         (e: unknown) => {
           if (onSessionLost(e)) return;
           setLoadError(message(e));
@@ -94,8 +90,6 @@ export function FicheView({
   if (!fiche) return <GabianLoader className="py-16" />;
 
   const model = modelOf(fiche);
-  const { admin, me } = access;
-  const mine = (s: FicheSession) => admin || me.includes(s.teacher.id);
   const done = progress(fiche);
   const edited = fiche.sessions.find((s) => s.id === editing);
 
@@ -185,7 +179,6 @@ export function FicheView({
         </SectionTitle>
         {adding && (
           <AddSession
-            admin={admin}
             teacherLabel={model.teacherLabel}
             today={today}
             onCancel={() => setAdding(false)}
@@ -202,7 +195,7 @@ export function FicheView({
         <ol className="space-y-2">
           {fiche.sessions.map((s, i) => (
             <li key={s.id}>
-              <SessionCard session={s} number={i + 1} state={sessionState(s, today)} onOpen={mine(s) ? () => setEditing(s.id) : undefined} />
+              <SessionCard session={s} number={i + 1} state={sessionState(s, today)} onOpen={() => setEditing(s.id)} />
             </li>
           ))}
         </ol>
@@ -253,14 +246,12 @@ export function FicheView({
 
       <section className="space-y-2">
         <SectionTitle>Réservé aux responsables plongée</SectionTitle>
-        <Review fiche={fiche} model={model} admin={admin} onSave={(review) => void run({ op: 'review', ...review })} />
+        <Review fiche={fiche} model={model} onSave={(review) => void run({ op: 'review', ...review })} />
       </section>
 
-      {admin && (
-        <button type="button" onClick={() => void remove()} className="btn btn-quiet text-danger max-sm:w-full">
-          <Trash2 className="w-4 h-4" /> Supprimer la fiche
-        </button>
-      )}
+      <button type="button" onClick={() => void remove()} className="btn btn-quiet text-danger max-sm:w-full">
+        <Trash2 className="w-4 h-4" /> Supprimer la fiche
+      </button>
 
       {edited && (
         <SessionEditor
@@ -269,10 +260,9 @@ export function FicheView({
           model={model}
           session={edited}
           number={fiche.sessions.indexOf(edited) + 1}
-          admin={admin}
           onSave={async (patch) => !!(await run({ op: 'session', session: edited.id, patch }))}
           onRemove={edited.event ? undefined : async () => !!(await run({ op: 'remove_session', session: edited.id }))}
-          onIgnore={admin && !edited.filled ? async (ignored) => !!(await run({ op: 'ignore', session: edited.id, ignored })) : undefined}
+          onIgnore={!edited.filled ? async (ignored) => !!(await run({ op: 'ignore', session: edited.id, ignored })) : undefined}
           onClose={() => setEditing(null)}
         />
       )}
@@ -364,13 +354,11 @@ function Grid({ model, sessions }: { model: FicheModel; sessions: FicheSession[]
 
 /** Séance ajoutée à la main : une plongée de formation faite avant la fiche, ou hors d'une sortie de l'agenda. */
 function AddSession({
-  admin,
   teacherLabel,
   today,
   onAdd,
   onCancel,
 }: {
-  admin: boolean;
   teacherLabel: string;
   today: string;
   onAdd: (input: { date: string; slot: string; teacher?: string }) => Promise<void>;
@@ -404,12 +392,10 @@ function AddSession({
           ))}
         </select>
       </label>
-      {admin && (
-        <label className="block col-span-2 sm:flex-1 sm:min-w-[10rem]">
-          <span className="label block mb-1">{teacherLabel}</span>
-          <input value={teacher} onChange={(e) => setTeacher(e.target.value)} maxLength={120} className="field w-full" />
-        </label>
-      )}
+      <label className="block col-span-2 sm:flex-1 sm:min-w-[10rem]">
+        <span className="label block mb-1">{teacherLabel}</span>
+        <input value={teacher} onChange={(e) => setTeacher(e.target.value)} maxLength={120} className="field w-full" />
+      </label>
       <button type="button" onClick={onCancel} disabled={busy} className="btn btn-quiet">
         Annuler
       </button>
@@ -420,8 +406,8 @@ function AddSession({
   );
 }
 
-/** Théorie, pratique, certification : ATTENTE ou VALIDE, dates et responsable. Lecture seule pour un encadrant. */
-function Review({ fiche, model, admin, onSave }: { fiche: Fiche; model: FicheModel; admin: boolean; onSave: (review: Fiche['review']) => void }) {
+/** Théorie, pratique, certification : ATTENTE ou VALIDE, dates et responsable. */
+function Review({ fiche, model, onSave }: { fiche: Fiche; model: FicheModel; onSave: (review: Fiche['review']) => void }) {
   const review = fiche.review;
   const status = (id: string): ReviewStatus => review.status[id] ?? 'ATTENTE';
   const toggle = (id: string) => onSave({ ...review, status: { ...review.status, [id]: status(id) === 'VALIDE' ? 'ATTENTE' : 'VALIDE' } });
@@ -431,13 +417,9 @@ function Review({ fiche, model, admin, onSave }: { fiche: Fiche; model: FicheMod
         {model.review.map((r) => (
           <li key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span className="flex-1 min-w-[10rem] text-base">{r.label}</span>
-            {admin ? (
-              <button type="button" role="switch" aria-checked={status(r.id) === 'VALIDE'} aria-label={r.label} onClick={() => toggle(r.id)} className="tab-pill min-w-24 border border-line">
-                {status(r.id)}
-              </button>
-            ) : (
-              <span className={`font-bold ${status(r.id) === 'VALIDE' ? 'text-ok' : 'text-muted'}`}>{status(r.id)}</span>
-            )}
+            <button type="button" role="switch" aria-checked={status(r.id) === 'VALIDE'} aria-label={r.label} onClick={() => toggle(r.id)} className="tab-pill min-w-24 border border-line">
+              {status(r.id)}
+            </button>
           </li>
         ))}
       </ul>
@@ -445,16 +427,16 @@ function Review({ fiche, model, admin, onSave }: { fiche: Fiche; model: FicheMod
         {model.theoryDate && (
           <label className="block">
             <span className="label block mb-1">Date de validation de la théorie</span>
-            <input type="date" value={review.theoryDate} disabled={!admin} onChange={(e) => onSave({ ...review, theoryDate: e.target.value })} className="field w-full disabled:opacity-70" />
+            <input type="date" value={review.theoryDate} onChange={(e) => onSave({ ...review, theoryDate: e.target.value })} className="field w-full" />
           </label>
         )}
         <label className="block">
           <span className="label block mb-1">Date de certification</span>
-          <input type="date" value={review.certDate} disabled={!admin} onChange={(e) => onSave({ ...review, certDate: e.target.value })} className="field w-full disabled:opacity-70" />
+          <input type="date" value={review.certDate} onChange={(e) => onSave({ ...review, certDate: e.target.value })} className="field w-full" />
         </label>
         <label className="block">
           <span className="label block mb-1">Responsable</span>
-          <BlurInput value={review.responsable} maxLength={120} disabled={!admin} onCommit={(responsable) => onSave({ ...review, responsable })} />
+          <BlurInput value={review.responsable} maxLength={120} onCommit={(responsable) => onSave({ ...review, responsable })} />
         </label>
       </div>
     </div>
@@ -462,7 +444,7 @@ function Review({ fiche, model, admin, onSave }: { fiche: Fiche; model: FicheMod
 }
 
 /** Champ enregistré quand on le quitte, s'il a changé (pas à chaque frappe). */
-function BlurInput({ value, onCommit, maxLength, multiline, disabled }: { value: string; onCommit: (value: string) => void; maxLength: number; multiline?: boolean; disabled?: boolean }) {
+function BlurInput({ value, onCommit, maxLength, multiline }: { value: string; onCommit: (value: string) => void; maxLength: number; multiline?: boolean }) {
   const [text, setText] = useState(value);
   // La valeur enregistrée a changé (réponse du serveur, autre fiche) : elle remplace la saisie.
   const [seen, setSeen] = useState(value);
@@ -473,6 +455,6 @@ function BlurInput({ value, onCommit, maxLength, multiline, disabled }: { value:
   const commit = () => {
     if (text.trim() !== value) onCommit(text.trim());
   };
-  if (multiline) return <textarea value={text} onChange={(e) => setText(e.target.value)} onBlur={commit} rows={3} maxLength={maxLength} disabled={disabled} className="field w-full h-auto py-2.5 leading-snug" />;
-  return <input value={text} onChange={(e) => setText(e.target.value)} onBlur={commit} maxLength={maxLength} disabled={disabled} className="field w-full disabled:opacity-70" />;
+  if (multiline) return <textarea value={text} onChange={(e) => setText(e.target.value)} onBlur={commit} rows={3} maxLength={maxLength} className="field w-full h-auto py-2.5 leading-snug" />;
+  return <input value={text} onChange={(e) => setText(e.target.value)} onBlur={commit} maxLength={maxLength} className="field w-full" />;
 }

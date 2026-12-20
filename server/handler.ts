@@ -33,7 +33,7 @@
  *   GET  ?action=member_writes            admin : journal des écritures de fiches VPDive (corrections rapides)
  *   POST ?action=member_writes {uct, name, kinds, ok, message, before}  admin : une fiche écrite (ou refusée),
  *                                         avec ce qu'elle contenait avant (pour revenir en arrière à la main ; 8 Ko au plus)
- *   GET  ?action=training                 fiches de suivi de formation ({fiches, admin, me}) : admins et
+ *   GET  ?action=training                 fiches de suivi de formation ({fiches}) : admins et
  *                                         super-admins seulement, toutes les fiches (server/training.ts)
  *   POST ?action=training {op: 'create', uct, name, level, content?}  admin : fiche créée à la main pour un membre
  *                                         (content : fiche reprise du classeur du club) ; 409 si elle existe déjà
@@ -824,11 +824,10 @@ export async function handleWith(request: Request, deps: Deps): Promise<Response
     if (action === 'training') {
       if (role === 'member') throw new HttpError(403, 'Réservé aux admins.');
       const ids = callerIds(caller.id, caller.uct);
-      const admin = true;
       const id = url.searchParams.get('fiche') ?? '';
       if (!id && request.method === 'GET') {
         const all = Object.values((await store.get<FicheIndex>(fichesKey(caller))) ?? {});
-        return json({ fiches: all, admin, me: ids });
+        return json({ fiches: all });
       }
       // Fiche créée à la main pour un membre de l'annuaire (élève qui n'a pas encore plongé en formation
       // depuis l'appli, ou fiche reprise du classeur avec son contenu).
@@ -852,19 +851,19 @@ export async function handleWith(request: Request, deps: Deps): Promise<Response
           return current ?? fresh;
         });
         if (created) await indexFiches(store, caller, [[fresh.id, fiche]]);
-        return json({ fiche, created, admin, me: ids });
+        return json({ fiche, created });
       }
       if (!FICHE_ID.test(id)) throw new HttpError(400, 'Fiche inconnue.');
       const open = (fiche: Fiche | null): Fiche => {
         if (!fiche) throw new HttpError(404, 'Fiche introuvable.');
         return fiche;
       };
-      if (request.method === 'GET') return json({ fiche: open(await store.get<Fiche>(ficheKey(caller, id))), admin, me: ids });
+      if (request.method === 'GET') return json({ fiche: open(await store.get<Fiche>(ficheKey(caller, id))) });
       if (request.method === 'POST') {
         const text = await request.text();
         if (text.length > 60_000) throw new HttpError(413, 'Saisie trop volumineuse.');
         const body = parseBody(text);
-        const actor = { admin, ids, who: caller.name || caller.email, now: new Date().toISOString() };
+        const actor = { ids, who: caller.name || caller.email, now: new Date().toISOString() };
         let fiche: Fiche | null;
         try {
           fiche = await changeFiche(store, caller, id, (current) => applyFicheOp(open(current), String(body?.op ?? ''), body, actor));
@@ -873,7 +872,7 @@ export async function handleWith(request: Request, deps: Deps): Promise<Response
           throw e;
         }
         await indexFiches(store, caller, [[id, fiche]]);
-        return json({ fiche, admin, me: ids });
+        return json({ fiche });
       }
     }
 

@@ -314,9 +314,9 @@ export type SessionState = 'filled' | 'ignored' | 'todo' | 'upcoming';
 export const sessionState = (s: { filled: unknown; ignored?: unknown; date: string }, today: string): SessionState =>
   s.filled ? 'filled' : s.ignored ? 'ignored' : s.date > today ? 'upcoming' : 'todo';
 
-/** Séances à remplir aujourd'hui (les plongées à venir ne comptent pas) ; avec `ids`, seulement celles de cet encadrant. */
-export function todoCount(f: Pick<FicheSummary, 'todo'>, today: string, ids?: string[]): number {
-  return f.todo.filter((t) => t.date <= today && (!ids || ids.includes(t.teacher))).length;
+/** Séances à remplir aujourd'hui (les plongées à venir ne comptent pas). */
+export function todoCount(f: Pick<FicheSummary, 'todo'>, today: string): number {
+  return f.todo.filter((t) => t.date <= today).length;
 }
 
 /** Où en est chaque compétence : sa dernière évaluation, séance après séance (« non évalué » ne remplace pas une évaluation). */

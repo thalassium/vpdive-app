@@ -56,5 +56,4 @@ test('sessionState et todoCount : une plongée à venir n’est pas encore à re
     { id: 'c', date: '2026-10-17', teacher: '7' },
   ];
   assert.equal(todoCount({ todo }, '2026-10-12'), 2);
-  assert.equal(todoCount({ todo }, '2026-10-12', ['7', 'uct:x']), 1);
 });

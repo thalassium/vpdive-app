@@ -382,7 +382,6 @@ export function createFiche(input: Record<string, unknown> | null, who: string, 
 }
 
 export interface FicheActor {
-  admin: boolean;
   /** Identifiants d'inscrit de l'appelant (callerIds). */
   ids: string[];
   /** Son nom, pour « rempli par ». */
@@ -391,25 +390,23 @@ export interface FicheActor {
 }
 
 /**
- * Une opération sur une fiche : la fiche d'après, ou null si elle est supprimée.
- * Refus : FicheError.
+ * Une opération sur une fiche, faite par un admin (la route est réservée aux admins) :
+ * la fiche d'après, ou null si elle est supprimée. Refus : FicheError.
  *
- *   session         {session, patch}   remplir ou corriger une séance : son enseignant, ou un admin
+ *   session         {session, patch}   remplir ou corriger une séance
  *   add_session     {date, slot, teacher?}   séance ajoutée à la main (rattrapage d'une fiche papier)
  *   remove_session  {session}          retirer une séance ajoutée à la main
- *   ignore          {session, ignored} mettre de côté une séance à remplir, ou la remettre à remplir : réservé aux admins
+ *   ignore          {session, ignored} mettre de côté une séance à remplir, ou la remettre à remplir
  *   theory          {key, date, teacher, note}   un cours théorique, ou l'examen
  *   general         {text?, model?}    commentaire général, variante de grille
- *   review          {status, theoryDate, certDate, responsable}   réservé aux admins
- *   delete                             réservé aux admins
+ *   review          {status, theoryDate, certDate, responsable}
+ *   delete
  */
 export function applyFicheOp(fiche: Fiche, op: string, body: Record<string, unknown> | null, actor: FicheActor): Fiche | null {
   const stamp = { updatedAt: actor.now, updatedBy: actor.who };
-  const own = (s: FicheSession) => actor.admin || actor.ids.includes(s.teacher.id);
   const find = () => {
     const s = fiche.sessions.find((x) => x.id === str(body?.session, 200));
     if (!s) throw new FicheError(404, 'Séance introuvable.');
-    if (!own(s)) throw new FicheError(403, 'Séance d’un autre encadrant.');
     return s;
   };
   switch (op) {
@@ -431,7 +428,7 @@ export function applyFicheOp(fiche: Fiche, op: string, body: Record<string, unkn
       if (!s.event) {
         if (date(patch.date)) next.date = date(patch.date);
         const name = str(patch.teacher, 120);
-        if (actor.admin && name && name !== s.teacher.name) next.teacher = { id: '', name };
+        if (name && name !== s.teacher.name) next.teacher = { id: '', name };
       }
       return { ...fiche, sessions: sortSessions(fiche.sessions.map((x) => (x === s ? next : x))), ...stamp };
     }
@@ -445,7 +442,7 @@ export function applyFicheOp(fiche: Fiche, op: string, body: Record<string, unkn
         date: date(body?.date),
         slot: SLOTS.includes(str(body?.slot, 20)) ? str(body?.slot, 20) : '',
         objective: '',
-        teacher: actor.admin && name && name !== actor.who ? { id: '', name } : { id: actor.ids[0] ?? '', name: actor.who },
+        teacher: name && name !== actor.who ? { id: '', name } : { id: actor.ids[0] ?? '', name: actor.who },
         depth: '',
         duration: '',
         weight: '',
@@ -461,7 +458,6 @@ export function applyFicheOp(fiche: Fiche, op: string, body: Record<string, unkn
       return { ...fiche, sessions: fiche.sessions.filter((x) => x !== s), ...stamp };
     }
     case 'ignore': {
-      if (!actor.admin) throw new FicheError(403, 'Réservé aux responsables plongée.');
       const s = find();
       if (s.filled) throw new FicheError(400, 'Cette séance est déjà remplie.');
       const next: FicheSession = { ...s };
@@ -490,10 +486,8 @@ export function applyFicheOp(fiche: Fiche, op: string, body: Record<string, unkn
       return next;
     }
     case 'review':
-      if (!actor.admin) throw new FicheError(403, 'Réservé aux responsables plongée.');
       return { ...fiche, review: cleanReview(body), ...stamp };
     case 'delete':
-      if (!actor.admin) throw new FicheError(403, 'Réservé aux responsables plongée.');
       return null;
     default:
       throw new FicheError(400, 'Opération inconnue.');

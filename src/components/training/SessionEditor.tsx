@@ -22,7 +22,6 @@ export function SessionEditor({
   model,
   session,
   number,
-  admin,
   onSave,
   onRemove,
   onIgnore,
@@ -32,12 +31,11 @@ export function SessionEditor({
   model: FicheModel;
   session: FicheSession;
   number: number;
-  admin: boolean;
   /** Enregistre ; false si le serveur a refusé (le message est montré par la fiche, la fenêtre reste ouverte). */
   onSave: (patch: Patch) => Promise<boolean>;
   /** Séance ajoutée à la main seulement. */
   onRemove?: () => Promise<boolean>;
-  /** Séance à remplir, pour un admin : l'ignorer, ou la remettre à remplir. */
+  /** Séance à remplir : l'ignorer, ou la remettre à remplir. */
   onIgnore?: (ignored: boolean) => Promise<boolean>;
   onClose: () => void;
 }) {
@@ -79,7 +77,7 @@ export function SessionEditor({
   const save = async () => {
     setSaving(true);
     const { date, teacher, ...rest } = draft;
-    const ok = await onSave(manual ? { ...rest, date, ...(admin ? { teacher } : {}) } : rest);
+    const ok = await onSave(manual ? { ...rest, date, teacher } : rest);
     setSaving(false);
     if (ok) onClose();
   };
@@ -130,7 +128,7 @@ export function SessionEditor({
                 </label>
                 <label className="block">
                   <span className="label block mb-1">{model.teacherLabel}</span>
-                  <input value={draft.teacher} onChange={(e) => set('teacher', e.target.value)} disabled={!admin} maxLength={120} className="field w-full disabled:opacity-70" />
+                  <input value={draft.teacher} onChange={(e) => set('teacher', e.target.value)} maxLength={120} className="field w-full" />
                 </label>
               </div>
             ) : (

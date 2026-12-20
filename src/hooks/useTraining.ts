@@ -17,7 +17,7 @@ export function useTraining(ready: boolean, onSessionLost: (e: unknown) => boole
       (r) => {
         const today = ymd(new Date());
         setTraining({
-          todo: r.fiches.reduce((n, f) => n + todoCount(f, today, r.admin ? undefined : r.me), 0),
+          todo: r.fiches.reduce((n, f) => n + todoCount(f, today), 0),
         });
       },
       (e: unknown) => void onSessionLost(e),

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, BookOpenCheck, ChevronRight, Plus, Search } from 'lucide-react';
-import { appApi, type FicheAccess } from '../../services/appApi';
+import { appApi } from '../../services/appApi';
 import { MODELS, byName, modelOf, todoCount, type FicheLevel, type FicheSummary } from '../../lib/training';
 import { ymd } from '../../lib/dates';
 import { message } from '../../lib/errors';
@@ -21,7 +21,7 @@ const SHOW_LABEL: Record<Show, string> = { todo: 'À remplir', open: 'En cours',
  * un admin peut aussi en créer une à la main (« + Fiche », NewFiche).
  */
 export function TrainingPanel({ onClose, onSessionLost }: { onClose: () => void; onSessionLost: (e: unknown) => boolean }) {
-  const [data, setData] = useState<(FicheAccess & { fiches: FicheSummary[] }) | null>(null);
+  const [data, setData] = useState<{ fiches: FicheSummary[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [show, setShow] = useState<Show | null>(null);
@@ -43,8 +43,7 @@ export function TrainingPanel({ onClose, onSessionLost }: { onClose: () => void;
   }, [fetchList]);
 
   const fiches = data?.fiches;
-  /** Séances à remplir : toutes pour un admin, les siennes pour un encadrant. */
-  const todoOf = useCallback((f: FicheSummary) => todoCount(f, today, data?.admin ? undefined : data?.me), [today, data?.admin, data?.me]);
+  const todoOf = useCallback((f: FicheSummary) => todoCount(f, today), [today]);
   const counts = useMemo(() => {
     const all = fiches ?? [];
     return { todo: all.filter((f) => todoOf(f) > 0).length, open: all.filter((f) => !f.certified).length, certified: all.filter((f) => f.certified).length };
@@ -76,11 +75,9 @@ export function TrainingPanel({ onClose, onSessionLost }: { onClose: () => void;
         icon={<BookOpenCheck className="w-6 h-6 text-brand shrink-0" />}
         title="Formations"
         actions={
-          data?.admin && (
-            <button type="button" onClick={() => setCreating(true)} aria-haspopup="dialog" className="btn btn-quiet sm:h-9 px-3 text-sm">
-              <Plus className="w-4 h-4" /> Fiche
-            </button>
-          )
+          <button type="button" onClick={() => setCreating(true)} aria-haspopup="dialog" className="btn btn-quiet sm:h-9 px-3 text-sm">
+            <Plus className="w-4 h-4" /> Fiche
+          </button>
         }
         onClose={onClose}
       />
