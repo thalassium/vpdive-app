@@ -1,0 +1,2 @@
+# Fins de ligne Unix partout, quel que soit le réglage core.autocrlf de la machine.
+* text=auto eol=lf
