@@ -88,6 +88,15 @@ export interface ThreadMessage {
   text: string;
 }
 
+/** Un groupe de la Messagerie (projet dont on est membre) et son dernier message, raccourci. */
+export interface GroupSummary {
+  id: string;
+  name: string;
+  members: Person[];
+  at: string;
+  last: { by: Person; text: string; at: string } | null;
+}
+
 export interface FeedInfo {
   id: string;
   name: string;
@@ -124,6 +133,7 @@ export const communityApi = {
     appCall<{ events: ClubEvent[]; external: ExternalEvent[]; failed: string[] }>(`action=club_events&from=${from}&to=${to}`),
   event: (body: EventOp) => appCall<{ ok: true; event: ClubEvent | null }>('action=club_events', { method: 'POST', body }),
   groups: () => appCall<{ groups: WorkGroup[] }>('action=groups').then((r) => r.groups),
+  myGroups: () => appCall<{ groups: GroupSummary[] }>('action=my_groups').then((r) => r.groups),
   group: (body: GroupOp) => appCall<{ groups: WorkGroup[] }>('action=groups', { method: 'POST', body }).then((r) => r.groups),
   themes: () => appCall<{ themes: ThemeInfo[] }>('action=themes').then((r) => r.themes),
   /** Super-admins : visuel d'un thème (data URL), null pour le retirer. */

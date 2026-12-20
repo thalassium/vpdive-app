@@ -359,6 +359,9 @@ export function deleteMessage(list: ThreadMessage[] | null, id: unknown, who: Pe
 export interface GroupSummary {
   id: string;
   name: string;
+  members: Person[];
+  /** Création du groupe : son activité tant qu'il n'a pas de message. */
+  at: string;
   last: { by: Person; text: string; at: string } | null;
 }
 
@@ -370,6 +373,8 @@ export function groupSummary(g: WorkGroup, thread: ThreadMessage[] | null): Grou
   return {
     id: g.id,
     name: g.name,
+    members: g.members,
+    at: g.at,
     last: m ? { by: m.by, text: flat.length > SHORT ? `${flat.slice(0, SHORT - 1)}…` : flat, at: m.at } : null,
   };
 }

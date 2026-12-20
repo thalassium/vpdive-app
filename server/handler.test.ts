@@ -723,6 +723,7 @@ test('mes groupes : les projets dont on est membre, avec leur dernier message ra
   assert.deepEqual(r.groups.map((g: { id: string }) => g.id).sort(), [posidonie, silence].sort(), 'pas le Bureau : Paul n’en est pas');
   const p = r.groups.find((g: { id: string }) => g.id === posidonie);
   assert.equal(p.name, 'Posidonie');
+  assert.deepEqual(p.members.map((m: { name: string }) => m.name), ['Paul', 'Zoé']);
   assert.equal(p.last.by.name, 'Zoé');
   assert.ok(p.last.text.startsWith('Comptage samedi très'));
   assert.ok(p.last.text.length <= 120, 'texte raccourci');
