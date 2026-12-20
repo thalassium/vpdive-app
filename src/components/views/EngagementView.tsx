@@ -6,7 +6,9 @@ import { Avatar } from '../Avatar';
 import { EmptyCard, Failure } from '../Feedback';
 import { GabianLoader } from '../Gabian';
 import { ThemeCover } from '../engagement/ThemeCover';
-import { communityApi, type Person, type ThemeInfo, type WorkGroup } from '../../services/communityApi';
+import { EngagementFeed } from '../engagement/EngagementFeed';
+import { communityApi, type ClubEvent, type Person, type ThemeInfo, type WorkGroup } from '../../services/communityApi';
+import type { ChatSummary } from '../../services/messaging';
 import { message } from '../../lib/errors';
 import { shrinkImage } from '../../lib/coverImage';
 import { allThemes, THEMES, themeOf, type ThemeId } from '../../lib/themes';
@@ -16,7 +18,8 @@ const peopleOf = (groups: WorkGroup[]): Person[] => [...new Map(groups.flatMap((
 const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? 's' : ''}`;
 
 /**
- * Onglet Engagement : les thèmes du club en mosaïque, puis les projets d'un
+ * Onglet Engagement : prochains événements et conversations de groupe, les
+ * thèmes du club en mosaïque, puis les projets d'un
  * thème. On n'adhère pas à un thème : on en est dès qu'on fait partie d'un de
  * ses projets. Le visuel d'un thème se change par un super-admin.
  */
@@ -25,22 +28,28 @@ export function EngagementView({
   themes,
   error,
   me,
+  admin,
   superAdmin,
   onRetry,
   onOpen,
   onCreate,
   onThemes,
+  onOpenEvent,
+  onOpenChat,
   onSessionLost,
 }: {
   groups: WorkGroup[] | null;
   themes: ThemeInfo[] | null;
   error: string | null;
   me: Person;
+  admin: boolean;
   superAdmin: boolean;
   onRetry: () => void;
   onOpen: (g: WorkGroup) => void;
   onCreate: (theme: ThemeId | null) => void;
   onThemes: (themes: ThemeInfo[]) => void;
+  onOpenEvent: (e: ClubEvent) => void;
+  onOpenChat: (c: ChatSummary) => void;
   onSessionLost: (e: unknown) => boolean;
 }) {
   const [open, setOpen] = useState<ThemeId | null>(null);
@@ -215,13 +224,16 @@ export function EngagementView({
     <Page width="medium">
       <PageHeader title="Engagement" actions={createButton} />
       <div className="mt-4">
+        <EngagementFeed me={me} admin={admin} onOpenEvent={onOpenEvent} onOpenChat={onOpenChat} onSessionLost={onSessionLost} />
+      </div>
+      <div className="mt-6">
         {error && !groups ? (
           <Failure text={error} onRetry={onRetry} />
         ) : !groups ? (
           <GabianLoader className="py-16" />
         ) : (
           <>
-            <ul className="grid grid-cols-2 sm:grid-cols-3 auto-rows-[9rem] sm:auto-rows-[11rem] gap-2.5">
+            <ul className="grid grid-cols-2 sm:grid-cols-3 auto-rows-[5.5rem] sm:auto-rows-[7rem] gap-2">
               {allThemes().map((t, i) => {
                 const list = projectsOf(t.id);
                 // Patchwork : le premier thème en grand, le troisième en hauteur, le dernier en largeur sur téléphone.

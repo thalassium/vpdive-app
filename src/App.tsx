@@ -38,6 +38,7 @@ import { SubscribeDialog } from './components/agenda/SubscribeDialog';
 import { CLUB_PREFIX, EXTERNAL_PREFIX } from './lib/clubAgenda';
 import type { ClubEvent, ExternalEvent, WorkGroup } from './services/communityApi';
 import type { ThemeId } from './lib/themes';
+import type { ChatSummary } from './services/messaging';
 import { MemberSheetProvider } from './components/member/MemberSheetContext';
 import { MemberSheetButton } from './components/member/MemberLink';
 import { canOpenMember } from './lib/memberSheet';
@@ -176,6 +177,8 @@ function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { ses
   };
   /** La fiche ouverte suit les relectures (validation, inscription) ; un événement vu depuis un groupe, hors du mois, reste tel quel. */
   const [clubSnapshot, setClubSnapshot] = useState<ClubEvent | null>(null);
+  /** Conversation à ouvrir en arrivant dans la Messagerie (tuile de l'onglet Engagement). */
+  const [chatToOpen, setChatToOpen] = useState<ChatSummary | null>(null);
   const clubEvent = clubOpen ? (club.clubEvents.find((e) => e.id === clubOpen) ?? (clubSnapshot?.id === clubOpen ? clubSnapshot : null)) : null;
   const openGroup = groupOpen ? groups.find((g) => g.id === groupOpen) ?? null : null;
   /** Sorties où le membre connecté est DP (jetons) ; null tant qu'on ne les connaît pas (ou pas membre simple). */
@@ -373,11 +376,20 @@ function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { ses
                 themes={club.themes}
                 error={club.groupsError}
                 me={meRef}
+                admin={isAdmin}
                 onRetry={() => void club.reloadGroups()}
                 onOpen={(g) => setGroupOpen(g.id)}
                 onCreate={(theme) => setGroupForm({ group: null, theme })}
                 superAdmin={role === 'superadmin'}
                 onThemes={club.setThemes}
+                onOpenEvent={(e) => {
+                  setClubSnapshot(e);
+                  setClubOpen(e.id);
+                }}
+                onOpenChat={(c) => {
+                  setChatToOpen(c);
+                  goTo('messages');
+                }}
                 onSessionLost={handleSessionLost}
               />
             )}
@@ -387,6 +399,8 @@ function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { ses
                   me={{ uct: me.uct, name: displayName, picture: picture ?? '' }}
                   onSessionLost={handleSessionLost}
                   onRead={refreshUnread}
+                  initialChat={chatToOpen}
+                  onInitialOpened={() => setChatToOpen(null)}
                 />
               ) : meError ? (
                 <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8 flex flex-wrap items-center gap-3 text-sm">
