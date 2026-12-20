@@ -662,6 +662,20 @@ test('agenda participatif : un membre propose, un admin valide, le flux public l
   assert.equal((await handleWith(new Request(`http://localhost/api/app?action=ical&t=${token}`), noSession)).status, 404);
 });
 
+test('lien « Mes événements » : après une restauration (clé ical:<jeton> perdue), le même lien remarche à la visite suivante', async () => {
+  const store = memoryStore();
+  const member = caller({ uct: PLAIN, email: 'plain@club.fr' });
+  const { token } = await (await handleWith(req('GET', 'action=ical_link'), deps(store, member))).json();
+  // La sauvegarde ne garde que club:* : la restauration perd ical:<jeton>.
+  await store.del(`ical:${token}`);
+  const noSession: Deps = { ...deps(store, member), identify: async () => assert.fail('pas de session pour le flux') };
+  assert.equal((await handleWith(new Request(`http://localhost/api/app?action=ical&t=${token}`), noSession)).status, 404);
+
+  const again = await (await handleWith(req('GET', 'action=ical_link'), deps(store, member))).json();
+  assert.equal(again.token, token);
+  assert.equal((await handleWith(new Request(`http://localhost/api/app?action=ical&t=${token}`), noSession)).status, 200);
+});
+
 test('projets : créés par un membre dans un thème, actions et fil réservés aux membres ; visuel de thème par un super-admin', async () => {
   const store = memStore({ 'club:12:roles': rolesDoc({ superAdmins: [SUPER] }) });
   const paul = caller({ uct: PLAIN, name: 'Paul', email: 'paul@club.fr' });

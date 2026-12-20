@@ -357,7 +357,11 @@ export async function communityAction(action: string, ctx: CommunityContext): Pr
 
   if (action === 'ical_link') {
     const current = await store.get<string>(tokenKey(club, caller.uct));
-    if (request.method === 'GET' && current) return json({ token: current });
+    if (request.method === 'GET' && current) {
+      // La sauvegarde ne garde que club:* : après une restauration, la clé inverse manque.
+      if (!(await store.get(secretKey(current)))) await store.set(secretKey(current), { clubId: club, uct: caller.uct });
+      return json({ token: current });
+    }
     if (request.method === 'POST' || request.method === 'GET') {
       if (request.method === 'POST' && (await readBody(ctx)).op !== 'reset') throw new HttpError(400, 'Opération inconnue.');
       if (current) await store.del(secretKey(current));
