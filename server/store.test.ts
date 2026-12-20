@@ -103,3 +103,13 @@ test('export / import : valeurs, listes et durée de vie restante ; fichier relu
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test('getMany : plusieurs clés d’un coup, dans l’ordre demandé, null pour une absente ou expirée', async () => {
+  const store = memoryStore();
+  await store.set('a', [1]);
+  await store.set('c', 'trois');
+  await store.set('vieux', 'x', { ex: 0.001 });
+  await new Promise((r) => setTimeout(r, 10));
+  assert.deepEqual(await store.getMany(['c', 'b', 'a', 'vieux']), ['trois', null, [1], null]);
+  assert.deepEqual(await store.getMany([]), []);
+});

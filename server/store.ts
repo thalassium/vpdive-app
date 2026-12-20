@@ -22,6 +22,8 @@ export interface Store {
   /** Écrit la valeur ; sans `ex`, une éventuelle expiration précédente est levée (comme SET dans Redis). */
   set<T>(key: string, value: T, options?: SetOptions): Promise<void>;
   del(key: string): Promise<void>;
+  /** Plusieurs clés d'un coup (MGET dans Redis), dans l'ordre demandé ; null pour une clé absente. */
+  getMany<T>(keys: string[]): Promise<(T | null)[]>;
   /** Les clés qui correspondent au motif (SCAN dans Redis). */
   keys(pattern: string): Promise<string[]>;
   /** Ajoute en tête de liste (LPUSH) et ne garde que les `max` plus récents (LTRIM). */
@@ -94,6 +96,7 @@ function redisStore(): Store | null {
   };
   return {
     get: (key) => redis.get(key),
+    getMany: async <T,>(keys: string[]) => (keys.length ? await redis.mget<(T | null)[]>(...keys) : []),
     set: async (key, value, options) => {
       if (options?.ex) await redis.set(key, value, { ex: Math.max(1, Math.round(options.ex)) });
       else await redis.set(key, value);
@@ -208,6 +211,10 @@ function stateStore(load: () => Promise<StoreState>, save: (state: StoreState) =
   };
   return {
     get: async <T,>(key: string) => (clone((await current()).values[key]) as T) ?? null,
+    getMany: async <T,>(keys: string[]) => {
+      const s = await current();
+      return keys.map((k) => (clone(s.values[k]) as T) ?? null);
+    },
     set: async (key, value, options) => {
       const s = await current();
       remove(s, key);

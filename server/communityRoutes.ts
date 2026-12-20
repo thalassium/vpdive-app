@@ -270,7 +270,8 @@ export async function communityAction(action: string, ctx: CommunityContext): Pr
   if (action === 'my_groups' && request.method === 'GET') {
     const [groups, marks] = await Promise.all([store.get<GroupsDoc>(groupsKey(club)), store.get<ReadMarks>(readKey(club, me.uct))]);
     const mine = Object.values(groups ?? {}).filter((g) => isMember(g, me.uct));
-    const threads = await Promise.all(mine.map((g) => store.get<ThreadMessage[]>(threadKey(club, g.id))));
+    // Tous les fils en une commande : la liste se relit souvent, une lecture par groupe coûterait cher.
+    const threads = await store.getMany<ThreadMessage[]>(mine.map((g) => threadKey(club, g.id)));
     return json({ groups: mine.map((g, i) => groupSummary(g, threads[i] ?? null, me.uct, marks?.[g.id])) });
   }
 
