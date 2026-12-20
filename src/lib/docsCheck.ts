@@ -14,7 +14,7 @@
  */
 
 import type { RosterEntry } from '../services/vpdive';
-import { seasonLabel, seasonOf } from './membership';
+import { isFfessm, seasonLabel, seasonOf } from './membership';
 import { frDate, ymd } from './dates';
 
 /** Saison d'une sortie, pour les messages de relance (« 2026/2027 »). */
@@ -39,23 +39,6 @@ export interface DocsResult {
 export interface DocsStatus {
   seasons: string[];
   licences: { number: string; organization: string; expires: string; expired: boolean; validated: boolean }[];
-}
-
-/**
- * Numéro de licence FFESSM, saisi de mille façons dans VPDive (« A-26-123456 »,
- * « A26-123456 », « A 26 12345 », « a261045719 ») : un A suivi de l'année et du
- * numéro, une fois retirés espaces, tirets et autres séparateurs.
- */
-export const FFESSM_NUMBER = /^A\d{6,}$/i;
-
-/**
- * Licence FFESSM ? L'organisation fait foi quand elle est connue (« F.F.E.S.S.M. »,
- * « FFESSM », points et casse ignorés) ; sinon, la forme du numéro.
- */
-export function isFfessm(organization: string, number: string): boolean {
-  const org = organization.replace(/[^a-z]/gi, '').toUpperCase();
-  if (org) return org.includes('FFESSM');
-  return FFESSM_NUMBER.test(number.replace(/[^a-z0-9]/gi, ''));
 }
 
 const localToday = (): string => ymd(new Date());

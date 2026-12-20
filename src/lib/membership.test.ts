@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   caseKey,
+  isFfessmLicence,
   checkFor,
   linkFor,
   adhesionView,
@@ -449,4 +450,9 @@ test('parents : même nom de famille ou payeur HelloAsso ; un seul compte au mê
   const m = matchPerson(adrien!, one, { x: rec });
   assert.equal(m.status, 'sure');
   assert.equal(m.why, 'même nom (accents près)');
+});
+
+test('licence FFESSM : même règle que le suivi des documents (numéro sous toutes ses formes, organisation qui fait foi)', () => {
+  for (const number of ['A 26 123456', 'A-26-1234567', 'a261045719']) assert.equal(isFfessmLicence({ organization: '', number }), true, number);
+  assert.equal(isFfessmLicence({ organization: 'A.N.M.P.', number: 'A-26-123456' }), false);
 });

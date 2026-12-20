@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bulkReminderText, checkDocs, isFfessm, reminderText, seasonOfOuting, type DocsStatus } from './docsCheck';
+import { bulkReminderText, checkDocs, reminderText, seasonOfOuting, type DocsStatus } from './docsCheck';
+import { isFfessm } from './membership';
 
 const TODAY = '2026-10-08';
 const OUTING = '2026-10-11';
