@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CalendarEvent } from '../services/vpdive';
-import { communityApi, type ClubEvent, type ExternalEvent, type WorkGroup } from '../services/communityApi';
+import { communityApi, type ClubEvent, type ExternalEvent, type ThemeMembers, type WorkGroup } from '../services/communityApi';
 import { clubToCalendar, externalToCalendar, outingItems } from '../lib/clubAgenda';
 import { gridRange } from '../lib/agenda';
 import { ymd } from '../lib/dates';
@@ -27,6 +27,7 @@ export function useClubAgenda(
   const [clubError, setClubError] = useState<string | null>(null);
   const [groups, setGroups] = useState<WorkGroup[] | null>(null);
   const [groupsError, setGroupsError] = useState<string | null>(null);
+  const [themes, setThemes] = useState<ThemeMembers[] | null>(null);
   const loadId = useRef(0);
   const meUct = me?.uct ?? '';
 
@@ -50,7 +51,9 @@ export function useClubAgenda(
   const reloadGroups = useCallback(async () => {
     if (!meUct) return;
     try {
-      setGroups(await communityApi.groups());
+      const [g, t] = await Promise.all([communityApi.groups(), communityApi.themes()]);
+      setGroups(g);
+      setThemes(t);
       setGroupsError(null);
     } catch (e) {
       if (onSessionLost(e)) return;
@@ -89,5 +92,5 @@ export function useClubAgenda(
 
   const pending = useMemo(() => (admin ? clubEvents.filter((e) => e.status === 'pending') : []), [admin, clubEvents]);
 
-  return { events, clubEvents, external, failed, clubError, groups, groupsError, pending, reloadClub, reloadGroups, setGroups };
+  return { events, clubEvents, external, failed, clubError, groups, groupsError, themes, pending, reloadClub, reloadGroups, setGroups, setThemes };
 }

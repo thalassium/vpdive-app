@@ -3,6 +3,7 @@
  * (server/communityRoutes.ts).
  */
 import { appCall } from './appApi';
+import type { ThemeId } from '../lib/themes';
 
 export interface Person {
   uct: string;
@@ -54,20 +55,38 @@ export interface ExternalEvent {
   description: string;
 }
 
+/** Un projet (groupe de travail) d'un thème. */
 export interface WorkGroup {
   id: string;
   name: string;
   description: string;
+  themeId?: ThemeId | null;
   section: { token: string; name: string } | null;
+  /** Version du visuel ; null sans visuel. */
+  cover?: string | null;
   members: Person[];
   by: string;
+  byUct?: string;
   at: string;
 }
 
 export interface GroupInput {
   name: string;
   description: string;
+  themeId: ThemeId;
   section: { token: string; name: string } | null;
+}
+
+export interface ThemeMembers {
+  id: ThemeId;
+  members: Person[];
+}
+
+export interface ThreadMessage {
+  id: string;
+  by: Person;
+  at: string;
+  text: string;
 }
 
 export interface FeedInfo {
@@ -106,6 +125,18 @@ export const communityApi = {
   event: (body: EventOp) => appCall<{ ok: true; event: ClubEvent | null }>('action=club_events', { method: 'POST', body }),
   groups: () => appCall<{ groups: WorkGroup[] }>('action=groups').then((r) => r.groups),
   group: (body: GroupOp) => appCall<{ groups: WorkGroup[] }>('action=groups', { method: 'POST', body }).then((r) => r.groups),
+  themes: () => appCall<{ themes: ThemeMembers[] }>('action=themes').then((r) => r.themes),
+  theme: (id: ThemeId, join: boolean) =>
+    appCall<{ themes: ThemeMembers[]; groups?: WorkGroup[] }>('action=themes', { method: 'POST', body: { op: join ? 'join' : 'leave', id } }),
+  createGroup: (group: GroupInput) => appCall<{ groups: WorkGroup[]; id: string }>('action=groups', { method: 'POST', body: { op: 'create', group } }),
+  setCover: (id: string, image: string | null) =>
+    appCall<{ groups: WorkGroup[] }>('action=groups&op=cover', { method: 'POST', body: { id, image } }).then((r) => r.groups),
+  cover: (id: string, version: string) =>
+    appCall<{ image: string }>(`action=cover&id=${encodeURIComponent(id)}&v=${encodeURIComponent(version)}`).then((r) => r.image),
+  thread: (id: string) => appCall<{ messages: ThreadMessage[] }>(`action=thread&id=${encodeURIComponent(id)}`).then((r) => r.messages),
+  post: (id: string, text: string) => appCall<{ messages: ThreadMessage[] }>('action=thread', { method: 'POST', body: { op: 'post', id, text } }).then((r) => r.messages),
+  unpost: (id: string, message: string) =>
+    appCall<{ messages: ThreadMessage[] }>('action=thread', { method: 'POST', body: { op: 'delete', id, message } }).then((r) => r.messages),
   feeds: () => appCall<{ feeds: FeedInfo[] }>('action=calendar_feeds').then((r) => r.feeds),
   addFeed: (name: string, url: string, color: string) =>
     appCall<{ feeds: FeedInfo[]; count: number }>('action=calendar_feeds', { method: 'POST', body: { op: 'add', name, url, color } }),

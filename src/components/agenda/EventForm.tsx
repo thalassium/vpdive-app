@@ -10,7 +10,8 @@ const hm = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.get
 /** Valeurs de départ : l'événement modifié, ou un nouveau le jour donné de 9 h à 12 h. */
 function initial(event: ClubEvent | null, day: string | null, groupId: string | null) {
   if (!event) {
-    return { title: '', allDay: false, date: day ?? ymd(new Date()), endDate: day ?? ymd(new Date()), from: '09:00', to: '12:00', location: '', description: '', groupId };
+    // Une action d'un projet : journée entière par défaut, l'heure est facultative.
+    return { title: '', allDay: !!groupId, date: day ?? ymd(new Date()), endDate: day ?? ymd(new Date()), from: '09:00', to: '12:00', location: '', description: '', groupId };
   }
   const s = new Date(event.allDay ? `${event.start}T00:00:00` : event.start);
   const e = new Date(event.allDay ? `${event.end}T00:00:00` : event.end);
@@ -53,6 +54,8 @@ export function EventForm({
   const [f, setF] = useState(() => initial(event, day ?? null, groupId));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Action d'un projet : titre, date, description ; le projet est déjà choisi. */
+  const action = !!(event ? event.groupId : groupId);
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((cur) => ({ ...cur, [k]: v }));
 
   const submit = async (e: FormEvent) => {
@@ -83,7 +86,13 @@ export function EventForm({
   const label = 'block text-sm font-semibold text-ink mb-1.5';
   return (
     <Dialog label="evenement-form" onClose={onClose} canClose={() => !busy} titleId={titleId} className="sm:max-w-lg h-dvh sm:h-auto sm:max-h-[92vh]" layer="z-[60]">
-      <DialogHeader titleId={titleId} icon={<CalendarPlus className="w-6 h-6 text-brand shrink-0" />} title={event ? 'Modifier l’événement' : 'Proposer un événement'} onClose={onClose} closeDisabled={busy} />
+      <DialogHeader
+        titleId={titleId}
+        icon={<CalendarPlus className="w-6 h-6 text-brand shrink-0" />}
+        title={event ? (action ? 'Modifier l’action' : 'Modifier l’événement') : action ? 'Proposer une action' : 'Proposer un événement'}
+        onClose={onClose}
+        closeDisabled={busy}
+      />
       <form onSubmit={submit} className="flex-1 overflow-y-auto px-5 sm:px-6 py-5 space-y-4">
         <div>
           <label htmlFor={`${titleId}-t`} className={label}>
@@ -94,7 +103,7 @@ export function EventForm({
 
         <label className="flex items-center gap-3 text-ink">
           <input type="checkbox" checked={f.allDay} onChange={(e) => set('allDay', e.target.checked)} className="w-5 h-5 accent-[var(--brand)]" />
-          Journée entière
+          {action ? 'Sans horaire' : 'Journée entière'}
         </label>
 
         {f.allDay ? (
@@ -135,17 +144,19 @@ export function EventForm({
           </div>
         )}
 
-        <div>
-          <label htmlFor={`${titleId}-l`} className={label}>
-            Lieu
-          </label>
-          <input id={`${titleId}-l`} maxLength={200} value={f.location} onChange={(e) => set('location', e.target.value)} className="field w-full" />
-        </div>
+        {!action && (
+          <div>
+            <label htmlFor={`${titleId}-l`} className={label}>
+              Lieu
+            </label>
+            <input id={`${titleId}-l`} maxLength={200} value={f.location} onChange={(e) => set('location', e.target.value)} className="field w-full" />
+          </div>
+        )}
 
-        {groups.length > 0 && (
+        {!action && groups.length > 0 && (
           <div>
             <label htmlFor={`${titleId}-g`} className={label}>
-              Groupe de travail
+              Projet
             </label>
             <select id={`${titleId}-g`} value={f.groupId ?? ''} onChange={(e) => set('groupId', e.target.value || null)} className="field w-full">
               <option value="">Aucun</option>
@@ -165,7 +176,11 @@ export function EventForm({
           <textarea id={`${titleId}-x`} rows={5} maxLength={2000} value={f.description} onChange={(e) => set('description', e.target.value)} className="field w-full h-auto py-2.5 leading-relaxed" />
         </div>
 
-        {error && <p role="alert" className="p-3 rounded-xl bg-danger-soft text-danger text-sm">{error}</p>}
+        {error && (
+          <p role="alert" className="p-3 rounded-xl bg-danger-soft text-danger text-sm">
+            {error}
+          </p>
+        )}
 
         <div className="flex justify-end gap-3 pt-1 pb-[env(safe-area-inset-bottom)]">
           <button type="button" onClick={onClose} disabled={busy} className="btn btn-quiet">

@@ -642,9 +642,8 @@ test('agenda participatif : un membre propose, un admin valide, le flux public l
   const proposed = await (await handleWith(req('POST', 'action=club_events', JSON.stringify({ op: 'propose', event })), deps(store, member))).json();
   assert.equal(proposed.event.status, 'pending');
 
-  // Un membre ne valide pas, ne crée pas de groupe, ne voit pas les agendas importés.
+  // Un membre ne valide pas, ne voit pas les agendas importés.
   assert.equal((await handleWith(req('POST', 'action=club_events', JSON.stringify({ op: 'review', id: proposed.event.id, approve: true })), deps(store, member))).status, 403);
-  assert.equal((await handleWith(req('POST', 'action=groups', JSON.stringify({ op: 'create', group: { name: 'Posidonie' } })), deps(store, member))).status, 403);
   assert.equal((await handleWith(req('GET', 'action=calendar_feeds'), deps(store, member))).status, 403);
 
   assert.equal((await handleWith(req('POST', 'action=club_events', JSON.stringify({ op: 'review', id: proposed.event.id, approve: true })), deps(store))).status, 200);
@@ -661,6 +660,41 @@ test('agenda participatif : un membre propose, un admin valide, le flux public l
   // Nouveau lien : l'ancien ne marche plus.
   await handleWith(req('POST', 'action=ical_link', JSON.stringify({ op: 'reset' })), deps(store, member));
   assert.equal((await handleWith(new Request(`http://localhost/api/app?action=ical&t=${token}`), noSession)).status, 404);
+});
+
+test('projets : créés par un membre dans un thème, actions et fil réservés aux membres, visuel', async () => {
+  const store = memStore({ 'club:12:roles': rolesDoc({ superAdmins: [SUPER] }) });
+  const paul = caller({ uct: PLAIN, name: 'Paul', email: 'paul@club.fr' });
+  const zoe = caller({ uct: 'zoe-uct-'.padEnd(24, 'z'), name: 'Zoé', email: 'zoe@club.fr' });
+  const post = (query: string, body: unknown, who = paul) => handleWith(req('POST', query, JSON.stringify(body)), deps(store, who));
+
+  assert.equal((await post('action=groups', { op: 'create', group: { name: 'Posidonie' } })).status, 400);
+  const created = await (await post('action=groups', { op: 'create', group: { name: 'Posidonie', themeId: 'sciences' } })).json();
+  const id = created.id as string;
+  // Créer un projet inscrit dans son thème.
+  const themes = await (await handleWith(req('GET', 'action=themes'), deps(store, zoe))).json();
+  assert.deepEqual(themes.themes.find((t: { id: string }) => t.id === 'sciences').members.map((p: { name: string }) => p.name), ['Paul']);
+
+  // Zoé n'en est pas : ni action, ni message, ni modification.
+  const action = { title: 'Comptage', start: '2027-03-06', end: '2027-03-06', allDay: true, groupId: id };
+  assert.equal((await post('action=club_events', { op: 'propose', event: action }, zoe)).status, 403);
+  assert.equal((await post('action=thread', { op: 'post', id, text: 'Salut' }, zoe)).status, 403);
+  assert.equal((await post('action=groups', { op: 'update', id, group: { name: 'X', themeId: 'vie' } }, zoe)).status, 403);
+
+  assert.equal((await post('action=groups', { op: 'join', id }, zoe)).status, 200);
+  assert.equal((await (await post('action=club_events', { op: 'propose', event: action }, zoe)).json()).event.status, 'pending');
+  assert.equal((await (await post('action=thread', { op: 'post', id, text: 'Salut' }, zoe)).json()).messages.length, 1);
+
+  // Visuel : déposé par le créateur, relu par tous.
+  const image = 'data:image/jpeg;base64,AAAA';
+  assert.equal((await post('action=groups&op=cover', { id, image }, zoe)).status, 403);
+  const withCover = await (await post('action=groups&op=cover', { id, image })).json();
+  assert.ok(withCover.groups[0].cover);
+  assert.equal((await (await handleWith(req('GET', `action=cover&id=${id}`), deps(store, zoe))).json()).image, image);
+
+  // Quitter le thème fait quitter ses projets.
+  const left = await (await post('action=themes', { op: 'leave', id: 'sciences' }, zoe)).json();
+  assert.deepEqual(left.groups[0].members.map((p: { name: string }) => p.name), ['Paul']);
 });
 
 test('agendas importés : lus, filtrés sur la période, adresse jamais renvoyée', async () => {

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { dayWeather, metres, type DayWeather, type Slot } from '../lib/marine';
 import { gridRange, listDaysOf } from '../lib/agenda';
+import { familyOf, type AgendaFamily } from '../lib/clubAgenda';
 import { ChevronLeft, ChevronRight, Wind, RefreshCw, Check, Plus, ClipboardCheck, Link2, List, CalendarDays } from 'lucide-react';
 import { CountBadge } from './CountBadge';
 import { Failure } from './Feedback';
@@ -72,6 +73,24 @@ const readView = (): 'month' | 'list' => {
   return isPhone() ? 'list' : 'month';
 };
 
+// Plongées, événements, ou tout : le choix reste d'une visite à l'autre.
+const FAMILY_KEY = 'calendarFamily';
+type FamilyFilter = 'all' | AgendaFamily;
+const readFamily = (): FamilyFilter => {
+  try {
+    const v = localStorage.getItem(FAMILY_KEY);
+    if (v === 'dive' || v === 'event') return v;
+  } catch {
+    // Navigation privée : tout.
+  }
+  return 'all';
+};
+const FAMILIES: { id: FamilyFilter; label: string }[] = [
+  { id: 'all', label: 'Tout' },
+  { id: 'dive', label: 'Plongées' },
+  { id: 'event', label: 'Événements' },
+];
+
 export function StandardCalendar({ month, onMonthChange, events, isLoading, error, onRefresh, onOpenEvent, onPropose, pendingCount = 0, onReview, onSubscribe, failedFeeds = [] }: Props) {
   // Météo : un bonus. Si Open-Meteo ne répond pas, l'agenda s'affiche sans le vent.
   const [slots, setSlots] = useState<Slot[] | null>(null);
@@ -100,6 +119,15 @@ export function StandardCalendar({ month, onMonthChange, events, isLoading, erro
   /** Month cell showing all its outings instead of the first three. */
   const [expandedDay, setExpandedDay] = useState<string | null>(null);
   const [onlyMine, setOnlyMine] = useState(false);
+  const [family, setFamilyState] = useState<FamilyFilter>(readFamily);
+  const setFamily = (f: FamilyFilter) => {
+    setFamilyState(f);
+    try {
+      localStorage.setItem(FAMILY_KEY, f);
+    } catch {
+      // Navigation privée : le choix dure le temps de la visite.
+    }
+  };
   /** Téléphone, vue Mois : le jour tapé, dont les sorties s'affichent juste sous la grille. */
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
 
@@ -108,7 +136,7 @@ export function StandardCalendar({ month, onMonthChange, events, isLoading, erro
   const todayStr = ymd(new Date());
   const inMonth = (d: string) => Number(d.slice(5, 7)) - 1 === m && Number(d.slice(0, 4)) === year;
 
-  const filtered = useMemo(() => events.filter((ev) => !onlyMine || ev.registered), [events, onlyMine]);
+  const filtered = useMemo(() => events.filter((ev) => (!onlyMine || ev.registered) && (family === 'all' || familyOf(ev) === family)), [events, onlyMine, family]);
 
   const byDay = useMemo(() => {
     const map: Record<string, CalendarEvent[]> = {};
@@ -231,8 +259,14 @@ export function StandardCalendar({ month, onMonthChange, events, isLoading, erro
         )}
       </div>
 
-      {(pendingCount > 0 && onReview) || (onlyMine && onSubscribe) ? (
-        <div className="mt-3 flex flex-wrap gap-2">
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <div className="inline-flex shrink-0 rounded-full bg-tint p-1" role="group" aria-label="Afficher">
+          {FAMILIES.map((f) => (
+            <button key={f.id} type="button" onClick={() => setFamily(f.id)} aria-pressed={family === f.id} className="tab-pill h-9 px-3.5 sm:px-5 text-[0.9375rem]">
+              {f.label}
+            </button>
+          ))}
+        </div>
           {pendingCount > 0 && onReview && (
             <button type="button" onClick={onReview} className="btn btn-quiet sm:h-10 border-warn/40 bg-warn-soft text-warn hover:brightness-95">
               <ClipboardCheck className="w-4 h-4" /> {pendingCount} à valider
@@ -243,8 +277,7 @@ export function StandardCalendar({ month, onMonthChange, events, isLoading, erro
               <Link2 className="w-4 h-4" /> Ajouter à mon agenda
             </button>
           )}
-        </div>
-      ) : null}
+      </div>
 
       {failedFeeds.length > 0 && <p className="mt-3 text-sm text-warn">Agenda injoignable : {failedFeeds.join(', ')}</p>}
 

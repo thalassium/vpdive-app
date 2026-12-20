@@ -1,5 +1,12 @@
 /**
- * Agenda participatif et groupes de travail (onglet Engagement).
+ * Agenda participatif, thèmes et projets (onglet Engagement).
+ *
+ *  - Thèmes : liste fixe (THEME_IDS), noms et couleurs côté appli (src/lib/themes.ts).
+ *    Chacun rejoint les thèmes qu'il veut ; rejoindre un projet inscrit dans son thème,
+ *    quitter un thème fait quitter ses projets.
+ *  - Projets (WorkGroup) : créés par tout membre dans un thème, avec un visuel facultatif
+ *    et un fil de discussion. Une action d'un projet est un événement du club (groupId),
+ *    proposée par un membre du projet et validée par un admin.
  *
  *  - Événements du club : tout membre en propose, un admin les valide (ceux d'un
  *    admin sont validés d'office). Chacun peut s'y inscrire (« je participe »).
@@ -49,11 +56,31 @@ export interface WorkGroup {
   id: string;
   name: string;
   description: string;
+  /** Thème du projet ; null pour les groupes d'avant les thèmes, à ranger par un admin. */
+  themeId?: string | null;
   /** Section VPDive dont la conversation de groupe sert au groupe. */
   section: { token: string; name: string } | null;
+  /** Visuel : date de son dépôt (sert de version pour le cache), null sans visuel. */
+  cover?: string | null;
   members: Person[];
   by: string;
+  /** Créateur : il modifie et supprime son projet, comme les admins. */
+  byUct?: string;
   at: string;
+}
+
+export const THEME_IDS = ['sciences', 'explo', 'vie', 'logistique', 'com'] as const;
+export type ThemeId = (typeof THEME_IDS)[number];
+export const validTheme = (v: unknown): v is ThemeId => typeof v === 'string' && (THEME_IDS as readonly string[]).includes(v);
+
+/** Membres de chaque thème. */
+export type ThemeMembersDoc = Partial<Record<ThemeId, Person[]>>;
+
+export interface ThreadMessage {
+  id: string;
+  by: Person;
+  at: string;
+  text: string;
 }
 
 export type GroupsDoc = Record<string, WorkGroup>;
@@ -226,26 +253,34 @@ export function visibleEvents(doc: EventsDoc | null, from: Date, to: Date, who: 
 
 // ── Groupes de travail ──────────────────────────────────────────
 
-export function groupFields(body: unknown): Pick<WorkGroup, 'name' | 'description' | 'section'> {
+export function groupFields(body: unknown): Pick<WorkGroup, 'name' | 'description' | 'section' | 'themeId'> {
   const b = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>;
   const name = line(b.name, 80);
-  if (!name) throw new InvalidInput('Donnez un nom au groupe.');
+  if (!name) throw new InvalidInput('Donnez un nom au projet.');
+  if (!validTheme(b.themeId)) throw new InvalidInput('Choisissez un thème.');
   const s = b.section as { token?: unknown; name?: unknown } | null | undefined;
   const token = s && typeof s.token === 'string' && /^[\w-]{10,80}$/.test(s.token) ? s.token : '';
-  return { name, description: text(b.description, 2000), section: token ? { token, name: line(s?.name, 120) } : null };
+  return { name, description: text(b.description, 2000), themeId: b.themeId, section: token ? { token, name: line(s?.name, 120) } : null };
 }
 
 export function createGroup(doc: GroupsDoc | null, fields: ReturnType<typeof groupFields>, by: Person, now = new Date()): { doc: GroupsDoc; group: WorkGroup } {
-  if (Object.keys(doc ?? {}).length >= MAX_GROUPS) throw new InvalidInput('Trop de groupes.');
-  const group: WorkGroup = { id: newId(), ...fields, members: [by], by: by.name, at: now.toISOString() };
+  if (Object.keys(doc ?? {}).length >= MAX_GROUPS) throw new InvalidInput('Trop de projets.');
+  const group: WorkGroup = { id: newId(), ...fields, cover: null, members: [by], by: by.name, byUct: by.uct, at: now.toISOString() };
   return { doc: { ...(doc ?? {}), [group.id]: group }, group };
 }
 
-function needGroup(doc: GroupsDoc | null, id: unknown): WorkGroup {
+export function needGroup(doc: GroupsDoc | null, id: unknown): WorkGroup {
   const g = validId(id) ? doc?.[id] : undefined;
-  if (!g) throw new InvalidInput('Ce groupe n’existe plus.');
+  if (!g) throw new InvalidInput('Ce projet n’existe plus.');
   return g;
 }
+
+/** Modifier, supprimer, changer le visuel : son créateur ou un admin. */
+export function canManage(g: WorkGroup, who: Person, admin: boolean): boolean {
+  return admin || (!!g.byUct && g.byUct === who.uct);
+}
+
+export const isMember = (g: WorkGroup | undefined, uct: string) => !!g?.members.some((m) => m.uct === uct);
 
 export function updateGroup(doc: GroupsDoc | null, id: unknown, fields: ReturnType<typeof groupFields>): GroupsDoc {
   const g = needGroup(doc, id);
@@ -265,11 +300,59 @@ export function joinGroup(doc: GroupsDoc | null, id: unknown, who: Person, join:
   return { ...doc, [g.id]: { ...g, members: join ? [...others, who] : others } };
 }
 
-/** Un admin retire un membre du groupe. */
+/** Un admin retire un membre du projet. */
 export function removeMember(doc: GroupsDoc | null, id: unknown, uct: unknown): GroupsDoc {
   const g = needGroup(doc, id);
   if (!validUct(uct)) throw new InvalidInput('Membre inconnu.');
   return { ...doc, [g.id]: { ...g, members: g.members.filter((p) => p.uct !== uct) } };
+}
+
+/** Quitter un thème : on quitte aussi ses projets. */
+export function leaveThemeGroups(doc: GroupsDoc | null, themeId: ThemeId, uct: string): GroupsDoc {
+  return Object.fromEntries(Object.values(doc ?? {}).map((g) => [g.id, g.themeId === themeId ? { ...g, members: g.members.filter((p) => p.uct !== uct) } : g]));
+}
+
+export function setCover(doc: GroupsDoc | null, id: unknown, stamp: string | null): GroupsDoc {
+  const g = needGroup(doc, id);
+  return { ...doc, [g.id]: { ...g, cover: stamp } };
+}
+
+// ── Thèmes ──────────────────────────────────────────────────────
+
+export function joinTheme(doc: ThemeMembersDoc | null, themeId: unknown, who: Person, join: boolean): ThemeMembersDoc {
+  if (!validTheme(themeId)) throw new InvalidInput('Thème inconnu.');
+  const others = (doc?.[themeId] ?? []).filter((p) => p.uct !== who.uct);
+  return { ...doc, [themeId]: join ? [...others, who] : others };
+}
+
+/** Les thèmes avec leurs membres, dans l'ordre de THEME_IDS. */
+export const themesView = (doc: ThemeMembersDoc | null) => THEME_IDS.map((id) => ({ id, members: doc?.[id] ?? [] }));
+
+// ── Visuel d'un projet ──────────────────────────────────────────
+
+/** Image réduite par l'appli : JPEG, WebP ou PNG en data URL, 400 000 caractères au plus (~300 Ko). */
+export const MAX_COVER = 400_000;
+export function coverImage(v: unknown): string {
+  if (typeof v !== 'string' || !/^data:image\/(jpeg|webp|png);base64,[A-Za-z0-9+/]+=*$/.test(v)) throw new InvalidInput('Image illisible.');
+  if (v.length > MAX_COVER) throw new InvalidInput('Image trop lourde.');
+  return v;
+}
+
+// ── Fil de discussion d'un projet ───────────────────────────────
+
+const MAX_MESSAGES = 200;
+
+export function postMessage(list: ThreadMessage[] | null, body: unknown, by: Person, now = new Date()): ThreadMessage[] {
+  const t = text(body, 2000);
+  if (!t) throw new InvalidInput('Message vide.');
+  return [...(list ?? []), { id: newId(), by, at: now.toISOString(), text: t }].slice(-MAX_MESSAGES);
+}
+
+export function deleteMessage(list: ThreadMessage[] | null, id: unknown, who: Person, admin: boolean): ThreadMessage[] {
+  const m = (list ?? []).find((x) => x.id === id);
+  if (!m) throw new InvalidInput('Ce message n’existe plus.');
+  if (!admin && m.by.uct !== who.uct) throw new InvalidInput('Seuls son auteur et les admins suppriment un message.');
+  return (list ?? []).filter((x) => x.id !== id);
 }
 
 // ── Agendas importés ────────────────────────────────────────────

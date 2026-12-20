@@ -3,8 +3,14 @@
  *
  *   GET  ?action=club_events&from=AAAA-MM-JJ&to=AAAA-MM-JJ   événements du club et des agendas importés
  *   POST ?action=club_events {op: propose|edit|review|delete|join|leave, …}
- *   GET  ?action=groups                                       groupes de travail
- *   POST ?action=groups {op: create|update|delete|join|leave|remove, …}   create/update/delete/remove : admins
+ *   GET  ?action=groups                                       projets (groupes de travail)
+ *   POST ?action=groups {op: create|update|delete|join|leave|remove|cover, …}
+ *                                                            create : tous ; update/delete/cover : créateur ou admin ; remove : admins
+ *   GET  ?action=themes                                       membres de chaque thème
+ *   POST ?action=themes {op: join|leave, id}                  quitter un thème fait quitter ses projets
+ *   GET  ?action=cover&id=<projet>&v=<version>                visuel d'un projet (data URL, gardé en cache)
+ *   GET  ?action=thread&id=<projet>                           fil de discussion d'un projet
+ *   POST ?action=thread {op: post|delete, id, …}              écrire : membres du projet ; supprimer : auteur ou admin
  *   GET  ?action=calendar_feeds                               admins : agendas importés (adresse masquée)
  *   POST ?action=calendar_feeds {op: add|remove, …}            admins
  *   GET  ?action=ical_link                                    jeton du flux « Mes événements » (créé au besoin)
@@ -14,7 +20,10 @@
  *
  * Stockage :
  *   club:<id>:club-events              événements proposés et validés
- *   club:<id>:groups                   groupes de travail
+ *   club:<id>:groups                   projets (groupes de travail)
+ *   club:<id>:theme-members            membres de chaque thème
+ *   club:<id>:cover:<projet>           visuel d'un projet
+ *   club:<id>:thread:<projet>          fil de discussion d'un projet
  *   club:<id>:calendar-feeds           agendas importés (adresses secrètes)
  *   club:<id>:calendar-cache:<feed>    événements lus dans un agenda importé [15 min]
  *   club:<id>:my-outings:<uct>         sorties VPDive d'un membre, pour son flux [90 jours]
@@ -28,7 +37,10 @@ import { parseIcs, writeIcs, type IcsEvent } from './ical.js';
 import {
   InvalidInput,
   addFeed,
+  canManage,
+  coverImage,
   createGroup,
+  deleteMessage,
   deleteEvent,
   deleteGroup,
   editEvent,
@@ -37,8 +49,17 @@ import {
   feedUrl,
   feedView,
   groupFields,
+  isMember,
   joinEvent,
   joinGroup,
+  joinTheme,
+  leaveThemeGroups,
+  needGroup,
+  postMessage,
+  setCover,
+  themesView,
+  validId,
+  validTheme,
   mergeOutings,
   myFeed,
   newSecret,
@@ -53,6 +74,9 @@ import {
   type GroupsDoc,
   type OutingSnapshot,
   type Person,
+  type ThemeMembersDoc,
+  type ThreadMessage,
+  type WorkGroup,
 } from './community.js';
 
 type Role = 'superadmin' | 'admin' | 'member';
@@ -71,6 +95,9 @@ export interface CommunityContext {
 
 const eventsKey = (club: string) => `club:${club}:club-events`;
 const groupsKey = (club: string) => `club:${club}:groups`;
+const themesKey = (club: string) => `club:${club}:theme-members`;
+const coverKey = (club: string, id: string) => `club:${club}:cover:${id}`;
+const threadKey = (club: string, id: string) => `club:${club}:thread:${id}`;
 const feedsKey = (club: string) => `club:${club}:calendar-feeds`;
 const feedCacheKey = (club: string, feed: string) => `club:${club}:calendar-cache:${feed}`;
 const outingsKey = (club: string, uct: string) => `club:${club}:my-outings:${uct}`;
@@ -81,8 +108,10 @@ const FEED_CACHE_S = 900;
 const OUTINGS_TTL_S = 90 * 86_400;
 const MAX_FEED_BYTES = 4_000_000;
 const MAX_BODY = 60_000;
+/** Un visuel en data URL (community.ts MAX_COVER) et son enveloppe JSON. */
+const MAX_COVER_BODY = 420_000;
 
-export const COMMUNITY_ACTIONS = new Set(['club_events', 'groups', 'calendar_feeds', 'ical_link', 'my_outings']);
+export const COMMUNITY_ACTIONS = new Set(['club_events', 'groups', 'themes', 'cover', 'thread', 'calendar_feeds', 'ical_link', 'my_outings']);
 
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 
@@ -126,6 +155,8 @@ async function feedEvents(store: Store, club: string, feed: CalendarFeed, read: 
 
 const overlaps = (e: IcsEvent, from: string, to: string) => e.end.slice(0, 10) >= from && e.start.slice(0, 10) <= to;
 
+const sorted = (doc: GroupsDoc | null) => Object.values(doc ?? {}).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+
 /** Erreurs de saisie → 400 ; le reste remonte tel quel. */
 async function guard<T>(run: () => Promise<T> | T): Promise<T> {
   try {
@@ -136,9 +167,9 @@ async function guard<T>(run: () => Promise<T> | T): Promise<T> {
   }
 }
 
-async function readBody(ctx: CommunityContext): Promise<Record<string, unknown>> {
+async function readBody(ctx: CommunityContext, max = MAX_BODY): Promise<Record<string, unknown>> {
   const text = await ctx.request.text();
-  if (text.length > MAX_BODY) throw new HttpError(413, 'Demande trop grosse.');
+  if (text.length > max) throw new HttpError(413, 'Demande trop grosse.');
   return ctx.parseBody(text) ?? {};
 }
 
@@ -179,6 +210,14 @@ export async function communityAction(action: string, ctx: CommunityContext): Pr
     const body = await readBody(ctx);
     const op = body.op;
     let result: unknown = null;
+    // Une action d'un projet se propose depuis le projet : réservé à ses membres (et aux admins).
+    if ((op === 'propose' || op === 'edit') && !admin) {
+      const groupId = (body.event as { groupId?: unknown } | undefined)?.groupId;
+      if (typeof groupId === 'string' && groupId) {
+        const groups = await store.get<GroupsDoc>(groupsKey(club));
+        if (!isMember(groups?.[groupId], me.uct)) throw new HttpError(403, 'Rejoignez le projet pour y proposer une action.');
+      }
+    }
     await guard(() =>
       ctx.updateShared<EventsDoc>(store, eventsKey(club), (doc) => {
         if (op === 'propose') {
@@ -200,26 +239,102 @@ export async function communityAction(action: string, ctx: CommunityContext): Pr
   }
 
   if (action === 'groups' && request.method === 'GET') {
-    const groups = Object.values((await store.get<GroupsDoc>(groupsKey(club))) ?? {}).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
-    return json({ groups });
+    return json({ groups: sorted(await store.get<GroupsDoc>(groupsKey(club))) });
   }
 
   if (action === 'groups' && request.method === 'POST') {
-    const body = await readBody(ctx);
-    const op = body.op;
-    const adminOps = ['create', 'update', 'delete', 'remove'];
-    if (typeof op === 'string' && adminOps.includes(op) && !admin) throw new HttpError(403, 'Réservé aux admins.');
+    // Le visuel s'envoie à part (?op=cover) : seule demande autorisée à être lourde.
+    const isCover = url.searchParams.get('op') === 'cover';
+    const body = await readBody(ctx, isCover ? MAX_COVER_BODY : MAX_BODY);
+    const kind = isCover ? 'cover' : body.op;
+    if (kind === 'remove' && !admin) throw new HttpError(403, 'Réservé aux admins.');
+    const manager = async () => {
+      const g = await guard(async () => needGroup(await store.get<GroupsDoc>(groupsKey(club)), body.id));
+      if (!canManage(g, me, admin)) throw new HttpError(403, 'Réservé à son créateur et aux admins.');
+      return g;
+    };
+    const out: { group?: WorkGroup } = {};
+    if (kind === 'update' || kind === 'delete') out.group = await manager();
+    if (kind === 'cover') {
+      const group = await manager();
+      const image = body.image === null ? null : await guard(() => coverImage(body.image));
+      if (image) await store.set(coverKey(club, group.id), image);
+      else await store.del(coverKey(club, group.id));
+      const stamp = image ? new Date().toISOString() : null;
+      const saved = await guard(() => ctx.updateShared<GroupsDoc>(store, groupsKey(club), (doc) => setCover(doc, body.id, stamp)));
+      return json({ groups: sorted(saved) });
+    }
     const saved = await guard(() =>
       ctx.updateShared<GroupsDoc>(store, groupsKey(club), (doc) => {
-        if (op === 'create') return createGroup(doc, groupFields(body.group), me).doc;
-        if (op === 'update') return updateGroup(doc, body.id, groupFields(body.group));
-        if (op === 'delete') return deleteGroup(doc, body.id);
-        if (op === 'remove') return removeMember(doc, body.id, body.uct);
-        if (op === 'join' || op === 'leave') return joinGroup(doc, body.id, me, op === 'join');
+        if (kind === 'create') {
+          const r = createGroup(doc, groupFields(body.group), me);
+          out.group = r.group;
+          return r.doc;
+        }
+        if (kind === 'update') return updateGroup(doc, body.id, groupFields(body.group));
+        if (kind === 'delete') return deleteGroup(doc, body.id);
+        if (kind === 'remove') return removeMember(doc, body.id, body.uct);
+        if (kind === 'join' || kind === 'leave') {
+          const r = joinGroup(doc, body.id, me, kind === 'join');
+          out.group = r[body.id as string];
+          return r;
+        }
         throw new HttpError(400, 'Opération inconnue.');
       }),
     );
-    return json({ groups: Object.values(saved).sort((a, b) => a.name.localeCompare(b.name, 'fr')) });
+    // Créer ou rejoindre un projet inscrit dans son thème.
+    const { group } = out;
+    const themeId = group?.themeId;
+    if ((kind === 'create' || kind === 'join') && validTheme(themeId)) {
+      await ctx.updateShared<ThemeMembersDoc>(store, themesKey(club), (doc) => joinTheme(doc, themeId, me, true));
+    }
+    if (kind === 'delete' && group) await Promise.all([store.del(coverKey(club, group.id)), store.del(threadKey(club, group.id))]);
+    return json({ groups: sorted(saved), ...(kind === 'create' && group ? { id: group.id } : {}) });
+  }
+
+  if (action === 'themes' && request.method === 'GET') {
+    return json({ themes: themesView(await store.get<ThemeMembersDoc>(themesKey(club))) });
+  }
+
+  if (action === 'themes' && request.method === 'POST') {
+    const body = await readBody(ctx);
+    if (body.op !== 'join' && body.op !== 'leave') throw new HttpError(400, 'Opération inconnue.');
+    const join = body.op === 'join';
+    const doc = await guard(() => ctx.updateShared<ThemeMembersDoc>(store, themesKey(club), (cur) => joinTheme(cur, body.id, me, join)));
+    let groups: WorkGroup[] | undefined;
+    if (!join && validTheme(body.id)) {
+      const themeId = body.id;
+      groups = sorted(await ctx.updateShared<GroupsDoc>(store, groupsKey(club), (cur) => leaveThemeGroups(cur, themeId, me.uct)));
+    }
+    return json({ themes: themesView(doc), ...(groups ? { groups } : {}) });
+  }
+
+  if (action === 'cover' && request.method === 'GET') {
+    const id = url.searchParams.get('id');
+    if (!validId(id)) throw new HttpError(400, 'Projet inconnu.');
+    const image = await store.get<string>(coverKey(club, id));
+    if (!image) throw new HttpError(404, 'Pas de visuel.');
+    // L'adresse porte la version du visuel (v=) : un nouveau visuel change d'adresse.
+    return new Response(JSON.stringify({ image }), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'private, max-age=31536000, immutable' } });
+  }
+
+  if (action === 'thread' && request.method === 'GET') {
+    const id = url.searchParams.get('id');
+    if (!validId(id)) throw new HttpError(400, 'Projet inconnu.');
+    return json({ messages: (await store.get<ThreadMessage[]>(threadKey(club, id))) ?? [] });
+  }
+
+  if (action === 'thread' && request.method === 'POST') {
+    const body = await readBody(ctx);
+    const g = await guard(async () => needGroup(await store.get<GroupsDoc>(groupsKey(club)), body.id));
+    let list: ThreadMessage[];
+    if (body.op === 'post') {
+      if (!isMember(g, me.uct)) throw new HttpError(403, 'Rejoignez le projet pour y écrire.');
+      list = await guard(() => ctx.updateShared<ThreadMessage[]>(store, threadKey(club, g.id), (cur) => postMessage(cur, body.text, me)));
+    } else if (body.op === 'delete') {
+      list = await guard(() => ctx.updateShared<ThreadMessage[]>(store, threadKey(club, g.id), (cur) => deleteMessage(cur, body.message, me, admin)));
+    } else throw new HttpError(400, 'Opération inconnue.');
+    return json({ messages: list });
   }
 
   if (action === 'calendar_feeds') {

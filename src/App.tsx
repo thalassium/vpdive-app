@@ -38,6 +38,7 @@ import { SubscribeDialog } from './components/agenda/SubscribeDialog';
 import { CLUB_PREFIX, EXTERNAL_PREFIX } from './lib/clubAgenda';
 import { GROUP_PREFIX, type ChatSummary } from './lib/vpdiveChat';
 import type { ClubEvent, ExternalEvent, WorkGroup } from './services/communityApi';
+import type { ThemeId } from './lib/themes';
 import { MemberSheetProvider } from './components/member/MemberSheetContext';
 import { MemberSheetButton } from './components/member/MemberLink';
 import { canOpenMember } from './lib/memberSheet';
@@ -77,9 +78,9 @@ type Screen = keyof typeof screens;
 
 /** Les écrans qu'un rôle peut ouvrir : seuls ceux-là sont préchargés (un membre ne télécharge pas l'administration). */
 function screensFor(role: AppRole, isDp: boolean): Screen[] {
-  const list: Screen[] = ['messages', 'profile', 'engagement', 'groups'];
+  const list: Screen[] = ['messages', 'profile', 'engagement', 'groups', 'groupForm'];
   if (role !== 'member' || isDp) list.push('dp', 'weather');
-  if (role !== 'member') list.push('material', 'docs', 'members', 'training', 'groupForm', 'feeds');
+  if (role !== 'member') list.push('material', 'docs', 'members', 'training', 'feeds');
   if (role === 'superadmin') list.push('stats');
   return list;
 }
@@ -139,7 +140,7 @@ function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { ses
   const [subscribing, setSubscribing] = useState(false);
   /** Engagement : groupe ouvert (par son id), formulaire de groupe (null : nouveau). */
   const [groupOpen, setGroupOpen] = useState<string | null>(null);
-  const [groupForm, setGroupForm] = useState<{ group: WorkGroup | null } | null>(null);
+  const [groupForm, setGroupForm] = useState<{ group: WorkGroup | null; theme?: ThemeId | null } | null>(null);
   /** Discussion d'un groupe à ouvrir dans la Messagerie. */
   const [chatTarget, setChatTarget] = useState<ChatSummary | null>(null);
   const [dpEvent, setDpEvent] = useState<CalendarEvent | null>(null);
@@ -376,12 +377,17 @@ function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { ses
             {tab === 'engagement' && (
               <EngagementView
                 groups={club.groups}
+                themes={club.themes}
                 error={club.groupsError}
                 me={meRef}
-                admin={isAdmin}
                 onRetry={() => void club.reloadGroups()}
                 onOpen={(g) => setGroupOpen(g.id)}
-                onCreate={() => setGroupForm({ group: null })}
+                onCreate={(theme) => setGroupForm({ group: null, theme })}
+                onThemes={(r) => {
+                  club.setThemes(r.themes);
+                  if (r.groups) club.setGroups(r.groups);
+                }}
+                onSessionLost={handleSessionLost}
               />
             )}
             {tab === 'messages' &&
@@ -556,13 +562,18 @@ function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { ses
               onSessionLost={handleSessionLost}
             />
           )}
-          {groupForm && isAdmin && (
+          {groupForm && (
             <GroupForm
               group={groupForm.group}
+              theme={groupForm.theme}
+              admin={isAdmin}
               onClose={() => setGroupForm(null)}
-              onSaved={(list) => {
+              onSaved={(list, id) => {
                 club.setGroups(list);
                 setGroupForm(null);
+                setGroupOpen(id);
+                // Créer un projet inscrit dans son thème : on relit les thèmes.
+                void club.reloadGroups();
               }}
             />
           )}

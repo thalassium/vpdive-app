@@ -10,6 +10,13 @@ import {
   feedUrl,
   joinEvent,
   joinGroup,
+  joinTheme,
+  leaveThemeGroups,
+  coverImage,
+  deleteMessage,
+  postMessage,
+  canManage,
+  groupFields,
   mergeOutings,
   myFeed,
   proposeEvent,
@@ -86,7 +93,7 @@ test('adresse d’agenda : https public seulement', () => {
 });
 
 test('flux « Mes événements » : sorties, participations, événements de mes groupes', () => {
-  const { doc: g0, group } = createGroup(null, { name: 'Posidonie', description: '', section: null }, ADMIN);
+  const { doc: g0, group } = createGroup(null, { name: 'Posidonie', description: '', section: null, themeId: 'sciences' }, ADMIN);
   const groups = joinGroup(g0, group.id, BOB, true);
   let { doc: events } = proposeEvent(null, fields({ title: 'Comptage', groupId: group.id }), ADMIN, true);
   events = proposeEvent(events, fields({ title: 'Apéro' }), ANNE, true).doc;
@@ -162,4 +169,40 @@ test('lecture iCal : fuseau, répétition, exception, journée entière, texte �
       ['Réunion, bureau', '2027-01-26T18:00:00.000Z', '2027-01-26T20:00:00.000Z'],
     ],
   );
+});
+
+test('thèmes et projets : thème obligatoire, droits du créateur, départ du thème en cascade', () => {
+  assert.throws(() => groupFields({ name: 'Sans thème' }), InvalidInput);
+  assert.throws(() => groupFields({ name: 'Inconnu', themeId: 'peche' }), InvalidInput);
+  const { doc, group } = createGroup(null, groupFields({ name: 'Posidonie', themeId: 'sciences' }), ANNE);
+  assert.ok(canManage(group, ANNE, false));
+  assert.ok(!canManage(group, BOB, false));
+  assert.ok(canManage(group, BOB, true));
+  const other = createGroup(doc, groupFields({ name: 'Forum', themeId: 'com' }), ANNE).doc;
+  const both = joinGroup(joinGroup(other, group.id, BOB, true), Object.keys(other).find((k) => k !== group.id), BOB, true);
+  const after = leaveThemeGroups(both, 'sciences', BOB.uct);
+  assert.deepEqual(Object.values(after).map((g) => [g.name, g.members.map((m) => m.name)]).sort(), [['Forum', ['Anne', 'Bob']], ['Posidonie', ['Anne']]]);
+  const themes = joinTheme(joinTheme(null, 'sciences', BOB, true), 'sciences', BOB, true);
+  assert.deepEqual(themes.sciences, [BOB]);
+  assert.deepEqual(joinTheme(themes, 'sciences', BOB, false).sciences, []);
+  assert.throws(() => joinTheme(null, 'peche', BOB, true), InvalidInput);
+});
+
+test('fil d\'un projet : borné à 200 messages, suppression par l\'auteur ou un admin', () => {
+  let list = postMessage(null, 'Premier', ANNE);
+  for (let i = 0; i < 210; i++) list = postMessage(list, `m${i}`, BOB);
+  assert.equal(list.length, 200);
+  assert.equal(list.at(-1)?.text, 'm209');
+  assert.throws(() => postMessage(list, '   ', ANNE), InvalidInput);
+  const id = list[0]!.id;
+  assert.throws(() => deleteMessage(list, id, ANNE, false), InvalidInput);
+  assert.equal(deleteMessage(list, id, ANNE, true).length, 199);
+  assert.equal(deleteMessage(list, id, BOB, false).length, 199);
+});
+
+test('visuel : data URL d\'image, taille bornée', () => {
+  assert.equal(coverImage('data:image/jpeg;base64,AAAA'), 'data:image/jpeg;base64,AAAA');
+  assert.throws(() => coverImage('data:text/html;base64,AAAA'), InvalidInput);
+  assert.throws(() => coverImage('https://exemple.fr/a.jpg'), InvalidInput);
+  assert.throws(() => coverImage(`data:image/jpeg;base64,${'A'.repeat(400_000)}`), InvalidInput);
 });
