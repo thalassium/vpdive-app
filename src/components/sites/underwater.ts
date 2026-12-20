@@ -241,7 +241,8 @@ export function seabedMaterial() {
 
         // Pierre brun foncé : grain, creux plus sombres, algues sur les faces tournées vers la lumière près de la surface.
         float grain = fbm(vPos * 1.3);
-        vec3 rock = mix(vec3(0.30, 0.23, 0.16), vec3(0.50, 0.40, 0.29), grain);
+        vec3 stone = mix(vec3(0.30, 0.23, 0.16), vec3(0.50, 0.40, 0.29), grain);
+        vec3 rock = stone;
         rock *= 0.7 + 0.55 * smoothstep(0.3, 0.7, h1);
         vec3 algae = vec3(0.36, 0.38, 0.18) * (0.8 + 0.4 * grain);
         rock = mix(rock, algae, smoothstep(0.55, 0.95, n.y) * (1.0 - smoothstep(6.0, 18.0, d)) * 0.75);
@@ -262,13 +263,13 @@ export function seabedMaterial() {
         corCol = mix(corCol, vec3(0.88, 0.70, 0.22), smoothstep(0.8, 0.9, noise(q * 3.9 + 13.0)));
         rock = mix(rock, corCol, cor);
 
-        // Fonds plats : sable ridé, ou herbier de posidonie par taches entre 3 et 30 m.
-        vec3 sand = vec3(0.86, 0.80, 0.66) * (0.88 + 0.2 * noise(vPos * vec3(3.0, 0.5, 3.0)));
+        // Fonds plats : la pierre des parois, 30 % plus claire et ridée, ou herbier de posidonie par taches entre 3 et 30 m.
+        vec3 sand = stone * 1.3 * (0.88 + 0.2 * noise(vPos * vec3(3.0, 0.5, 3.0)));
         sand *= 0.93 + 0.07 * sin(vPos.x * 2.2 + vPos.z * 0.8 + noise(vPos * 0.3) * 6.0);
         float meadow = hab.r;
         vec3 posi = mix(vec3(0.09, 0.16, 0.07), vec3(0.21, 0.30, 0.12), noise(vPos * vec3(7.0, 1.0, 7.0)));
         vec3 soft = mix(sand, posi, meadow * 0.8);
-        // Couleurs de base lisibles : le plat en sable, les pentes en pierre (le relief seul en décide) ;
+        // Couleurs de base lisibles : le plat en pierre claire, les pentes en pierre (le relief seul en décide) ;
         // la carte des fonds ne fait que teinter (herbier, coralligène) et poser blocs et gorgones.
         float rocky = smoothstep(0.14, 0.36, slope);
         vec3 albedo = mix(soft, rock, rocky);
