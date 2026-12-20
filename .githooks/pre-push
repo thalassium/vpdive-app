@@ -1,0 +1,11 @@
+#!/bin/sh
+# Avant chaque push : main part en production sur Vercel dès le push, la CI ne vient qu'après.
+set -e
+npm run --silent lint
+npm run --silent typecheck
+if ! out=$(npm test --silent 2>&1); then
+  echo "$out" | grep -E "^not ok|^  (error|expected|actual|location):" || echo "$out" | tail -20
+  echo "pre-push : tests en échec, push annulé"
+  exit 1
+fi
+echo "pre-push : lint, types et tests OK"
