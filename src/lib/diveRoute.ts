@@ -131,6 +131,14 @@ export function summary(points: Pt[], t: Terrain) {
   return { length: p.at(-1)?.at ?? 0, maxDepth: depths.length ? Math.max(...depths) : null, unsurveyed: p.some((s) => s.depth === null) };
 }
 
+/** Graduations du profil, au-dessus du fond le plus profond : tous les 5 m sous 25 m, sinon tous les 10 m. */
+export function depthTicks(max: number): number[] {
+  const step = max < 25 ? 5 : 10;
+  const ticks: number[] = [];
+  for (let d = step; d < max; d += step) ticks.push(d);
+  return ticks;
+}
+
 /** Relief stocké (terrain.bin) : entiers 16 bits en centimètres, -32768 pour « non relevé ». */
 export const NO_DATA = -32768;
 export function decodeTerrain(buf: ArrayBuffer, size: number, spacing: number, approxRuns?: number[], habitatRuns?: number[]): Terrain {
