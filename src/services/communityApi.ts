@@ -115,7 +115,8 @@ type GroupOp =
   | { op: 'create'; group: GroupInput }
   | { op: 'update'; id: string; group: GroupInput }
   | { op: 'delete' | 'join' | 'leave'; id: string }
-  | { op: 'remove'; id: string; uct: string };
+  | { op: 'remove'; id: string; uct: string }
+  | { op: 'add'; id: string; member: Person };
 
 export const communityApi = {
   events: (from: string, to: string) =>

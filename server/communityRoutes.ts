@@ -5,7 +5,8 @@
  *   POST ?action=club_events {op: propose|edit|review|delete|join|leave, …}
  *   GET  ?action=groups                                       projets (groupes de travail)
  *   POST ?action=groups {op: create|update|delete|join|leave|remove, …}
- *                                                            create : tous ; update/delete : créateur ou admin ; remove : admins
+ *                                                            create : tous ; update/delete : créateur ou admin ; remove : admins ;
+ *                                                            add {id, member: {uct, name}} : membres du projet et admins
  *   GET  ?action=themes                                       thèmes : version de leur visuel, nom choisi
  *   POST ?action=themes&op=cover {id, image|null}             super-admins : visuel d'un thème
  *   POST ?action=themes {op: rename, id, name}                super-admins : nom d'un thème (vide : celui de l'appli)
@@ -37,8 +38,10 @@ import { HttpError } from './auth.js';
 import type { Store } from './store.js';
 import { parseIcs, writeIcs, type IcsEvent } from './ical.js';
 import {
+  Forbidden,
   InvalidInput,
   addFeed,
+  addMember,
   canManage,
   coverImage,
   createGroup,
@@ -165,6 +168,7 @@ async function guard<T>(run: () => Promise<T> | T): Promise<T> {
     return await run();
   } catch (e) {
     if (e instanceof InvalidInput) throw new HttpError(400, e.message);
+    if (e instanceof Forbidden) throw new HttpError(403, e.message);
     throw e;
   }
 }
@@ -265,6 +269,7 @@ export async function communityAction(action: string, ctx: CommunityContext): Pr
         if (kind === 'update') return updateGroup(doc, body.id, groupFields(body.group));
         if (kind === 'delete') return deleteGroup(doc, body.id);
         if (kind === 'remove') return removeMember(doc, body.id, body.uct);
+        if (kind === 'add') return addMember(doc, body.id, body.member, me, admin);
         if (kind === 'join' || kind === 'leave') return joinGroup(doc, body.id, me, kind === 'join');
         throw new HttpError(400, 'Opération inconnue.');
       }),

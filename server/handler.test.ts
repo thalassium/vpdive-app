@@ -696,6 +696,17 @@ test('projets : créés par un membre dans un thème, actions et fil réservés 
   assert.equal((await (await post('action=club_events', { op: 'propose', event: action }, zoe)).json()).event.status, 'pending');
   assert.equal((await (await post('action=thread', { op: 'post', id, text: 'Salut' }, zoe)).json()).messages.length, 1);
 
+  // Un membre du projet en ajoute un autre, sans validation ; qui n'en est pas ne peut pas. Chacun peut le quitter.
+  const lea = { uct: 'lea-uct-'.padEnd(24, 'l'), name: 'Léa' };
+  const outsider = caller({ uct: 'max-uct-'.padEnd(24, 'm'), name: 'Max', email: 'max@club.fr' });
+  assert.equal((await post('action=groups', { op: 'add', id, member: lea }, outsider)).status, 403);
+  const added = await (await post('action=groups', { op: 'add', id, member: lea }, zoe)).json();
+  const membersOf = (groups: { id: string; members: { uct: string }[] }[]) => groups.find((g) => g.id === id)!.members.map((m) => m.uct);
+  assert.ok(membersOf(added.groups).includes(lea.uct));
+  assert.equal((await post('action=groups', { op: 'add', id, member: { uct: 'court', name: 'X' } }, zoe)).status, 400);
+  const left = await (await post('action=groups', { op: 'leave', id }, caller({ uct: lea.uct, name: 'Léa', email: 'lea@club.fr' }))).json();
+  assert.ok(!membersOf(left.groups).includes(lea.uct));
+
   // Visuel d'un thème : super-admin seulement, relu par tous.
   const image = 'data:image/jpeg;base64,AAAA';
   assert.equal((await post('action=themes&op=cover', { id: 'sciences', image }, paul)).status, 403);

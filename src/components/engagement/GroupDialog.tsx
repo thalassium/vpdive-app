@@ -1,9 +1,10 @@
 import { useEffect, useId, useState } from 'react';
-import { CalendarPlus, ChevronRight, Pencil, Trash2, X } from 'lucide-react';
+import { CalendarPlus, ChevronRight, Pencil, Trash2, UserPlus, X } from 'lucide-react';
 import { Dialog, DialogHeader } from '../Dialog';
 import { Avatar } from '../Avatar';
 import { ThemeCover } from './ThemeCover';
 import { Thread } from './Thread';
+import { MemberSearch } from '../dp/MemberSearch';
 import { themeOf } from '../../lib/themes';
 import { useConfirm } from '../../hooks/useConfirm';
 import { communityApi, type ClubEvent, type Person, type WorkGroup } from '../../services/communityApi';
@@ -45,6 +46,7 @@ export function GroupDialog({
   const { confirm, confirmDialog } = useConfirm();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
   const [events, setEvents] = useState<ClubEvent[] | null>(null);
   const member = group.members.some((m) => m.uct === me.uct);
   const manager = admin || (!!group.byUct && group.byUct === me.uct);
@@ -150,9 +152,16 @@ export function GroupDialog({
         </section>
 
         <section>
-          <h3 className="label mb-2">
-            {group.members.length} membre{group.members.length > 1 ? 's' : ''}
-          </h3>
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <h3 className="label">
+              {group.members.length} membre{group.members.length > 1 ? 's' : ''}
+            </h3>
+            {(member || admin) && !adding && (
+              <button type="button" onClick={() => setAdding(true)} className="btn btn-quiet h-8 px-3 text-sm">
+                <UserPlus className="w-4 h-4" /> Ajouter
+              </button>
+            )}
+          </div>
           <ul className="flex flex-wrap gap-2">
             {group.members.map((p) => (
               <li key={p.uct} className="inline-flex items-center gap-2 rounded-full bg-raised pl-1 pr-3 py-1 text-sm text-ink">
@@ -172,6 +181,20 @@ export function GroupDialog({
               </li>
             ))}
           </ul>
+          {adding && (
+            <div className="mt-3 space-y-2">
+              <MemberSearch
+                exclude={group.members.map((p) => p.uct)}
+                onPick={(m) => {
+                  setAdding(false);
+                  void run({ op: 'add', id: group.id, member: { uct: m.id, name: m.name } });
+                }}
+              />
+              <button type="button" onClick={() => setAdding(false)} className="btn btn-quiet text-sm">
+                Annuler
+              </button>
+            </div>
+          )}
         </section>
 
         <Thread groupId={group.id} me={me} member={member} admin={admin} onSessionLost={onSessionLost} />

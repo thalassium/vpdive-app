@@ -101,6 +101,8 @@ export interface OutingSnapshot {
 }
 
 export class InvalidInput extends Error {}
+/** Refus de droits, levé sous verrou (l'appartenance au projet se vérifie sur le document relu). */
+export class Forbidden extends Error {}
 
 const MAX_EVENTS = 2000;
 const MAX_GROUPS = 100;
@@ -291,6 +293,17 @@ export function joinGroup(doc: GroupsDoc | null, id: unknown, who: Person, join:
   const g = needGroup(doc, id);
   const others = g.members.filter((p) => p.uct !== who.uct);
   return { ...doc, [g.id]: { ...g, members: join ? [...others, who] : others } };
+}
+
+/** Un membre du projet (ou un admin) y ajoute quelqu'un, sans validation. */
+export function addMember(doc: GroupsDoc | null, id: unknown, person: unknown, by: Person, admin: boolean): GroupsDoc {
+  const g = needGroup(doc, id);
+  if (!admin && !isMember(g, by.uct)) throw new Forbidden('Rejoignez le projet pour y ajouter quelqu’un.');
+  const p = (person && typeof person === 'object' ? person : {}) as Record<string, unknown>;
+  const name = line(p.name, 120);
+  if (!validUct(p.uct) || !name) throw new InvalidInput('Membre inconnu.');
+  if (isMember(g, p.uct)) return doc!;
+  return { ...doc, [g.id]: { ...g, members: [...g.members, { uct: p.uct, name }] } };
 }
 
 /** Un admin retire un membre du projet. */
