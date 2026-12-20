@@ -15,7 +15,7 @@ import { message } from '../../lib/errors';
 /**
  * Un projet : visuel, description, actions à venir, membres, fil de discussion.
  * Rejoindre et quitter ; son créateur et les admins le modifient et le suppriment,
- * un admin retire un membre.
+ * un membre en ajoute un autre, un admin retire un membre.
  */
 export function GroupDialog({
   group,
