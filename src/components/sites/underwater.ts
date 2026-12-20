@@ -231,6 +231,22 @@ export function seabedMaterial() {
         return normalize(vec3(-hx, 2.0 * uCell * 2.0 * uHalf, -hz));
       }
 
+      // 1 sur les grandes étendues sans relief (moins de 1,5 m d'écart sur 15 m alentour), 0 dès qu'une
+      // paroi ou un tombant est proche : de quoi séparer le sable des replats rocheux.
+      float plainness() {
+        vec2 uv = (vPos.xz + uHalf) / (2.0 * uHalf);
+        float h0 = texture2D(uHeight, uv).r;
+        float lo = h0, hi = h0;
+        for (int i = 0; i < 8; i++) {
+          vec2 dir = vec2(cos(float(i) * 0.7854), sin(float(i) * 0.7854)) / (2.0 * uHalf);
+          float a = texture2D(uHeight, uv + dir * 7.0).r;
+          float b = texture2D(uHeight, uv + dir * 15.0).r;
+          lo = min(lo, min(a, b));
+          hi = max(hi, max(a, b));
+        }
+        return 1.0 - smoothstep(1.5, 3.5, hi - lo);
+      }
+
       vec3 diveColor(vec3 meshNormal) {
         vec3 n0 = gridNormal();
         float d = max(-vPos.y, 0.0);
@@ -263,13 +279,16 @@ export function seabedMaterial() {
         corCol = mix(corCol, vec3(0.88, 0.70, 0.22), smoothstep(0.8, 0.9, noise(q * 3.9 + 13.0)));
         rock = mix(rock, corCol, cor);
 
-        // Fonds plats : la pierre des parois, 30 % plus claire et ridée, ou herbier de posidonie par taches entre 3 et 30 m.
-        vec3 sand = stone * 1.3 * (0.88 + 0.2 * noise(vPos * vec3(3.0, 0.5, 3.0)));
+        // Fonds plats : sable ridé, ou pierre des parois 30 % plus claire sur les replats rocheux ; herbier de
+        // posidonie par taches entre 3 et 30 m. Le sable suit la carte des fonds (CARTHAM : sédiment ou herbier,
+        // pas roche ni coralligène) là où elle existe, sinon les grandes étendues sans relief du Litto3D.
+        float sandy = mix(plainness(), 1.0 - hab.g, known);
+        vec3 sand = mix(stone * 1.3, vec3(0.86, 0.80, 0.66), sandy) * (0.88 + 0.2 * noise(vPos * vec3(3.0, 0.5, 3.0)));
         sand *= 0.93 + 0.07 * sin(vPos.x * 2.2 + vPos.z * 0.8 + noise(vPos * 0.3) * 6.0);
         float meadow = hab.r;
         vec3 posi = mix(vec3(0.09, 0.16, 0.07), vec3(0.21, 0.30, 0.12), noise(vPos * vec3(7.0, 1.0, 7.0)));
         vec3 soft = mix(sand, posi, meadow * 0.8);
-        // Couleurs de base lisibles : le plat en pierre claire, les pentes en pierre (le relief seul en décide) ;
+        // Couleurs de base lisibles : le plat en sable ou pierre claire, les pentes en pierre (le relief seul en décide) ;
         // la carte des fonds ne fait que teinter (herbier, coralligène) et poser blocs et gorgones.
         float rocky = smoothstep(0.14, 0.36, slope);
         vec3 albedo = mix(soft, rock, rocky);
