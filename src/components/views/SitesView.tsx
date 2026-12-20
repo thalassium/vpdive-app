@@ -355,7 +355,7 @@ function ToolButton({ label, onClick, active, disabled, onFill, children }: { la
 function DepthLegend({ credit, habitats, approx }: { credit: string; habitats: boolean; approx: boolean }) {
   return (
     <div className="absolute left-3 bottom-3 pointer-events-none">
-      <div className="rounded-xl bg-surface/90 px-2.5 py-1.5 shadow-card">
+      <div className="w-fit rounded-xl bg-surface/90 px-2.5 py-1.5 shadow-card">
         <div className="h-2 w-40 rounded-full" style={{ background: 'linear-gradient(90deg, #a8e0e6, #5cbdcc 17%, #0d8aa3 33%, #125c94 50%, #0a3373 75%, #031f54)' }} />
         <div className="mt-0.5 flex justify-between text-[0.6875rem] text-muted tabular-nums w-40">
           <span>0</span>
@@ -424,8 +424,11 @@ function DepthProfile({ route, data }: { route: Pt[]; data: SiteData }) {
           </span>
         ))}
       </div>
-      <p className="text-right text-[0.6875rem] text-muted tabular-nums" aria-hidden>
-        {Math.round(length)} m
+      {/* L'axe des distances, sous le tracé : à ne pas confondre avec les cotes de profondeur. */}
+      <p className="mt-0.5 flex items-center gap-2 text-[0.6875rem] text-muted tabular-nums" aria-hidden>
+        <span>0</span>
+        <span className="h-px flex-1 bg-line" />
+        <span>{Math.round(length)} m</span>
       </p>
     </div>
   );

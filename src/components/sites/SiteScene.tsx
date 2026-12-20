@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, type RefObject } from 'react';
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
-import { Html, Line, MapControls, OrbitControls } from '@react-three/drei';
+import { Line, MapControls, OrbitControls } from '@react-three/drei';
 import { BuoyTag } from './BuoyTag';
-import { DoubleSide, type Group, MOUSE, type Object3D, PerspectiveCamera, TOUCH, Vector3 } from 'three';
+import { DoubleSide, MOUSE, type Object3D, PerspectiveCamera, TOUCH, Vector3 } from 'three';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import { heightAt, type Pt } from '../../lib/diveRoute';
 import type { PilotInput, Telemetry } from './pilot';
@@ -53,19 +53,25 @@ const SURFACE_MARGIN = 0.8;
  * suit ; un toucher sur le fond l'y emmène.
  */
 export function SiteScene(props: Props) {
+  const probe = useRef<HTMLDivElement>(null);
+  useEffect(() => void (probe.current && (probe.current.style.display = 'none')), [props.view, props.tracing]);
   return (
+    <>
     <Canvas
       dpr={[1, 1.75]}
       camera={{ fov: 60, near: 0.2, far: 3000, position: [0, 60, 60] }}
       gl={{ antialias: true }}
       style={{ background: props.view === 'dive' ? '#0b3a52' : '#dfe9f2', touchAction: 'none' }}
     >
-      <Scene {...props} />
+      <Scene {...props} probe={probe} />
     </Canvas>
+    {/* Sonde de la carte : suit le pointeur de la souris, posée hors de la scène. */}
+    <div ref={probe} style={{ display: 'none' }} className="absolute z-10 pointer-events-none ml-3 -mt-7 whitespace-nowrap rounded-full bg-white/90 px-2 py-0.5 text-xs font-semibold tabular-nums text-ink shadow-card" />
+    </>
   );
 }
 
-function Scene({ data, view, route, tracing, onAddPoint, followLeg, resetKey, onCamera, pilotRef, telemetryRef, buoy, onPickBuoy }: Props) {
+function Scene({ data, view, route, tracing, onAddPoint, followLeg, resetKey, onCamera, pilotRef, telemetryRef, buoy, onPickBuoy, probe }: Props & { probe: RefObject<HTMLDivElement | null> }) {
   const { terrain, meta } = data;
   const dive = view === 'dive';
   const geometry = useMemo(() => terrainGeometry(terrain), [terrain]);
@@ -160,18 +166,19 @@ function Scene({ data, view, route, tracing, onAddPoint, followLeg, resetKey, on
   }, [route, terrain]);
 
   // Sonde de la carte (souris seulement) : la profondeur sous le pointeur, mise à jour sans rendu React.
-  const probeRef = useRef<Group>(null);
-  const probeText = useRef<HTMLDivElement>(null);
   const onProbe = (e: ThreeEvent<PointerEvent>) => {
-    const g = probeRef.current;
-    const t = probeText.current;
-    if (!g || !t || e.nativeEvent.pointerType !== 'mouse') return;
+    const t = probe.current;
+    if (!t || e.nativeEvent.pointerType !== 'mouse') return;
     const h = groundXZ(e.point.x, e.point.z);
-    g.position.copy(e.point);
-    t.textContent = `${Math.round(-h)} m`;
     t.style.display = h < 0 ? '' : 'none';
+    if (h >= 0) return;
+    t.textContent = `${Math.round(-h)} m`;
+    // Placée dans le cadre de la carte (son parent positionné), à côté du pointeur.
+    const box = t.offsetParent!.getBoundingClientRect();
+    t.style.left = `${e.nativeEvent.clientX - box.left}px`;
+    t.style.top = `${e.nativeEvent.clientY - box.top}px`;
   };
-  const hideProbe = () => probeText.current && (probeText.current.style.display = 'none');
+  const hideProbe = () => probe.current && (probe.current.style.display = 'none');
 
   const extent = (meta.size - 1) * meta.spacing;
   return (
@@ -185,15 +192,6 @@ function Scene({ data, view, route, tracing, onAddPoint, followLeg, resetKey, on
         <CameraRig resetKey={resetKey} route={route} followLeg={followLeg} ground={ground} buoys={buoys} onCamera={onCamera} />
       )}
       <mesh geometry={geometry} material={seabed} onClick={onClick} onPointerMove={dive ? undefined : onProbe} onPointerOut={hideProbe} />
-      {!dive && (
-        <group ref={probeRef}>
-          <Html style={{ pointerEvents: 'none' }}>
-            <div ref={probeText} style={{ display: 'none' }} className="ml-3 -mt-7 whitespace-nowrap rounded-full bg-white/90 px-2 py-0.5 text-xs font-semibold tabular-nums text-ink shadow-card">
-              0 m
-            </div>
-          </Html>
-        </group>
-      )}
 
       {dive ? (
         <>
