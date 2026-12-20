@@ -283,7 +283,7 @@ export function seabedMaterial() {
         // posidonie par taches entre 3 et 30 m. Le sable suit la carte des fonds (CARTHAM : sédiment ou herbier,
         // pas roche ni coralligène) là où elle existe, sinon les grandes étendues sans relief du Litto3D.
         float sandy = mix(plainness(), 1.0 - hab.g, known);
-        vec3 sand = mix(stone * 1.3, vec3(0.86, 0.80, 0.66), sandy) * (0.88 + 0.2 * noise(vPos * vec3(3.0, 0.5, 3.0)));
+        vec3 sand = mix(stone * 1.3, vec3(0.94, 0.82, 0.55), sandy) * (0.88 + 0.2 * noise(vPos * vec3(3.0, 0.5, 3.0)));
         sand *= 0.93 + 0.07 * sin(vPos.x * 2.2 + vPos.z * 0.8 + noise(vPos * 0.3) * 6.0);
         float meadow = hab.r;
         vec3 posi = mix(vec3(0.09, 0.16, 0.07), vec3(0.21, 0.30, 0.12), noise(vPos * vec3(7.0, 1.0, 7.0)));
@@ -292,13 +292,15 @@ export function seabedMaterial() {
         // la carte des fonds ne fait que teinter (herbier, coralligène) et poser blocs et gorgones.
         float rocky = smoothstep(0.14, 0.36, slope);
         vec3 albedo = mix(soft, rock, rocky);
+        float sandW = sandy * (1.0 - rocky) * (1.0 - meadow * 0.8);
         // Les taches de coralligène se lisent aussi sur le plat, discrètement.
         albedo = mix(albedo, corCol, hab.b * known * 0.25 * (1.0 - rocky));
         if (vPos.y > 0.0) albedo = mix(vec3(0.62, 0.58, 0.52), vec3(0.78, 0.74, 0.67), grain);
 
         // La lumière vient de la surface et s'éteint avec la profondeur, le rouge en premier.
         // Soleil un peu rasant (nord-ouest) pour que le relief se lise ; ombre douce des creux.
-        vec3 down = exp(-d * vec3(0.012, 0.005, 0.003));
+        // Le sable perd deux fois moins son rouge : il reste jaune en profondeur au lieu de virer au gris-bleu.
+        vec3 down = exp(-d * mix(vec3(0.012, 0.005, 0.003), vec3(0.006, 0.004, 0.003), sandW));
         // Sous l'eau la lumière est diffuse : éclairage « enveloppant », les parois ne sont jamais noires.
         vec3 L = normalize(vec3(-0.35, 1.0, -0.25));
         float diff = pow(dot(n, L) * 0.5 + 0.5, 1.6);
