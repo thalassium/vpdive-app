@@ -1,5 +1,6 @@
 import { pictureUrl, vpdive } from './vpdive';
 import { wait } from '../lib/wait';
+import type { ChatPort } from '../lib/chatSession';
 import {
   mergeConversations,
   nextPage,
@@ -172,3 +173,14 @@ export const messaging = {
     return vpdive.recipientSocket(name);
   },
 };
+
+/** La messagerie VPDive derrière le port de la conversation ouverte (lib/chatSession). */
+export const vpdiveChat = (me: Me): ChatPort<ChatThread> => ({
+  read: (id) => messaging.chat(id, me),
+  async send(id, text) {
+    const real = await messaging.send(id, text, me);
+    return real === null ? null : { id: real };
+  },
+  // Un brouillon n'existe chez VPDive qu'au premier message.
+  isDraft: (id) => id.startsWith(NEW),
+});

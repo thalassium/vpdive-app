@@ -4,11 +4,12 @@ import { Avatar } from '../Avatar';
 import { EmptyCard, Failure } from '../Feedback';
 import { Page, PageHeader } from '../Page';
 import { Fab } from '../Fab';
-import { messaging, type ChatMember, type ChatMessage, type ChatSummary, type ChatThread } from '../../services/messaging';
+import { messaging, vpdiveChat, type ChatMember, type ChatMessage, type ChatSummary, type ChatThread } from '../../services/messaging';
 import { vpdive, type MemberMatch } from '../../services/vpdive';
 import { normalizeName, rankByName } from '../../lib/fuzzy';
 import { message } from '../../lib/errors';
 import { ymd } from '../../lib/dates';
+import { useChatSession } from '../../hooks/useChatSession';
 
 /**
  * Une seule relecture pour tout l'écran : la liste (première page) et le fil
@@ -121,24 +122,13 @@ export function MessagesView({
   const [listLoading, setListLoading] = useState(true);
   const [composing, setComposing] = useState(false);
 
-  const [open, setOpen] = useState<ChatSummary | null>(null);
-  const [thread, setThread] = useState<ChatThread | null>(null);
-  const [threadError, setThreadError] = useState('');
-  const [threadLoading, setThreadLoading] = useState(false);
-
   const [draft, setDraft] = useState('');
-  /** Message envoyé dans une nouvelle conversation que VPDive ne liste pas encore. */
-  /** Avis au-dessus de la liste : envoi réussi en attente de la liste, ou échec dans une conversation quittée. */
-  const [notice, setNotice] = useState<{ text: string; failed?: boolean } | null>(null);
-  const [outbox, setOutbox] = useState<{ id: string; text: string; at: string; status: 'sending' | 'failed'; error?: string }[]>([]);
 
-  // Les props et la conversation ouverte, lues depuis les minuteries sans les relancer.
+  // Les props, lues depuis les minuteries sans les relancer.
   const lostRef = useRef(false);
   const onSessionLostRef = useRef(onSessionLost);
   const onReadRef = useRef(onRead);
   const meRef = useRef(me);
-  const openIdRef = useRef<string | null>(null);
-  const tempIdRef = useRef(0);
   useEffect(() => {
     onSessionLostRef.current = onSessionLost;
     onReadRef.current = onRead;
@@ -161,6 +151,26 @@ export function MessagesView({
     return false;
   }, []);
 
+  /** La conversation ouverte et sa boîte d'envoi (lib/chatSession). */
+  const [chat, session] = useChatSession<ChatSummary, ChatThread>(
+    vpdiveChat(me),
+    {
+      lost,
+      // Le fil dit qui a écrit le dernier message : l'aperçu de la liste (« Vous : ») suit.
+      onThread: (id, t) => {
+        const last = t.last;
+        if (last) setChats((list) => list && list.map((c) => (c.id === id ? { ...c, last } : c)));
+      },
+      onSent: (id) => {
+        // Envoyé, mais VPDive ne liste pas encore la conversation : la session l'a fermée, l'historique suit.
+        if (id === null) backToList();
+        void loadList(true);
+        if (!lostRef.current) onReadRef.current();
+      },
+    },
+  );
+  const { open, thread, outbox, notice } = chat;
+
   const loadList = useCallback(
     async (quiet = false) => {
       if (lostRef.current) return;
@@ -172,7 +182,8 @@ export function MessagesView({
         // Relecture : la première page suffit, les plus anciennes ne bougent guère.
         const list = await messaging.chats(meRef.current, { quick: quiet });
         // La conversation ouverte reste lue.
-        setChats(list.map((c) => (c.id === openIdRef.current ? { ...c, unread: false } : c)));
+        const openId = session.getState().open?.id;
+        setChats(list.map((c) => (c.id === openId ? { ...c, unread: false } : c)));
         setListError('');
         // La pastille de l'onglet se recalcule sur cette liste, sans relire VPDive.
         if (!lostRef.current) onReadRef.current();
@@ -183,34 +194,7 @@ export function MessagesView({
         if (!quiet) setListLoading(false);
       }
     },
-    [lost],
-  );
-
-  const loadThread = useCallback(
-    async (id: string, quiet = false): Promise<boolean> => {
-      if (lostRef.current) return false;
-      if (!quiet) {
-        setThreadLoading(true);
-        setThreadError('');
-      }
-      try {
-        const t = await messaging.chat(id, meRef.current);
-        if (openIdRef.current !== id) return false;
-        setThread(t);
-        setThreadError('');
-        // Le fil dit qui a écrit le dernier message : l'aperçu de la liste (« Vous : ») suit.
-        const last = t.last;
-        if (last) setChats((list) => list && list.map((c) => (c.id === id ? { ...c, last } : c)));
-        return true;
-      } catch (e) {
-        if (lost(e) || openIdRef.current !== id) return false;
-        if (!quiet) setThreadError(message(e, 'La conversation n’a pas pu être chargée.'));
-        return false;
-      } finally {
-        if (!quiet && openIdRef.current === id) setThreadLoading(false);
-      }
-    },
-    [lost],
+    [lost, session],
   );
 
   // Au montage : toute la liste. Puis une relecture toutes les 20 s tant que l'onglet est
@@ -220,8 +204,7 @@ export function MessagesView({
     const tick = () => {
       if (document.hidden) return;
       void loadList(true);
-      const shown = openIdRef.current;
-      if (shown) void loadThread(shown, true);
+      if (!lostRef.current) void session.reload(true);
     };
     const id = window.setInterval(tick, POLL_MS);
     document.addEventListener('visibilitychange', tick);
@@ -229,7 +212,7 @@ export function MessagesView({
       window.clearInterval(id);
       document.removeEventListener('visibilitychange', tick);
     };
-  }, [loadList, loadThread]);
+  }, [loadList, session]);
 
   const openId = open?.id ?? null;
 
@@ -245,13 +228,9 @@ export function MessagesView({
     pushedRef.current = true;
   };
   const showList = useCallback(() => {
-    openIdRef.current = null;
-    setOpen(null);
-    setThread(null);
-    setThreadError('');
-    setOutbox([]);
+    session.close();
     setComposing(false);
-  }, []);
+  }, [session]);
   /** Retour à la liste par un bouton : on retire aussi l'entrée d'historique (son popstate referme). */
   const backToList = () => {
     if (pushedRef.current) history.back();
@@ -269,23 +248,18 @@ export function MessagesView({
 
   const openChat = async (c: ChatSummary) => {
     enterSubScreen();
-    setNotice(null);
-    openIdRef.current = c.id;
     scrollKeyRef.current = '';
-    setOpen(c);
-    setThread(null);
-    setOutbox([]);
     setDraft('');
     setChats((list) => list && list.map((x) => (x.id === c.id ? { ...x, unread: false } : x)));
-    const ok = await loadThread(c.id);
-    if (ok && openIdRef.current === c.id && !lostRef.current) onReadRef.current();
+    if (lostRef.current) return;
+    if ((await session.open(c)) && !lostRef.current) onReadRef.current();
   };
 
   // Conversation demandée de l'extérieur (groupe de travail) : ouverte une fois.
 
   const startComposing = () => {
     enterSubScreen();
-    setNotice(null);
+    session.dismiss();
     setComposing(true);
   };
 
@@ -318,56 +292,14 @@ export function MessagesView({
     el.style.overflowY = el.scrollHeight > el.clientHeight ? 'auto' : 'hidden';
   }, [draft, thread]);
 
-  /** Envoie (ou renvoie) un message de la boîte d'envoi. */
-  const deliver = async (chatId: string, title: string, tempId: string, text: string) => {
-    try {
-      const realId = await messaging.send(chatId, text, meRef.current);
-      if (openIdRef.current !== chatId) return;
-      // Envoyé, mais VPDive ne liste pas encore la nouvelle conversation : retour à la liste,
-      // plutôt qu'un fil vide qui laisserait croire à un échec (et inviterait à renvoyer).
-      if (realId === null) {
-        backToList();
-        setNotice({ text: 'Message envoyé. La conversation apparaîtra dans la liste d’ici quelques instants.' });
-        void loadList(true);
-        if (!lostRef.current) onReadRef.current();
-        return;
-      }
-      // Premier message d'une nouvelle conversation : VPDive vient de la créer.
-      if (realId !== chatId) {
-        openIdRef.current = realId;
-        setOpen((o) => (o ? { ...o, id: realId } : o));
-      }
-      await loadThread(realId, true);
-      setOutbox((o) => o.filter((x) => x.id !== tempId));
-      void loadList(true);
-      if (!lostRef.current) onReadRef.current();
-    } catch (err) {
-      if (lost(err)) return;
-      // Conversation quittée entre-temps : sa boîte d'envoi est vidée, l'échec ne doit pas passer inaperçu.
-      if (openIdRef.current !== chatId) return setNotice({ text: `Message non envoyé à ${title} : ${message(err)}`, failed: true });
-      setOutbox((o) => o.map((x) => (x.id === tempId ? { ...x, status: 'failed', error: message(err, '') } : x)));
-    }
-  };
-
-  /** Premier message d'une nouvelle conversation en route : VPDive ne l'a pas encore créée, un second message la doublerait. */
-  const firstPending = !!open?.id.startsWith('new:') && outbox.some((x) => x.status === 'sending');
-
   const send = (e?: FormEvent) => {
     e?.preventDefault();
     const text = draft.trim();
-    if (!open || !thread || !text || firstPending) return;
-    const tempId = `local-${++tempIdRef.current}`;
-    setOutbox((o) => [...o, { id: tempId, text, at: new Date().toISOString(), status: 'sending' }]);
+    // locked : premier message d'une nouvelle conversation en route, un second la doublerait.
+    if (!open || !thread || !text || chat.locked) return;
     setDraft('');
     textareaRef.current?.focus();
-    void deliver(open.id, open.title, tempId, text);
-  };
-
-  const retry = (tempId: string) => {
-    const item = outbox.find((x) => x.id === tempId);
-    if (!open || !item) return;
-    setOutbox((o) => o.map((x) => (x.id === tempId ? { ...x, status: 'sending' } : x)));
-    void deliver(open.id, open.title, tempId, item.text);
+    void session.send(text);
   };
 
   const onComposerKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -434,8 +366,10 @@ export function MessagesView({
             ) : (
               <>
                 {notice && (
-                  <p role={notice.failed ? 'alert' : 'status'} className={`mb-3 text-sm ${notice.failed ? 'text-danger' : 'text-ok'}`}>
-                    {notice.text}
+                  <p role={notice.kind === 'failed' ? 'alert' : 'status'} className={`mb-3 text-sm ${notice.kind === 'failed' ? 'text-danger' : 'text-ok'}`}>
+                    {notice.kind === 'failed'
+                      ? `Message non envoyé à ${notice.title} : ${notice.error}`
+                      : 'Message envoyé. La conversation apparaîtra dans la liste d’ici quelques instants.'}
                   </p>
                 )}
                 {listError && chats && (
@@ -504,10 +438,10 @@ export function MessagesView({
                   </span>
                 </div>
 
-                {threadError && (
+                {chat.error !== null && (
                   <div className="mt-3 flex flex-wrap items-center gap-3">
-                    <p className="text-sm text-danger flex-1 min-w-0">{threadError}</p>
-                    <button type="button" onClick={() => void loadThread(open.id)} className="btn btn-quiet">
+                    <p className="text-sm text-danger flex-1 min-w-0">{message(chat.error, 'La conversation n’a pas pu être chargée.')}</p>
+                    <button type="button" onClick={() => void session.reload()} className="btn btn-quiet">
                       Réessayer
                     </button>
                   </div>
@@ -515,7 +449,7 @@ export function MessagesView({
 
                 <div ref={scrollRef} className="py-4 space-y-4 md:flex-1 md:min-h-0 md:overflow-y-auto md:overscroll-contain md:pr-2">
                   {!thread ? (
-                    threadLoading && <p className="text-sm text-muted">Chargement de la conversation…</p>
+                    chat.loading && <p className="text-sm text-muted">Chargement de la conversation…</p>
                   ) : shown.length === 0 ? (
                     <p className="text-sm text-muted">Aucun message pour l’instant.</p>
                   ) : (
@@ -527,7 +461,7 @@ export function MessagesView({
                           const prev = g.messages[i - 1];
                           const showAuthor = current.kind === 'group' && !mine && (!prev || prev.from !== m.from);
                           return (
-                            <Bubble key={m.id} message={m} mine={mine} author={showAuthor ? authorName(m.from) : ''} onRetry={() => retry(m.id)} />
+                            <Bubble key={m.id} message={m} mine={mine} author={showAuthor ? authorName(m.from) : ''} onRetry={() => void session.retry(m.id)} />
                           );
                         })}
                       </div>
@@ -554,7 +488,7 @@ export function MessagesView({
                         enterKeyHint="enter"
                         className="field w-full h-auto min-h-11 max-h-32 py-2.5 resize-none"
                       />
-                      <button type="submit" disabled={!draft.trim() || firstPending} className="btn btn-primary h-11 px-3 sm:px-4" aria-label="Envoyer">
+                      <button type="submit" disabled={!draft.trim() || chat.locked} className="btn btn-primary h-11 px-3 sm:px-4" aria-label="Envoyer">
                         <SendHorizontal className="w-5 h-5" />
                         <span className="hidden sm:inline">Envoyer</span>
                       </button>

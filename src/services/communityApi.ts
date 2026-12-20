@@ -4,6 +4,7 @@
  */
 import { appCall } from './appApi';
 import type { ThemeId } from '../lib/themes';
+import type { ChatPort } from '../lib/chatSession';
 
 export interface Person {
   uct: string;
@@ -143,6 +144,13 @@ export const communityApi = {
   icalToken: () => appCall<{ token: string }>('action=ical_link').then((r) => r.token),
   resetIcal: () => appCall<{ token: string }>('action=ical_link', { method: 'POST', body: { op: 'reset' } }).then((r) => r.token),
   myOutings: (from: string, to: string, items: OutingItem[]) => appCall<{ ok: true }>('action=my_outings', { method: 'POST', body: { from, to, items } }),
+};
+
+/** Le fil d'un projet derrière le port de la conversation ouverte (lib/chatSession) : chaque écriture rend tout le fil. */
+export const projectThread: ChatPort<ThreadMessage[]> = {
+  read: communityApi.thread,
+  send: async (id, text) => ({ id, thread: await communityApi.post(id, text) }),
+  remove: communityApi.unpost,
 };
 
 /** Adresse du flux « Mes événements » d'un membre. */
