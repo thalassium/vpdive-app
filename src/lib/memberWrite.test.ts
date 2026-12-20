@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { WriteError, describeSnapshot, capacityEntries, checkWrite, currentCapacities, frDate, generalEntries, insuranceEntries, licenceEntries, rawHasLicence, rawSeasons, snapshot, type RawMember } from './memberWrite';
+import { WriteError, describeSnapshot, capacityEntries, checkWrite, currentCapacities, formDate, generalEntries, insuranceEntries, licenceEntries, rawHasLicence, rawSeasons, snapshot, type RawMember } from './memberWrite';
 import { brevetTarget, type Capacity, type VpRecord } from './membership';
 
 const fiche = (over: Partial<RawMember> = {}): RawMember => ({
@@ -90,9 +90,9 @@ test('journal : la fiche d’avant en lignes lisibles, sans erreur sur une entr�
 });
 
 test('dates', () => {
-  assert.equal(frDate('2027-12-31'), '31/12/2027');
-  assert.equal(frDate('31/12/2027'), '31/12/2027');
-  assert.equal(frDate(null), '');
+  assert.equal(formDate('2027-12-31'), '31/12/2027');
+  assert.equal(formDate('31/12/2027'), '31/12/2027');
+  assert.equal(formDate(null), '');
 });
 
 test('bloc niveaux : ceux de la fiche plus les nouveaux, refus si un niveau est hors référentiel', () => {

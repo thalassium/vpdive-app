@@ -56,7 +56,7 @@ export interface RawMember {
 
 const pad = (n: number) => String(n).padStart(2, '0');
 /** « 2026-12-31 » ou « 31/12/2026 » → « 31/12/2026 » ; '' si illisible. */
-export function frDate(v: unknown): string {
+export function formDate(v: unknown): string {
   const s = String(v ?? '').trim();
   if (/^\d{2}\/\d{2}\/\d{4}$/.test(s)) return s;
   // Date avec heure : jour local, comme le site VPDive (new Date + getDate).
@@ -129,7 +129,7 @@ export function describeSnapshot(before: unknown, levelName: (id: string) => str
     value: licences.length
       ? licences
           .map((l) => {
-            const end = frDate(l.expires);
+            const end = formDate(l.expires);
             return `${String(l.licence ?? '') || '?'}${l.organization ? ` (${String(l.organization)})` : ''}, ${end ? `jusqu’au ${end}` : 'sans date de fin'}`;
           })
           .join(' · ')
@@ -196,7 +196,7 @@ export function licenceEntries(u: RawMember, change: LicenceChange): Entry[] {
     // Une organisation vide ferait perdre la licence : on ne devine pas.
     if (!l.organization?.id) throw new WriteError(`licence ${l.licence ?? ''} sans organisation sur la fiche : à corriger à la main`);
     const current = l.expirationDate ?? u.licenses?.find((x) => x.id === l.id)?.expiration_date ?? '';
-    out.push([k(i, 'organization'), String(l.organization.id)], [k(i, 'licence'), String(l.licence ?? '')], [k(i, 'expiration_date'), change.extend?.id === l.id ? frDate(change.extend.expires) : frDate(current)]);
+    out.push([k(i, 'organization'), String(l.organization.id)], [k(i, 'licence'), String(l.licence ?? '')], [k(i, 'expiration_date'), change.extend?.id === l.id ? formDate(change.extend.expires) : formDate(current)]);
     const file = u.file_licence?.[String(l.id)]?.uniq;
     if (file) out.push([k(i, 'licence_file'), file]);
   });
@@ -204,7 +204,7 @@ export function licenceEntries(u: RawMember, change: LicenceChange): Entry[] {
     const orgs = (u.organizations ?? []).filter((o) => /f\.?f\.?e\.?s\.?s\.?m/i.test(o.name));
     if (orgs.length !== 1) throw new WriteError('organisation FFESSM introuvable dans VPDive');
     const i = list.length;
-    out.push([k(i, 'organization'), String(orgs[0]!.id)], [k(i, 'licence'), change.add.number], [k(i, 'expiration_date'), frDate(change.add.expires)]);
+    out.push([k(i, 'organization'), String(orgs[0]!.id)], [k(i, 'licence'), change.add.number], [k(i, 'expiration_date'), formDate(change.add.expires)]);
   }
   if (!out.length) throw new WriteError('rien à écrire');
   return out;

@@ -73,8 +73,6 @@ export function trainingMenuFor(a: Pick<Aptitudes, 'pe' | 'pa' | 'guide'>): type
   return TRAINING_MENU.map((g) => ({ ...g, options: g.options.filter((o) => !holds(o.value, a) && TRAINING_RANK[o.value] >= rank) })).filter((g) => g.options.length > 0);
 }
 
-/** « N2 », « PA20 » : la formation telle qu'on la lit sur le bouton. */
-export const trainingShort = (value: string): string => (value.startsWith('FN') ? `N${value.slice(2)}` : value.slice(1));
 /** « Pas en formation » choisi par le DP : l'emporte sur une prépa VPDive. */
 export const NO_TRAINING = 'none';
 

@@ -104,7 +104,6 @@ export interface TrainingApt {
   kind: 'PE' | 'PA';
   depth: Depth;
 }
-export const TRAINING_APTS: readonly string[] = ['FPA20', 'FPE40', 'FPA40', 'FPE60', 'FPA60'];
 /** Niveau dont relève une aptitude (PE20 et PA12 : N1 ; PA20 et PE40 : N2 ; au-delà : N3). */
 const levelOfApt = (a: TrainingApt): TrainingLevel => (a.depth <= 12 || (a.kind === 'PE' && a.depth === 20) ? 1 : a.depth <= 20 || (a.kind === 'PE' && a.depth === 40) ? 2 : 3);
 
