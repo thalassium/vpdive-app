@@ -55,7 +55,9 @@ export function heightAt(t: Terrain, p: Pt): number | null {
   const h01 = at(r0, c0 + 1);
   const h10 = at(r0 + 1, c0);
   const h11 = at(r0 + 1, c0 + 1);
-  const h = h00 * (1 - fc) * (1 - fr) + h01 * fc * (1 - fr) + h10 * (1 - fc) * fr + h11 * fc * fr;
+  // Un coin de poids nul ne compte pas : son « non relevé » (NaN) ne doit pas gâcher un point relevé.
+  const w = (h: number, k: number) => (k === 0 ? 0 : h * k);
+  const h = w(h00, (1 - fc) * (1 - fr)) + w(h01, fc * (1 - fr)) + w(h10, (1 - fc) * fr) + w(h11, fc * fr);
   return Number.isNaN(h) ? null : h;
 }
 

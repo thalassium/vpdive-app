@@ -20,6 +20,14 @@ test('altitude sous un point : grille, interpolation, hors grille', () => {
   assert.equal(depthAt(t, { x: 2, y: -2 }), 14);
 });
 
+test('altitude sur un point relevé à côté d’un fond non relevé : le voisin qui ne compte pas est ignoré', () => {
+  const t = slope();
+  t.heights[2 * t.size + 3] = NaN; // à droite du centre
+  t.heights[3 * t.size + 2] = NaN; // sous le centre
+  assert.equal(heightAt(t, { x: 0, y: 0 }), -12);
+  assert.equal(heightAt(t, { x: 0.5, y: 0 }), null, 'entre le centre et le trou : pas relevé');
+});
+
 test('un fond non relevé ne donne pas de profondeur', () => {
   const t = slope();
   t.heights[2 * 5 + 3] = NaN;
