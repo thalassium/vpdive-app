@@ -731,3 +731,56 @@ test('mes groupes : les projets dont on est membre, avec leur dernier message ra
   assert.equal(r.groups.find((g: { id: string }) => g.id === silence).last, null);
   assert.deepEqual((await mine(zoe)).groups.map((g: { name: string }) => g.name).sort(), ['Bureau', 'Posidonie']);
 });
+
+test('non-lus des groupes : les messages des autres arrivés depuis qu’on est dans le groupe, jamais les siens', async () => {
+  const store = memStore();
+  const paul = caller({ uct: PLAIN, name: 'Paul', email: 'paul@club.fr' });
+  const zoe = caller({ uct: 'zoe-uct-'.padEnd(24, 'z'), name: 'Zoé', email: 'zoe@club.fr' });
+  const post = (query: string, body: unknown, who: Caller) => handleWith(req('POST', query, JSON.stringify(body)), deps(store, who));
+  const say = (id: string, text: string, who: Caller) => post('action=thread', { op: 'post', id, text }, who);
+  const unread = async (who: Caller, id: string) =>
+    ((await (await handleWith(req('GET', 'action=my_groups'), deps(store, who))).json()).groups as { id: string; unread: number }[]).find((g) => g.id === id)?.unread;
+
+  const id = (await (await post('action=groups', { op: 'create', group: { name: 'Posidonie', themeId: 'sciences' } }, paul)).json()).id as string;
+  await say(id, 'Premier', paul);
+  await post('action=groups', { op: 'join', id }, zoe);
+  await say(id, 'A', zoe);
+  await say(id, 'B', zoe);
+  await say(id, 'C', paul);
+
+  assert.equal(await unread(paul, id), 2, 'A et B ; ni Premier ni C, les siens');
+  assert.equal(await unread(zoe, id), 1, 'C ; Premier était là avant son arrivée');
+});
+
+test('non-lus des groupes : ouvrir le groupe sur un appareil le marque lu sur l’autre ; un non-membre ne marque rien', async () => {
+  const store = memStore();
+  const paul = caller({ uct: PLAIN, name: 'Paul', email: 'paul@club.fr' });
+  const zoe = caller({ uct: 'zoe-uct-'.padEnd(24, 'z'), name: 'Zoé', email: 'zoe@club.fr' });
+  // Deux appareils de Paul : deux sessions distinctes, le même membre.
+  const phone = () => deps(store, paul);
+  const computer = () => deps(store, { ...paul });
+  const post = (query: string, body: unknown, who: Caller) => handleWith(req('POST', query, JSON.stringify(body)), deps(store, who));
+  const say = (id: string, text: string, who: Caller) => post('action=thread', { op: 'post', id, text }, who);
+  const unread = async (d: ReturnType<typeof deps>, id: string) =>
+    ((await (await handleWith(req('GET', 'action=my_groups'), d)).json()).groups as { id: string; unread: number }[]).find((g) => g.id === id)?.unread;
+  const open = (id: string, d: ReturnType<typeof deps>) => handleWith(req('GET', `action=thread&id=${id}&read=1`), d);
+
+  const id = (await (await post('action=groups', { op: 'create', group: { name: 'Posidonie', themeId: 'sciences' } }, zoe)).json()).id as string;
+  await post('action=groups', { op: 'join', id }, paul);
+  await say(id, 'A', zoe);
+  await say(id, 'B', zoe);
+  assert.equal(await unread(computer(), id), 2);
+
+  const opened = await (await open(id, phone())).json();
+  assert.deepEqual(opened.messages.map((m: { text: string }) => m.text), ['A', 'B']);
+  assert.equal(await unread(computer(), id), 0, 'lu sur le téléphone, lu sur l’ordinateur');
+
+  await say(id, 'C', zoe);
+  assert.equal(await unread(computer(), id), 1);
+  await open(id, phone());
+  assert.equal(await unread(phone(), id), 0, 'reçu pendant que le groupe est ouvert : relu au passage');
+
+  const bureau = (await (await post('action=groups', { op: 'create', group: { name: 'Bureau', themeId: 'vie' } }, zoe)).json()).id as string;
+  await say(bureau, 'Secret', zoe);
+  assert.equal((await open(bureau, phone())).status, 403);
+});

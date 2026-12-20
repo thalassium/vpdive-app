@@ -78,7 +78,7 @@
  *   club:<id>:brevet-map             correspondance des brevets
  *   club:<id>:fiche:<fiche>          fiche de suivi de formation d'un élève [3 ans après le dernier enregistrement]
  *   club:<id>:fiches                 résumé de chaque fiche de suivi (liste, séances à remplir, qui la voit)
- *   club:<id>:club-events, groups, calendar-feeds, ical-token:*, my-outings:*, ical:*
+ *   club:<id>:club-events, groups, calendar-feeds, ical-token:*, my-outings:*, read:*, ical:*
  *                                    agenda participatif et groupes de travail (server/communityRoutes.ts)
  *   santa:*                          Secret Santa (server/santa.ts) [120 jours]
  *   <clé>:lock                      verrou le temps d'une lecture-modification-écriture
@@ -220,6 +220,7 @@ export const RETENTION: [RegExp, number][] = [
   [/^club:[^:]+:ffessm(-brevets)?$/, 395 * DAY_S], // exports FFESSM : remplacés à chaque saison, ~13 mois
   [/^club:[^:]+:member-links$/, 395 * DAY_S], // rapprochements : refaits à chaque saison, ~13 mois
   [/^club:[^:]+:fiche:[^:]+$/, 1095 * DAY_S], // fiches de suivi de formation : 3 ans
+  [/^club:[^:]+:read:[^:]+$/, 395 * DAY_S], // marques de lecture des groupes : ~13 mois après la dernière lecture
 ];
 export const WRITES_MAX = 300;
 export const WRITES_TTL_S = 365 * DAY_S;

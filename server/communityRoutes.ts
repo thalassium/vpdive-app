@@ -8,11 +8,12 @@
  *                                                            create : tous ; update/delete : créateur ou admin ; remove : admins ;
  *                                                            add {id, member: {uct, name}} : membres du projet et admins
  *   GET  ?action=my_groups                                    projets dont l'appelant est membre, avec leur dernier message
+ *                                                            et ses non-lus (messages des autres après sa marque de lecture)
  *   GET  ?action=themes                                       thèmes : version de leur visuel, nom choisi
  *   POST ?action=themes&op=cover {id, image|null}             super-admins : visuel d'un thème
  *   POST ?action=themes {op: rename, id, name}                super-admins : nom d'un thème (vide : celui de l'appli)
  *   GET  ?action=cover&theme=<thème>&v=<version>              visuel d'un thème (data URL, gardé en cache)
- *   GET  ?action=thread&id=<projet>                           fil de discussion d'un projet
+ *   GET  ?action=thread&id=<projet>[&read=1]                  fil de discussion d'un projet ; read=1 : membres, le marque lu
  *   POST ?action=thread {op: post|delete, id, …}              écrire : membres du projet ; supprimer : auteur ou admin
  *   GET  ?action=calendar_feeds                               admins : agendas importés (adresse masquée)
  *   POST ?action=calendar_feeds {op: add|remove, …}            admins
@@ -28,6 +29,7 @@
  *   club:<id>:theme-names              noms choisis des thèmes
  *   club:<id>:theme-cover:<thème>      visuel d'un thème
  *   club:<id>:thread:<projet>          fil de discussion d'un projet
+ *   club:<id>:read:<uct>               marque de lecture de chaque groupe d'un membre [13 mois]
  *   club:<id>:calendar-feeds           agendas importés (adresses secrètes)
  *   club:<id>:calendar-cache:<feed>    événements lus dans un agenda importé [15 min]
  *   club:<id>:my-outings:<uct>         sorties VPDive d'un membre, pour son flux [90 jours]
@@ -57,6 +59,8 @@ import {
   groupFields,
   groupSummary,
   isMember,
+  markOf,
+  setMark,
   joinEvent,
   joinGroup,
   needGroup,
@@ -77,6 +81,7 @@ import {
   type CalendarFeed,
   type EventsDoc,
   type GroupsDoc,
+  type ReadMarks,
   type OutingSnapshot,
   type Person,
   type ThemeCoversDoc,
@@ -105,6 +110,7 @@ const themeCoversKey = (club: string) => `club:${club}:theme-covers`;
 const themeNamesKey = (club: string) => `club:${club}:theme-names`;
 const coverKey = (club: string, theme: string) => `club:${club}:theme-cover:${theme}`;
 const threadKey = (club: string, id: string) => `club:${club}:thread:${id}`;
+const readKey = (club: string, uct: string) => `club:${club}:read:${uct}`;
 const feedsKey = (club: string) => `club:${club}:calendar-feeds`;
 const feedCacheKey = (club: string, feed: string) => `club:${club}:calendar-cache:${feed}`;
 const outingsKey = (club: string, uct: string) => `club:${club}:my-outings:${uct}`;
@@ -181,6 +187,17 @@ async function readBody(ctx: CommunityContext, max = MAX_BODY): Promise<Record<s
   return ctx.parseBody(text) ?? {};
 }
 
+/**
+ * Marque lu le fil d'un groupe jusqu'à son dernier message, et le rend.
+ * Une marque par membre : lu sur un appareil, lu sur les autres.
+ */
+async function markRead(store: Store, club: string, uct: string, id: string, groups: GroupsDoc | null): Promise<ThreadMessage[]> {
+  const [thread, marks] = await Promise.all([store.get<ThreadMessage[]>(threadKey(club, id)), store.get<ReadMarks>(readKey(club, uct))]);
+  const mark = markOf(thread);
+  if (mark && marks?.[id]?.id !== mark.id) await store.set(readKey(club, uct), setMark(marks, id, mark, groups, uct));
+  return thread ?? [];
+}
+
 /** Les routes de l'agenda participatif et des groupes ; null si l'action n'en est pas une. */
 export async function communityAction(action: string, ctx: CommunityContext): Promise<Response | null> {
   if (!COMMUNITY_ACTIONS.has(action)) return null;
@@ -251,9 +268,10 @@ export async function communityAction(action: string, ctx: CommunityContext): Pr
   }
 
   if (action === 'my_groups' && request.method === 'GET') {
-    const mine = Object.values((await store.get<GroupsDoc>(groupsKey(club))) ?? {}).filter((g) => isMember(g, me.uct));
+    const [groups, marks] = await Promise.all([store.get<GroupsDoc>(groupsKey(club)), store.get<ReadMarks>(readKey(club, me.uct))]);
+    const mine = Object.values(groups ?? {}).filter((g) => isMember(g, me.uct));
     const threads = await Promise.all(mine.map((g) => store.get<ThreadMessage[]>(threadKey(club, g.id))));
-    return json({ groups: mine.map((g, i) => groupSummary(g, threads[i] ?? null)) });
+    return json({ groups: mine.map((g, i) => groupSummary(g, threads[i] ?? null, me.uct, marks?.[g.id])) });
   }
 
   if (action === 'groups' && request.method === 'POST') {
@@ -265,10 +283,12 @@ export async function communityAction(action: string, ctx: CommunityContext): Pr
       if (!canManage(g, me, admin)) throw new HttpError(403, 'Réservé à son créateur et aux admins.');
       return g;
     };
-    const out: { group?: WorkGroup } = {};
+    const out: { group?: WorkGroup; arriving?: string } = {};
+    const arriving = kind === 'join' ? me.uct : kind === 'add' ? (body.member as Partial<Person> | undefined)?.uct : undefined;
     if (kind === 'update' || kind === 'delete') out.group = await manager();
     const saved = await guard(() =>
       ctx.updateShared<GroupsDoc>(store, groupsKey(club), (doc) => {
+        if (typeof body.id === 'string' && typeof arriving === 'string' && !isMember(doc?.[body.id], arriving)) out.arriving = arriving;
         if (kind === 'create') {
           const r = createGroup(doc, groupFields(body.group), me);
           out.group = r.group;
@@ -284,6 +304,8 @@ export async function communityAction(action: string, ctx: CommunityContext): Pr
     );
     const { group } = out;
     if (kind === 'delete' && group) await store.del(threadKey(club, group.id));
+    // Qui arrive dans un groupe ne trouve pas son historique en non-lus.
+    if (out.arriving && isMember(saved[body.id as string], out.arriving)) await markRead(store, club, out.arriving, body.id as string, saved);
     return json({ groups: sorted(saved), ...(kind === 'create' && group ? { id: group.id } : {}) });
   }
 
@@ -324,6 +346,11 @@ export async function communityAction(action: string, ctx: CommunityContext): Pr
   if (action === 'thread' && request.method === 'GET') {
     const id = url.searchParams.get('id');
     if (!validId(id)) throw new HttpError(400, 'Projet inconnu.');
+    if (url.searchParams.get('read') === '1') {
+      const groups = await store.get<GroupsDoc>(groupsKey(club));
+      if (!isMember(groups?.[id], me.uct)) throw new HttpError(403, 'Réservé aux membres du groupe.');
+      return json({ messages: await markRead(store, club, me.uct, id, groups) });
+    }
     return json({ messages: (await store.get<ThreadMessage[]>(threadKey(club, id))) ?? [] });
   }
 

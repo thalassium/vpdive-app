@@ -363,11 +363,43 @@ export interface GroupSummary {
   /** Création du groupe : son activité tant qu'il n'a pas de message. */
   at: string;
   last: { by: Person; text: string; at: string } | null;
+  /** Messages des autres arrivés après la marque de lecture de l'appelant. */
+  unread: number;
 }
 
 const SHORT = 120;
 
-export function groupSummary(g: WorkGroup, thread: ThreadMessage[] | null): GroupSummary {
+/** Dernier message lu d'un groupe, par membre : son id, et son heure si le message a été supprimé depuis. */
+export interface ReadMark {
+  id: string;
+  at: string;
+}
+export type ReadMarks = Record<string, ReadMark>;
+
+export const markOf = (thread: ThreadMessage[] | null): ReadMark | null => {
+  const m = thread?.at(-1);
+  return m ? { id: m.id, at: m.at } : null;
+};
+
+/** Sans marque (groupe jamais ouvert), tous les messages des autres comptent. */
+export function unreadCount(thread: ThreadMessage[] | null, uct: string, mark: ReadMark | undefined): number {
+  const list = thread ?? [];
+  let from = 0;
+  if (mark) {
+    const i = list.findIndex((m) => m.id === mark.id);
+    from = i >= 0 ? i + 1 : list.findIndex((m) => m.at > mark.at);
+    if (from < 0) from = list.length;
+  }
+  return list.slice(from).filter((m) => m.by.uct !== uct).length;
+}
+
+/** Pose la marque d'un groupe ; ne garde que les groupes dont le membre fait encore partie. */
+export function setMark(marks: ReadMarks | null, groupId: string, mark: ReadMark, groups: GroupsDoc | null, uct: string): ReadMarks {
+  const kept = Object.entries(marks ?? {}).filter(([id]) => id !== groupId && isMember(groups?.[id], uct));
+  return Object.fromEntries([...kept, [groupId, mark]]);
+}
+
+export function groupSummary(g: WorkGroup, thread: ThreadMessage[] | null, uct: string, mark: ReadMark | undefined): GroupSummary {
   const m = thread?.at(-1);
   const flat = m ? m.text.replace(/\s+/g, ' ') : '';
   return {
@@ -376,6 +408,7 @@ export function groupSummary(g: WorkGroup, thread: ThreadMessage[] | null): Grou
     members: g.members,
     at: g.at,
     last: m ? { by: m.by, text: flat.length > SHORT ? `${flat.slice(0, SHORT - 1)}…` : flat, at: m.at } : null,
+    unread: unreadCount(thread, uct, mark),
   };
 }
 
