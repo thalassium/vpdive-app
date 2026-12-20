@@ -183,6 +183,7 @@ export function GroupDialog({
           {adding && (
             <div className="mt-3 space-y-2">
               <MemberSearch
+                excludedLabel="déjà dans le projet"
                 exclude={group.members.map((p) => p.uct)}
                 onPick={(m) => {
                   setAdding(false);

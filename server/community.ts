@@ -59,6 +59,11 @@ export interface WorkGroup {
   /** Créateur : il modifie et supprime son projet, comme les admins. */
   byUct?: string;
   at: string;
+  /**
+   * Groupe de discussion créé dans la Messagerie : privé (ses seuls membres le voient
+   * et le lisent, avec les admins), on n'y entre que si un membre vous ajoute, absent d'Engagement.
+   */
+  chat?: true;
 }
 
 export const THEME_IDS = ['sciences', 'explo', 'vie', 'logistique', 'com'] as const;
@@ -105,7 +110,8 @@ export class InvalidInput extends Error {}
 export class Forbidden extends Error {}
 
 const MAX_EVENTS = 2000;
-const MAX_GROUPS = 100;
+/** Projets et groupes de discussion ensemble. */
+const MAX_GROUPS = 300;
 const MAX_FEEDS = 10;
 /** Les événements passés depuis plus de deux ans sont retirés à l'écriture suivante. */
 const KEEP_PAST_MS = 730 * 86_400_000;
@@ -259,10 +265,29 @@ export function groupFields(body: unknown): Pick<WorkGroup, 'name' | 'descriptio
 }
 
 export function createGroup(doc: GroupsDoc | null, fields: ReturnType<typeof groupFields>, by: Person, now = new Date()): { doc: GroupsDoc; group: WorkGroup } {
-  if (Object.keys(doc ?? {}).length >= MAX_GROUPS) throw new InvalidInput('Trop de projets.');
+  if (Object.keys(doc ?? {}).length >= MAX_GROUPS) throw new InvalidInput('Trop de groupes.');
   const group: WorkGroup = { id: newId(), ...fields, members: [by], by: by.name, byUct: by.uct, at: now.toISOString() };
   return { doc: { ...(doc ?? {}), [group.id]: group }, group };
 }
+
+/** Nom d'un groupe de discussion (ni thème ni description). */
+export function chatFields(body: unknown): Pick<WorkGroup, 'name'> {
+  const b = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>;
+  const name = line(b.name, 80);
+  if (!name) throw new InvalidInput('Donnez un nom au groupe.');
+  return { name };
+}
+
+/** Un membre crée un groupe de discussion avec les personnes choisies, sans validation. */
+export function createChat(doc: GroupsDoc | null, name: unknown, members: unknown, by: Person, now = new Date()): { doc: GroupsDoc; group: WorkGroup } {
+  const r = createGroup(doc, { ...chatFields({ name }), description: '', themeId: null }, by, now);
+  let next: GroupsDoc = { ...r.doc, [r.group.id]: { ...r.group, chat: true } };
+  for (const p of Array.isArray(members) ? members.slice(0, 50) : []) next = addMember(next, r.group.id, p, by, false);
+  return { doc: next, group: next[r.group.id]! };
+}
+
+/** Qui peut lire le fil : tous pour un projet ; ses membres et les admins pour un groupe de discussion. */
+export const canRead = (g: WorkGroup | undefined, uct: string, admin: boolean) => !g?.chat || admin || isMember(g, uct);
 
 export function needGroup(doc: GroupsDoc | null, id: unknown): WorkGroup {
   const g = validId(id) ? doc?.[id] : undefined;
@@ -277,9 +302,9 @@ export function canManage(g: WorkGroup, who: Person, admin: boolean): boolean {
 
 export const isMember = (g: WorkGroup | undefined, uct: string) => !!g?.members.some((m) => m.uct === uct);
 
-export function updateGroup(doc: GroupsDoc | null, id: unknown, fields: ReturnType<typeof groupFields>): GroupsDoc {
+export function updateGroup(doc: GroupsDoc | null, id: unknown, body: unknown): GroupsDoc {
   const g = needGroup(doc, id);
-  return { ...doc, [g.id]: { ...g, ...fields } };
+  return { ...doc, [g.id]: { ...g, ...(g.chat ? chatFields(body) : groupFields(body)) } };
 }
 
 export function deleteGroup(doc: GroupsDoc | null, id: unknown): GroupsDoc {
@@ -291,6 +316,7 @@ export function deleteGroup(doc: GroupsDoc | null, id: unknown): GroupsDoc {
 
 export function joinGroup(doc: GroupsDoc | null, id: unknown, who: Person, join: boolean): GroupsDoc {
   const g = needGroup(doc, id);
+  if (join && g.chat && !isMember(g, who.uct)) throw new Forbidden('Un membre du groupe doit vous y ajouter.');
   const others = g.members.filter((p) => p.uct !== who.uct);
   return { ...doc, [g.id]: { ...g, members: join ? [...others, who] : others } };
 }
@@ -365,6 +391,10 @@ export interface GroupSummary {
   last: { by: Person; text: string; at: string } | null;
   /** Messages des autres arrivés après la marque de lecture de l'appelant. */
   unread: number;
+  /** Groupe de discussion (pas un projet). */
+  chat?: true;
+  /** Créateur : il renomme et supprime le groupe, comme les admins. */
+  byUct?: string;
 }
 
 const SHORT = 120;
@@ -409,6 +439,8 @@ export function groupSummary(g: WorkGroup, thread: ThreadMessage[] | null, uct: 
     at: g.at,
     last: m ? { by: m.by, text: flat.length > SHORT ? `${flat.slice(0, SHORT - 1)}…` : flat, at: m.at } : null,
     unread: unreadCount(thread, uct, mark),
+    ...(g.chat ? { chat: true as const } : {}),
+    ...(g.byUct ? { byUct: g.byUct } : {}),
   };
 }
 

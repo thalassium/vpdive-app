@@ -12,7 +12,19 @@ const tooShort = (text: string) => text.trim().replace(/\s/g, '').length < 3;
  * Chercher un membre du club par son nom, comme le champ binôme (BuddyField) :
  * fautes, accents et ordre prénom/nom tolérés. `onPick` reçoit le membre choisi.
  */
-export function MemberSearch({ onPick, exclude = [], initial = '' }: { onPick: (m: MemberMatch) => void; exclude?: string[]; /** Nom déjà connu, cherché d'emblée. */ initial?: string }) {
+export function MemberSearch({
+  onPick,
+  exclude = [],
+  initial = '',
+  excludedLabel = 'déjà sur la sortie',
+}: {
+  onPick: (m: MemberMatch) => void;
+  exclude?: string[];
+  /** Nom déjà connu, cherché d'emblée. */
+  initial?: string;
+  /** Ce qu'on lit à côté d'une personne de `exclude`. */
+  excludedLabel?: string;
+}) {
   const [typed, setTyped] = useState(initial);
   const [search, setSearch] = useState<State>({ state: 'idle' });
   const requestId = useRef(0);
@@ -78,7 +90,7 @@ export function MemberSearch({ onPick, exclude = [], initial = '' }: { onPick: (
                   >
                     <Avatar name={m.name} picture={m.picture} size="sm" />
                     <span className="flex-1 min-w-0 truncate text-ink">{m.name}</span>
-                    {already && <span className="text-sm text-muted">déjà sur la sortie</span>}
+                    {already && <span className="text-sm text-muted">{excludedLabel}</span>}
                   </button>
                 </li>
               );

@@ -56,7 +56,7 @@ export function EngagementFeed({
     if (mineKey === null) return;
     // Un appel pour tous les projets du membre : le serveur rend déjà le dernier message de chacun.
     communityApi.myGroups().then(
-      (mine) => live && setChats(mine.flatMap((g) => (g.last ? [{ id: g.id, last: g.last }] : [])).sort((a, b) => b.last.at.localeCompare(a.last.at))),
+      (mine) => live && setChats(mine.flatMap((g) => (g.last && !g.chat ? [{ id: g.id, last: g.last }] : [])).sort((a, b) => b.last.at.localeCompare(a.last.at))),
       (e) => live && !isSessionLost(e) && setChatsError(message(e)),
     );
     return () => {

@@ -4,9 +4,11 @@
  *   GET  ?action=club_events&from=AAAA-MM-JJ&to=AAAA-MM-JJ   événements du club et des agendas importés
  *   POST ?action=club_events {op: propose|edit|review|delete|join|leave, …}
  *   GET  ?action=groups                                       projets (groupes de travail)
- *   POST ?action=groups {op: create|update|delete|join|leave|remove, …}
+ *   POST ?action=groups {op: create|create_chat|update|delete|join|leave|remove, …}
  *                                                            create : tous ; update/delete : créateur ou admin ; remove : admins ;
- *                                                            add {id, member: {uct, name}} : membres du projet et admins
+ *                                                            add {id, member: {uct, name}} : membres du projet et admins ;
+ *                                                            create_chat {name, members} : tous, groupe de discussion privé
+ *                                                            (hors Engagement ; join refusé, on y est ajouté)
  *   GET  ?action=my_groups                                    projets dont l'appelant est membre, avec leur dernier message
  *                                                            et ses non-lus (messages des autres après sa marque de lecture)
  *   GET  ?action=themes                                       thèmes : version de leur visuel, nom choisi
@@ -43,6 +45,8 @@ import { parseIcs, writeIcs, type IcsEvent } from './ical.js';
 import {
   Forbidden,
   InvalidInput,
+  canRead,
+  createChat,
   addFeed,
   addMember,
   canManage,
@@ -168,7 +172,11 @@ async function feedEvents(store: Store, club: string, feed: CalendarFeed, read: 
 
 const overlaps = (e: IcsEvent, from: string, to: string) => e.end.slice(0, 10) >= from && e.start.slice(0, 10) <= to;
 
-const sorted = (doc: GroupsDoc | null) => Object.values(doc ?? {}).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+/** Les projets, pour Engagement : les groupes de discussion (privés) n'y sont pas. */
+const sorted = (doc: GroupsDoc | null) =>
+  Object.values(doc ?? {})
+    .filter((g) => !g.chat)
+    .sort((a, b) => a.name.localeCompare(b.name, 'fr'));
 
 /** Erreurs de saisie → 400 ; le reste remonte tel quel. */
 async function guard<T>(run: () => Promise<T> | T): Promise<T> {
@@ -296,12 +304,12 @@ export async function communityAction(action: string, ctx: CommunityContext): Pr
     const saved = await guard(() =>
       ctx.updateShared<GroupsDoc>(store, groupsKey(club), (doc) => {
         if (typeof body.id === 'string' && typeof arriving === 'string' && !isMember(doc?.[body.id], arriving)) out.arriving = arriving;
-        if (kind === 'create') {
-          const r = createGroup(doc, groupFields(body.group), me);
+        if (kind === 'create' || kind === 'create_chat') {
+          const r = kind === 'create' ? createGroup(doc, groupFields(body.group), me) : createChat(doc, body.name, body.members, me);
           out.group = r.group;
           return r.doc;
         }
-        if (kind === 'update') return updateGroup(doc, body.id, groupFields(body.group));
+        if (kind === 'update') return updateGroup(doc, body.id, body.group);
         if (kind === 'delete') return deleteGroup(doc, body.id);
         if (kind === 'remove') return removeMember(doc, body.id, body.uct);
         if (kind === 'add') return addMember(doc, body.id, body.member, me, admin);
@@ -313,7 +321,7 @@ export async function communityAction(action: string, ctx: CommunityContext): Pr
     if (kind === 'delete' && group) await store.del(threadKey(club, group.id));
     // Qui arrive dans un groupe ne trouve pas son historique en non-lus.
     if (out.arriving && isMember(saved[body.id as string], out.arriving)) await markRead(ctx, club, out.arriving, body.id as string, saved);
-    return json({ groups: sorted(saved), ...(kind === 'create' && group ? { id: group.id } : {}) });
+    return json({ groups: sorted(saved), ...((kind === 'create' || kind === 'create_chat') && group ? { id: group.id } : {}) });
   }
 
   if (action === 'themes' && request.method === 'GET') {
@@ -358,7 +366,9 @@ export async function communityAction(action: string, ctx: CommunityContext): Pr
       if (!isMember(groups?.[id], me.uct)) throw new HttpError(403, 'Réservé aux membres du groupe.');
       return json({ messages: await markRead(ctx, club, me.uct, id, groups) });
     }
-    return json({ messages: (await store.get<ThreadMessage[]>(threadKey(club, id))) ?? [] });
+    const [groups, messages] = await Promise.all([store.get<GroupsDoc>(groupsKey(club)), store.get<ThreadMessage[]>(threadKey(club, id))]);
+    if (!canRead(groups?.[id], me.uct, admin)) throw new HttpError(403, 'Réservé aux membres du groupe.');
+    return json({ messages: messages ?? [] });
   }
 
   if (action === 'thread' && request.method === 'POST') {

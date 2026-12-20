@@ -1,17 +1,19 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
-import { ArrowLeft, ChevronDown, Hash, Plus, SendHorizontal, Trash2, Users, X } from 'lucide-react';
+import { ArrowLeft, ChevronDown, Hash, LogOut, Pencil, Plus, SendHorizontal, Trash2, UserPlus, Users, X } from 'lucide-react';
 import { Avatar } from '../Avatar';
 import { CountBadge } from '../CountBadge';
 import { EmptyCard, Failure } from '../Feedback';
 import { Page, PageHeader } from '../Page';
 import { Fab } from '../Fab';
 import { messaging, vpdiveChat, type ChatMember, type ChatMessage, type ChatSummary, type ChatThread } from '../../services/messaging';
-import { communityApi, type GroupSummary } from '../../services/communityApi';
+import { communityApi, type GroupSummary, type Person } from '../../services/communityApi';
 import { vpdive, isSessionLost, type MemberMatch } from '../../services/vpdive';
 import { normalizeName, rankByName } from '../../lib/fuzzy';
 import { message } from '../../lib/errors';
 import { ymd } from '../../lib/dates';
-import { gabianGroups, groupsUnread, inboxPort, isGabianGroup, mergeInbox, projectIdOf } from '../../lib/inbox';
+import { gabianGroups, groupChat, groupsUnread, inboxPort, isGabianGroup, mergeInbox, projectIdOf } from '../../lib/inbox';
+import { MemberSearch } from '../dp/MemberSearch';
+import { useConfirm } from '../../hooks/useConfirm';
 import { useChatSession } from '../../hooks/useChatSession';
 
 /**
@@ -127,7 +129,9 @@ export function MessagesView({
   const [listLoading, setListLoading] = useState(true);
   const [groups, setGroups] = useState<GroupSummary[] | null>(null);
   const [groupsError, setGroupsError] = useState('');
-  const [composing, setComposing] = useState(false);
+  /** Barre latérale : une nouvelle conversation VPDive, ou un nouveau groupe de discussion. */
+  const [composing, setComposing] = useState<false | 'chat' | 'group'>(false);
+  const [showMembers, setShowMembers] = useState(false);
 
   const [draft, setDraft] = useState('');
 
@@ -286,10 +290,32 @@ export function MessagesView({
     if (await session.open(c)) notifyRead();
   };
 
-  const startComposing = () => {
+  const startComposing = (kind: 'chat' | 'group' = 'chat') => {
     enterSubScreen();
     session.dismiss();
-    setComposing(true);
+    setShowMembers(false);
+    setComposing(kind);
+  };
+  const cancelComposing = () => (pushedRef.current ? history.back() : setComposing(false));
+
+  /** Groupe créé : relu avec les autres, puis ouvert. */
+  const onGroupCreated = async (id: string) => {
+    setComposing(false);
+    try {
+      const list = await communityApi.myGroups();
+      setGroups(list);
+      const g = list.find((x) => x.id === id);
+      if (g) void openChat(groupChat(g));
+    } catch {
+      void loadList(true);
+    }
+  };
+
+  /** Groupe quitté ou supprimé : retour à la liste. */
+  const onGroupGone = () => {
+    setShowMembers(false);
+    backToList();
+    void loadList(true);
   };
 
   const onCreated = (c: ChatSummary) => {
@@ -343,6 +369,9 @@ export function MessagesView({
     uct === me.uct ? { name: me.name, picture: me.picture } : (members.find((m) => m.uct === uct) ?? { name: 'Membre' });
   const shown: Shown[] = thread ? [...thread.messages, ...outbox.map((o) => ({ id: o.id, from: me.uct, text: o.text, at: o.at, status: o.status, error: o.error }))] : [];
   const gabian = !!open && isGabianGroup(open.id);
+  const openGroup = gabian ? groups?.find((g) => g.id === projectIdOf(open.id)) : undefined;
+  // Un groupe suit la liste relue (renommé, ou fil lu avant que la liste ne le connaisse).
+  const title = openGroup?.name ?? current?.title ?? '';
 
   const failedFirst = chats === null && !listLoading && !!listError && groups === null && !!groupsError;
   const empty = chats !== null && chats.length === 0 && groups !== null && groups.length === 0 && !open && !composing;
@@ -359,7 +388,7 @@ export function MessagesView({
           !composing &&
           !failedFirst &&
           !empty && (
-            <button type="button" onClick={startComposing} className="btn btn-primary">
+            <button type="button" onClick={() => startComposing()} className="btn btn-primary">
               <Plus className="w-5 h-5" /> Nouvelle conversation
             </button>
           )
@@ -381,9 +410,14 @@ export function MessagesView({
           title="Aucune conversation pour l’instant."
           className="max-w-lg mx-auto"
           action={
-            <button type="button" onClick={startComposing} className="btn btn-primary">
-              <Plus className="w-5 h-5" /> Nouvelle conversation
-            </button>
+            <div className="flex flex-wrap justify-center gap-2">
+              <button type="button" onClick={() => startComposing()} className="btn btn-primary">
+                <Plus className="w-5 h-5" /> Nouvelle conversation
+              </button>
+              <button type="button" onClick={() => startComposing('group')} className="btn btn-quiet">
+                <Users className="w-5 h-5" /> Nouveau groupe
+              </button>
+            </div>
           }
         />
       ) : (
@@ -393,9 +427,13 @@ export function MessagesView({
           <div
             className={`md:w-80 md:shrink-0 md:border-r border-line md:bg-raised/50 md:overflow-y-auto md:overscroll-contain md:p-2 ${open && !composing ? 'hidden md:block' : ''}`}
           >
-            {composing ? (
+            {composing === 'group' ? (
+              <section aria-label="Nouveau groupe" className="md:p-2">
+                <NewGroup me={me} onCancel={cancelComposing} onCreated={(id) => void onGroupCreated(id)} />
+              </section>
+            ) : composing ? (
               <section aria-label="Nouvelle conversation" className="md:p-2">
-                <NewChat me={me} onCancel={() => (pushedRef.current ? history.back() : setComposing(false))} onCreated={onCreated} />
+                <NewChat me={me} onCancel={cancelComposing} onCreated={onCreated} />
               </section>
             ) : (
               <>
@@ -407,12 +445,17 @@ export function MessagesView({
                   </p>
                 )}
 
-                {(groupsError || inbox.groups.length > 0) && (
-                  <InboxSection title="Groupes">
-                    {groupsError && <RetryLine text={groupsError} onRetry={() => void loadList()} />}
-                    {inbox.groups.map(row)}
-                  </InboxSection>
-                )}
+                <InboxSection
+                  title="Groupes"
+                  action={
+                    <button type="button" onClick={() => startComposing('group')} className="icon-btn" aria-label="Nouveau groupe">
+                      <Plus className="w-4 h-4" />
+                    </button>
+                  }
+                >
+                  {groupsError && <RetryLine text={groupsError} onRetry={() => void loadList()} />}
+                  {inbox.groups.map(row)}
+                </InboxSection>
 
                 <InboxSection title="Conversations">
                   {listError && <RetryLine text={listError} onRetry={() => void loadList()} />}
@@ -440,13 +483,28 @@ export function MessagesView({
                   </button>
                   <ChatAvatar chat={current} me={me} size="sm" />
                   <span className="min-w-0 flex-1">
-                    <h2 className="font-semibold text-ink truncate">{current.title}</h2>
+                    <h2 className="font-semibold text-ink truncate">{title}</h2>
                     {current.kind === 'group' && (
                       <p className="text-sm text-muted truncate">{/* Groupe Gabian : ses membres, pas les anciens auteurs que le fil nomme aussi. */}
-                        {(gabian ? open : current).members.map((m) => (m.uct === me.uct ? 'vous' : firstName(m.name))).join(', ')}</p>
+                        {(openGroup ?? (gabian ? open : current)).members.map((m) => (m.uct === me.uct ? 'vous' : firstName(m.name))).join(', ')}</p>
                     )}
                   </span>
+                  {openGroup?.chat && (
+                    <button
+                      type="button"
+                      onClick={() => setShowMembers((v) => !v)}
+                      aria-expanded={showMembers}
+                      className="icon-btn"
+                      aria-label="Membres du groupe"
+                    >
+                      <Users className="w-5 h-5" />
+                    </button>
+                  )}
                 </div>
+
+                {openGroup?.chat && showMembers && (
+                  <GroupMembers group={openGroup} me={me} admin={admin} onChanged={() => void loadList(true).then(() => session.reload(true))} onGone={onGroupGone} />
+                )}
 
                 {chat.error !== null && (
                   <div className="mt-3 md:mx-5 flex flex-wrap items-center gap-3">
@@ -509,7 +567,7 @@ export function MessagesView({
                         value={draft}
                         onChange={(e) => setDraft(e.target.value)}
                         onKeyDown={onComposerKey}
-                        placeholder={`Message à ${current.kind === 'group' ? current.title : firstName(current.title)}`}
+                        placeholder={`Message à ${current.kind === 'group' ? title : firstName(title)}`}
                         enterKeyHint="enter"
                         maxLength={gabian ? 2000 : undefined}
                         className="flex-1 min-w-0 bg-transparent text-ink placeholder:text-muted focus:outline-none min-h-10 max-h-32 py-2 resize-none leading-relaxed"
@@ -531,7 +589,7 @@ export function MessagesView({
         </div>
       )}
       {!open && !composing && !failedFirst && !empty && (
-        <Fab label="Nouvelle conversation" onClick={startComposing}>
+        <Fab label="Nouvelle conversation" onClick={() => startComposing()}>
           <Plus className="w-6 h-6" />
         </Fab>
       )}
@@ -539,22 +597,25 @@ export function MessagesView({
   );
 }
 
-/** Une section de la barre latérale, repliable. */
-function InboxSection({ title, children }: { title: string; children: ReactNode }) {
+/** Une section de la barre latérale, repliable ; `action` à droite de son titre. */
+function InboxSection({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
   const [folded, setFolded] = useState(false);
   return (
     <section aria-label={title} className="mb-3 last:mb-0">
-      <h2>
-        <button
-          type="button"
-          onClick={() => setFolded((f) => !f)}
-          aria-expanded={!folded}
-          className="w-full flex items-center gap-1 px-1 min-h-11 sm:min-h-9 rounded-lg label hover:text-brand"
-        >
-          <ChevronDown aria-hidden className={`w-4 h-4 transition-transform ${folded ? '-rotate-90' : ''}`} />
-          {title}
-        </button>
-      </h2>
+      <div className="flex items-center gap-1">
+        <h2 className="flex-1 min-w-0">
+          <button
+            type="button"
+            onClick={() => setFolded((f) => !f)}
+            aria-expanded={!folded}
+            className="w-full flex items-center gap-1 px-1 min-h-11 sm:min-h-9 rounded-lg label hover:text-brand"
+          >
+            <ChevronDown aria-hidden className={`w-4 h-4 transition-transform ${folded ? '-rotate-90' : ''}`} />
+            {title}
+          </button>
+        </h2>
+        {action}
+      </div>
       {!folded && <ul className="space-y-0.5">{children}</ul>}
     </section>
   );
@@ -833,6 +894,195 @@ function NewChat({
           </button>
         </div>
       )}
+    </div>
+  );
+}
+
+// ── Groupes de discussion ───────────────────────────────────────
+
+/** Un groupe de discussion : son nom et les personnes choisies dans l'annuaire du club. */
+function NewGroup({ me, onCancel, onCreated }: { me: Me; onCancel: () => void; onCreated: (id: string) => void }) {
+  const [name, setName] = useState('');
+  const [members, setMembers] = useState<Person[]>([]);
+  const [creating, setCreating] = useState(false);
+  const [error, setError] = useState('');
+
+  const create = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!name.trim() || creating) return;
+    setCreating(true);
+    setError('');
+    try {
+      onCreated(await communityApi.createChat(name, members));
+    } catch (err) {
+      if (isSessionLost(err)) return;
+      setError(message(err, 'Le groupe n’a pas pu être créé.'));
+      setCreating(false);
+    }
+  };
+
+  return (
+    <form onSubmit={(e) => void create(e)}>
+      <div className="flex items-center gap-2 pb-3 border-b border-line mb-3">
+        <button type="button" onClick={onCancel} className="icon-btn -ml-2" aria-label="Retour aux conversations">
+          <ArrowLeft className="w-5 h-5" />
+        </button>
+        <h2 className="font-semibold text-ink">Nouveau groupe</h2>
+      </div>
+
+      <label htmlFor="group-name" className="label block mb-1">
+        Nom
+      </label>
+      <input id="group-name" autoFocus value={name} onChange={(e) => setName(e.target.value)} maxLength={80} className="field w-full mb-4" />
+
+      <p className="label mb-2">Membres</p>
+      {members.length > 0 && (
+        <ul aria-label="Membres choisis" className="flex flex-wrap gap-2 mb-3">
+          {members.map((m) => (
+            <li key={m.uct}>
+              <button
+                type="button"
+                onClick={() => setMembers((list) => list.filter((x) => x.uct !== m.uct))}
+                aria-label={`Retirer ${m.name}`}
+                className="inline-flex items-center gap-1.5 h-11 sm:h-9 pl-2 pr-1.5 rounded-lg border border-field-border bg-tint text-brand text-sm font-medium"
+              >
+                {m.name}
+                <X className="w-4 h-4" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <MemberSearch excludedLabel="déjà dans le groupe" exclude={[me.uct, ...members.map((m) => m.uct)]} onPick={(m) => setMembers((list) => [...list, { uct: m.id, name: m.name }])} />
+
+      <div className="sticky bottom-[calc(5rem_+_env(safe-area-inset-bottom))] sm:bottom-0 z-10 bg-surface border-t border-line -mx-4 px-4 sm:mx-0 sm:px-0 py-3 mt-4 space-y-3">
+        {error && (
+          <p role="alert" className="text-sm text-danger">
+            {error}
+          </p>
+        )}
+        <button type="submit" disabled={!name.trim() || creating} aria-busy={creating} className="btn btn-primary w-full">
+          Créer le groupe
+        </button>
+      </div>
+    </form>
+  );
+}
+
+/** Les membres d'un groupe de discussion : chacun en ajoute et peut partir ; son créateur et les admins le renomment ou le suppriment. */
+function GroupMembers({
+  group,
+  me,
+  admin,
+  onChanged,
+  onGone,
+}: {
+  group: GroupSummary;
+  me: Me;
+  admin: boolean;
+  onChanged: () => void;
+  onGone: () => void;
+}) {
+  const [adding, setAdding] = useState(false);
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const { confirm, confirmDialog } = useConfirm();
+  const manager = admin || group.byUct === me.uct;
+
+  const run = async (op: Parameters<typeof communityApi.group>[0], after: () => void) => {
+    setBusy(true);
+    setError('');
+    try {
+      await communityApi.group(op);
+      after();
+    } catch (e) {
+      if (!isSessionLost(e)) setError(message(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const rename = (e: FormEvent) => {
+    e.preventDefault();
+    if (!renaming?.trim()) return;
+    void run({ op: 'update', id: group.id, group: { name: renaming } }, () => {
+      setRenaming(null);
+      onChanged();
+    });
+  };
+
+  const remove = async () => {
+    if (await confirm({ title: `Supprimer le groupe « ${group.name} » ?`, message: 'Ses messages sont effacés pour tous.', confirmLabel: 'Supprimer', danger: true })) {
+      void run({ op: 'delete', id: group.id }, onGone);
+    }
+  };
+
+  return (
+    <div className="py-3 md:px-5 border-b border-line space-y-3">
+      <ul className="flex flex-wrap gap-2">
+        {group.members.map((p) => (
+          <li key={p.uct} className="inline-flex items-center gap-2 rounded-full bg-raised pl-1 pr-3 py-1 text-sm text-ink">
+            <Avatar name={p.name} size="sm" />
+            {p.uct === me.uct ? 'Vous' : p.name}
+          </li>
+        ))}
+      </ul>
+
+      {adding ? (
+        <div className="space-y-2">
+          <MemberSearch
+            excludedLabel="déjà dans le groupe"
+            exclude={group.members.map((p) => p.uct)}
+            onPick={(m) => {
+              setAdding(false);
+              void run({ op: 'add', id: group.id, member: { uct: m.id, name: m.name } }, onChanged);
+            }}
+          />
+          <button type="button" onClick={() => setAdding(false)} className="btn btn-quiet text-sm">
+            Annuler
+          </button>
+        </div>
+      ) : renaming !== null ? (
+        <form onSubmit={rename} className="flex flex-wrap items-center gap-2">
+          <label htmlFor="group-rename" className="sr-only">
+            Nom du groupe
+          </label>
+          <input id="group-rename" autoFocus value={renaming} onChange={(e) => setRenaming(e.target.value)} maxLength={80} className="field flex-1 min-w-40" />
+          <button type="submit" disabled={busy || !renaming.trim()} className="btn btn-primary">
+            Enregistrer
+          </button>
+          <button type="button" onClick={() => setRenaming(null)} className="btn btn-quiet">
+            Annuler
+          </button>
+        </form>
+      ) : (
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={() => setAdding(true)} disabled={busy} className="btn btn-quiet text-sm">
+            <UserPlus className="w-4 h-4" /> Ajouter
+          </button>
+          {manager && (
+            <button type="button" onClick={() => setRenaming(group.name)} disabled={busy} className="btn btn-quiet text-sm">
+              <Pencil className="w-4 h-4" /> Renommer
+            </button>
+          )}
+          <button type="button" onClick={() => void run({ op: 'leave', id: group.id }, onGone)} disabled={busy} className="btn btn-quiet text-sm">
+            <LogOut className="w-4 h-4" /> Quitter le groupe
+          </button>
+          {manager && (
+            <button type="button" onClick={() => void remove()} disabled={busy} className="btn btn-quiet text-sm text-danger">
+              <Trash2 className="w-4 h-4" /> Supprimer
+            </button>
+          )}
+        </div>
+      )}
+
+      {error && (
+        <p role="alert" className="text-sm text-danger">
+          {error}
+        </p>
+      )}
+      {confirmDialog}
     </div>
   );
 }

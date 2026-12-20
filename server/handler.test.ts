@@ -805,3 +805,47 @@ test('non-lus des groupes : deux groupes ouverts au même instant sur deux appar
   assert.deepEqual([ra.status, rb.status], [200, 200]);
   assert.deepEqual([await unread(a), await unread(b)], [0, 0]);
 });
+
+test('groupes libres : créés depuis la Messagerie avec leurs membres, privés, absents d’Engagement', async () => {
+  const store = memStore({ 'club:12:roles': rolesDoc({ superAdmins: [SUPER] }) });
+  const paul = caller({ uct: PLAIN, name: 'Paul', email: 'paul@club.fr' });
+  const zoe = caller({ uct: 'zoe-uct-'.padEnd(24, 'z'), name: 'Zoé', email: 'zoe@club.fr' });
+  const max = caller({ uct: 'max-uct-'.padEnd(24, 'm'), name: 'Max', email: 'max@club.fr' });
+  const lea = { uct: 'lea-uct-'.padEnd(24, 'l'), name: 'Léa' };
+  const post = (query: string, body: unknown, who?: Caller) => handleWith(req('POST', query, JSON.stringify(body)), deps(store, who));
+  const get = (query: string, who?: Caller) => handleWith(req('GET', query), deps(store, who));
+  const mine = async (who: Caller) => ((await (await get('action=my_groups', who)).json()).groups as { id: string; name: string; chat?: boolean }[]);
+
+  assert.equal((await post('action=groups', { op: 'create_chat', name: '  ', members: [] }, paul)).status, 400);
+  const created = await (await post('action=groups', { op: 'create_chat', name: 'Bureau', members: [{ uct: zoe.uct, name: 'Zoé' }] }, paul)).json();
+  const id = created.id as string;
+
+  // Engagement ne liste que les projets ; la Messagerie de chaque membre a le groupe.
+  assert.ok(!(await (await get('action=groups', paul)).json()).groups.some((g: { id: string }) => g.id === id));
+  assert.deepEqual((await mine(zoe)).map((g) => [g.name, g.chat]), [['Bureau', true]]);
+  assert.deepEqual(await mine(max), []);
+
+  // Privé : qui n'en est pas ne le lit pas, ne le rejoint pas seul, n'y écrit pas ; un admin le lit.
+  await post('action=thread', { op: 'post', id, text: 'Ordre du jour' }, zoe);
+  assert.equal((await get(`action=thread&id=${id}`, max)).status, 403);
+  assert.equal((await get(`action=thread&id=${id}`)).status, 200);
+  assert.equal((await post('action=groups', { op: 'join', id }, max)).status, 403);
+  assert.equal((await post('action=thread', { op: 'post', id, text: 'Coucou' }, max)).status, 403);
+
+  // Un membre en ajoute un autre ; chacun peut le quitter.
+  assert.equal((await post('action=groups', { op: 'add', id, member: lea }, max)).status, 403);
+  assert.equal((await post('action=groups', { op: 'add', id, member: lea }, zoe)).status, 200);
+  assert.equal((await post('action=groups', { op: 'leave', id }, zoe)).status, 200);
+  assert.deepEqual(await mine(zoe), []);
+
+  // Renommer, supprimer : son créateur ou un admin.
+  const leaCaller = caller({ uct: lea.uct, name: 'Léa', email: 'lea@club.fr' });
+  assert.equal((await post('action=groups', { op: 'update', id, group: { name: 'Bureau 2027' } }, leaCaller)).status, 403);
+  assert.equal((await post('action=groups', { op: 'update', id, group: { name: 'Bureau 2027' } }, paul)).status, 200);
+  assert.deepEqual((await mine(leaCaller)).map((g) => g.name), ['Bureau 2027']);
+  assert.equal((await post('action=groups', { op: 'delete', id }, leaCaller)).status, 403);
+  assert.equal((await post('action=groups', { op: 'delete', id }, paul)).status, 200);
+  assert.deepEqual(await mine(leaCaller), []);
+  assert.equal((await get(`action=thread&id=${id}`)).status, 200, 'fil effacé avec le groupe');
+  assert.deepEqual((await (await get(`action=thread&id=${id}`)).json()).messages, []);
+});

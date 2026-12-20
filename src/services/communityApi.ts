@@ -97,6 +97,9 @@ export interface GroupSummary {
   last: { by: Person; text: string; at: string } | null;
   /** Messages des autres après la marque de lecture de l'appelant (gardée par le serveur). */
   unread: number;
+  /** Groupe de discussion créé dans la Messagerie (privé), pas un projet d'Engagement. */
+  chat?: true;
+  byUct?: string;
 }
 
 export interface FeedInfo {
@@ -125,7 +128,7 @@ type EventOp =
 
 type GroupOp =
   | { op: 'create'; group: GroupInput }
-  | { op: 'update'; id: string; group: GroupInput }
+  | { op: 'update'; id: string; group: GroupInput | { name: string } }
   | { op: 'delete' | 'join' | 'leave'; id: string }
   | { op: 'remove'; id: string; uct: string }
   | { op: 'add'; id: string; member: Person };
@@ -141,6 +144,9 @@ export const communityApi = {
   /** Super-admins : visuel d'un thème (data URL), null pour le retirer. */
   setThemeCover: (id: ThemeId, image: string | null) =>
     appCall<{ themes: ThemeInfo[] }>('action=themes&op=cover', { method: 'POST', body: { id, image } }).then((r) => r.themes),
+  /** Groupe de discussion de la Messagerie, avec les personnes choisies ; rend son id. */
+  createChat: (name: string, members: Person[]) =>
+    appCall<{ id: string }>('action=groups', { method: 'POST', body: { op: 'create_chat', name, members } }).then((r) => r.id),
   createGroup: (group: GroupInput) => appCall<{ groups: WorkGroup[]; id: string }>('action=groups', { method: 'POST', body: { op: 'create', group } }),
   /** Super-admins : nom d'un thème ; vide, il reprend celui de l'appli. */
   renameTheme: (id: ThemeId, name: string) => appCall<{ themes: ThemeInfo[] }>('action=themes', { method: 'POST', body: { op: 'rename', id, name } }).then((r) => r.themes),
