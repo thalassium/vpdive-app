@@ -262,7 +262,7 @@ export function createOutingSession(deps: OutingSessionDeps): OutingSession {
   };
 
   const takenBy = () => s.lock?.name ?? 'Quelqu’un';
-  const lostLease = () => `${takenBy()} a pris la main : vos dernières modifications ne sont pas enregistrées. Elles restent en brouillon sur cet appareil.`;
+  const lostLease = () => `${takenBy()} a pris la main : vos dernières modifications ne sont pas enregistrées. Elles restent en brouillon sur cet appareil.`;
 
   /** Prend la main si on ne l'a pas : 'taken' si un autre la tient, 'failed' si le serveur n'a pas répondu. */
   const ensureLease = (force = false): Promise<LeaseResult> => {
@@ -295,7 +295,7 @@ export function createOutingSession(deps: OutingSessionDeps): OutingSession {
     // Tout se passe dans inFlight (posé sans attendre) : deux appels ne peuvent pas enregistrer en même temps.
     inFlight = (async () => {
       const lease = await ensureLease();
-      if (lease === 'taken') return backToServer(`Modification non enregistrée : ${takenBy()} a commencé à modifier cette fiche juste avant vous.`, false);
+      if (lease === 'taken') return backToServer(`Modification non enregistrée : ${takenBy()} a commencé à modifier cette fiche juste avant vous.`, false);
       if (lease === 'failed') return set({ saveState: 'error' });
       const d = s.doc!;
       set({ saveState: 'saving' });
@@ -357,8 +357,8 @@ export function createOutingSession(deps: OutingSessionDeps): OutingSession {
   const edit = (fn: (d: OutingDoc) => OutingDoc) => {
     const current = s.doc;
     if (!current) return;
-    if (s.lock && !s.lock.mine) return set({ notice: `Modification ignorée : ${s.lock.name} modifie cette fiche.` });
-    if (s.saveState === 'conflict') return set({ notice: 'Modification ignorée : choisissez d’abord quelle version garder (bandeau en haut).' });
+    if (s.lock && !s.lock.mine) return set({ notice: `Modification ignorée : ${s.lock.name} modifie cette fiche.` });
+    if (s.saveState === 'conflict') return set({ notice: 'Modification ignorée : choisissez d’abord quelle version garder (bandeau en haut).' });
     // Contrôle continu : un plongeur décoché de « Qui plonge ? » quitte aussitôt les palanquées.
     const changed = fn(current);
     const r = s.roster;
@@ -393,19 +393,19 @@ export function createOutingSession(deps: OutingSessionDeps): OutingSession {
     },
     async holdLease() {
       const lease = await ensureLease();
-      if (lease === 'taken') throw new Error(`${takenBy()} modifie cette fiche : action annulée.`);
-      if (lease === 'failed') throw new Error('Serveur de l’appli injoignable : réessayez.');
+      if (lease === 'taken') throw new Error(`${takenBy()} modifie cette fiche : action annulée.`);
+      if (lease === 'failed') throw new Error('Serveur de l’appli injoignable : réessayez.');
     },
     async takeOver() {
       if ((await ensureLease(true)) === 'ok') await refresh();
-      else set({ notice: 'Impossible de prendre la main : réessayez.' });
+      else set({ notice: 'Impossible de prendre la main : réessayez.' });
     },
     /** Il faut la main ; si la fiche a changé depuis, l'enregistrement fera un conflit à trancher. */
     async resumeDraft() {
       const draft = s.draftOffer;
       if (!draft) return;
       const lease = await ensureLease();
-      if (lease !== 'ok') return set({ notice: lease === 'taken' ? `Impossible de reprendre la saisie : ${takenBy()} modifie cette fiche.` : 'Serveur de l’appli injoignable : réessayez.' });
+      if (lease !== 'ok') return set({ notice: lease === 'taken' ? `Impossible de reprendre la saisie : ${takenBy()} modifie cette fiche.` : 'Serveur de l’appli injoignable : réessayez.' });
       const r = s.roster;
       rev = draft.baseRev;
       set({ draftOffer: null, doc: r ? syncWithRoster(draft.doc, withGuests(r, draft.doc)).doc : draft.doc, saveState: 'pending' });

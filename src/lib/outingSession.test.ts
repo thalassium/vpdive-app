@@ -199,7 +199,7 @@ test('423 pendant un enregistrement : retour à la version du serveur, la saisie
   assert.equal(st.draftOffer?.doc.header.lieu, 'Riou');
   assert.equal(drafts.current?.doc.header.lieu, 'Riou');
   session.edit((d) => ({ ...d, header: { ...d.header, lieu: 'Planier' } }));
-  assert.match(session.getState().notice ?? '', /Modification ignorée : Bob modifie/);
+  assert.match(session.getState().notice ?? '', /Modification ignorée\u00a0: Bob modifie/);
   await clock.advance(8000);
   assert.equal(session.getState().notice, null, 'le message passe');
 });

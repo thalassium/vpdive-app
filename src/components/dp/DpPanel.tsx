@@ -1,23 +1,16 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, ArrowLeft, Check, ChevronRight, ClipboardList, HandHelping, Lock, Plus, RefreshCw, Trash2, Users, X } from 'lucide-react';
-import { vpdive, SessionExpiredError, type CalendarEvent, type MemberMatch, type RosterEntry, type Session } from '../../services/vpdive';
+import { vpdive, SessionExpiredError, type CalendarEvent, type MemberMatch, type Session } from '../../services/vpdive';
 import { ymd, MONTHS, MONTHS_SHORT, weekdayShort } from '../../lib/dates';
 import { dpWindow } from '../../services/dpEvents';
-import { appApi, AppApiError, type AppRole, type OutingLock } from '../../services/appApi';
+import type { AppRole } from '../../services/appApi';
 import {
   addedMemberId,
-  adoptRegistrations,
   defaultRoles,
   headerFromRoles,
-  newOuting,
   nextDive,
-  normalizeOuting,
-  normalizePlans,
   parseDepth,
-  pruneOrphans,
-  sameContent,
   setGuideNote,
-  syncWithRoster,
   toggleDiving,
   withGuests,
   type AddedMember,
@@ -25,6 +18,8 @@ import {
   type DiveRole,
   type OutingDoc,
 } from '../../lib/outing';
+import type { OutingSession, SaveState } from '../../lib/outingSession';
+import { useOutingSession, useOutingState } from '../../hooks/useOutingSession';
 import { setDepth } from '../../lib/palanqueeEdit';
 import { PalanqueesEditor } from './palanquees/PalanqueesEditor';
 import { SafetySheet } from './SafetySheet';
@@ -33,7 +28,6 @@ import { useConfirm } from '../../hooks/useConfirm';
 import { Tab, TabList, TabPanel } from '../Tabs';
 import { GabianLoader } from '../Gabian';
 import { message } from '../../lib/errors';
-import { isRecord, sessionCache } from '../../lib/cache';
 import { Dialog, DialogHeader } from '../Dialog';
 import { OutingRosterContext } from '../member/sheetContext';
 
@@ -61,8 +55,8 @@ export function DpPanel({ session, role, dpEvents, initialEvent, onClose, onSess
   const [events, setEvents] = useState<CalendarEvent[] | null>(null);
   const [listError, setListError] = useState<string | null>(null);
   const [selected, setSelected] = useState<CalendarEvent | null>(initialEvent ?? null);
-  /** Enregistre ce qui reste et dit si tout est bien enregistré. */
-  const closeRef = useRef<() => Promise<boolean>>(async () => true);
+  /** La sortie ouverte : ce qui reste s'enregistre en la quittant. */
+  const outing = useOutingSession(selected, session, onSessionLost);
   /** La prochaine sortie a déjà été ouverte d'office (pas à chaque relecture de la liste). */
   const autoOpened = useRef(false);
 
@@ -109,9 +103,9 @@ export function DpPanel({ session, role, dpEvents, initialEvent, onClose, onSess
   const { confirm, confirmDialog } = useConfirm();
   const leave = useCallback(
     async (then: () => void) => {
-      const saved = await closeRef.current();
+      const saved = outing ? await outing.close() : 'saved';
       if (
-        !saved &&
+        saved === 'unsaved' &&
         !(await confirm({
           title: 'Quitter quand même ?',
           message: 'Des modifications ne sont pas enregistrées. Elles restent en brouillon sur cet appareil.',
@@ -122,7 +116,7 @@ export function DpPanel({ session, role, dpEvents, initialEvent, onClose, onSess
         return;
       then();
     },
-    [confirm],
+    [confirm, outing],
   );
   const close = useCallback(() => leave(onClose), [leave, onClose]);
   const select = useCallback(
@@ -197,9 +191,8 @@ export function DpPanel({ session, role, dpEvents, initialEvent, onClose, onSess
 
           {/* Sortie choisie */}
           <main className={`${selected ? 'flex' : 'hidden lg:flex'} flex-1 min-w-0 flex-col overflow-y-auto overscroll-contain bg-canvas print:bg-white print:overflow-visible`}>
-            {selected ? (
-              <OutingWorkspace key={selected.token} event={selected} session={session} isAdmin={role !== 'member'} closeRef={closeRef} onSessionLost={onSessionLost} />
-
+            {selected && outing ? (
+              <OutingWorkspace key={selected.token} event={selected} session={session} isAdmin={role !== 'member'} outing={outing} />
             ) : null}
           </main>
         </div>
@@ -273,393 +266,46 @@ function ListGroup({ label, events, selected, onSelect }: { label: string; event
   );
 }
 
-type SaveState = 'saved' | 'pending' | 'saving' | 'error' | 'conflict';
-
-/**
- * Brouillon d'une fiche, gardé sur l'appareil tant qu'il n'est pas enregistré :
- * une session expirée ou un serveur injoignable ne fait plus perdre la saisie.
- */
-interface Draft {
-  doc: OutingDoc;
-  /** Révision sur laquelle la saisie s'appuie : si la fiche a changé depuis, l'enregistrer fait un conflit. */
-  baseRev: number;
-  at: string;
-  by: string;
-}
-/** Brouillons sur l'appareil (localStorage), sans limite de durée ; une forme inattendue est ignorée. */
-const drafts = sessionCache(
-  'outing-draft:v1:',
-  Infinity,
-  (v): v is Draft => isRecord(v) && isRecord(v.doc) && Array.isArray(v.doc.dives) && typeof v.baseRev === 'number' && typeof v.by === 'string',
-  { field: '', storage: () => localStorage },
-);
-/** Le brouillon de la sortie, ses palanquées relues à la forme actuelle : il peut dater d'avant un changement de la fiche (normalizePlans). */
-const readDraft = (token: string): Draft | null => {
-  const draft = drafts.read(token);
-  return draft && { ...draft, doc: normalizePlans(draft.doc) };
-};
-const writeDraft = (token: string, draft: Draft) => drafts.write(token, draft);
-const clearDraft = (token: string) => drafts.forget(token);
-
-/** Cet onglet, pour le bail d'édition : le même après un rechargement de la page (sessionStorage). */
-function editorClient(): string {
-  const fresh = () => `c-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
-  try {
-    const id = sessionStorage.getItem('outing-client') ?? fresh();
-    sessionStorage.setItem('outing-client', id);
-    return id;
-  } catch {
-    return fresh();
-  }
-}
-
-/** Le bail est renouvelé toutes les 30 s (il dure 2 min) ; sans la main, la fiche est relue toutes les 20 s. */
-const RENEW_MS = 30_000;
-const POLL_MS = 20_000;
 const hhmm = (iso: string) => new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
 const dateTime = (iso: string) => new Date(iso).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' });
-type LeaseResult = 'ok' | 'taken' | 'failed';
 
 function OutingWorkspace({
   event,
   session,
   isAdmin,
-  closeRef,
-  onSessionLost,
+  outing,
 }: {
   event: CalendarEvent;
   session: Session;
   /** Admin : peut inscrire quelqu'un de la liste d'attente et désinscrire (routes d'admin de VPDive). */
   isAdmin: boolean;
-  closeRef: React.RefObject<() => Promise<boolean>>;
-  onSessionLost: (e: unknown) => boolean;
+  outing: OutingSession;
 }) {
   const token = event.token;
-  const [roster, setRosterState] = useState<RosterEntry[] | null>(null);
-  const [doc, setDoc] = useState<OutingDoc | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const { doc, roster, lock, saveState, conflict, draftOffer, notice, loadError, departed, loads } = useOutingState(outing);
   const [diveId, setDiveId] = useState<string | null>(null);
   const [tab, setTab] = useState<'palanquees' | 'fiche'>('palanquees');
   /** Une plongée de la sortie, ou l'écran des bénévoles (commun à toute la journée). */
   const [view, setView] = useState<'dive' | 'benevoles'>('dive');
-  const [saveState, setSaveState] = useState<SaveState>('saved');
-  const [conflict, setConflict] = useState<OutingDoc | null>(null);
-  /** Retirés des palanquées au chargement : désinscrits, ou passés en liste d'attente ; à dire au DP. */
-  const [departed, setDeparted] = useState<{ gone: string[]; waitlisted: string[] }>({ gone: [], waitlisted: [] });
-  /** Qui modifie la fiche (bail d'édition) ; `mine` : cet onglet. */
-  const [lock, setLockState] = useState<OutingLock | null>(null);
-  /** Saisie non enregistrée trouvée sur l'appareil, proposée à la reprise. */
-  const [draftOffer, setDraftOffer] = useState<Draft | null>(null);
-  /** Message passager : action ignorée, main perdue… */
-  const [notice, setNotice] = useState<string | null>(null);
-  const [client] = useState(editorClient);
+  /** Sortie (re)chargée : on revient à la première plongée, sur sa fiche si elle est validée. */
+  const [shownLoad, setShownLoad] = useState(0);
+  if (loads !== shownLoad) {
+    setShownLoad(loads);
+    const first = doc?.dives[0];
+    setDiveId(first?.id ?? null);
+    setView('dive');
+    setTab(first?.validated ? 'fiche' : 'palanquees');
+  }
   const { confirm, confirmDialog } = useConfirm();
   const tabsId = useId();
-
-  const docRef = useRef<OutingDoc | null>(null);
-  /** La dernière version du serveur, rapprochée de la liste : ce qu'on retrouve si une saisie est refusée. */
-  const baseDocRef = useRef<OutingDoc | null>(null);
-  const rosterRef = useRef<RosterEntry[] | null>(null);
-  const lockRef = useRef<OutingLock | null>(null);
-  const revRef = useRef(0);
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const inFlight = useRef<Promise<void> | null>(null);
-  const acquiring = useRef<Promise<LeaseResult> | null>(null);
-  const saveStateRef = useRef<SaveState>('saved');
   const me = `${session.firstName} ${session.lastName}`.trim() || session.email;
-
-  const setSave = (s: SaveState) => {
-    saveStateRef.current = s;
-    setSaveState(s);
-  };
-  /** La liste tenue à jour aussitôt : une modification qui suit (désinscrire, inscrire) la lit déjà. */
-  const setRoster = (r: RosterEntry[]) => {
-    rosterRef.current = r;
-    setRosterState(r);
-  };
-  const setLock = (l: OutingLock | null) => {
-    lockRef.current = l;
-    setLockState(l);
-  };
-  const showDoc = (d: OutingDoc) => {
-    docRef.current = d;
-    setDoc(d);
-  };
-
-  /** Version enregistrée (ou fiche neuve) rapprochée des inscrits du jour : les désinscrits en sortent, un membre ajouté qui s'est inscrit devient l'inscrit VPDive. */
-  const derive = useCallback(
-    (saved: OutingDoc | null, r: RosterEntry[]) => {
-      const base = saved ? adoptRegistrations(normalizeOuting(saved, event), r) : null;
-      const sync = base ? syncWithRoster(base, withGuests(r, base)) : null;
-      return { doc: sync?.doc ?? newOuting(event, r, session.clubName), gone: sync?.departed ?? [], waitlisted: sync?.waitlisted ?? [] };
-    },
-    [event, session.clubName],
-  );
-
-  /** Lit la liste et la fiche ; l'écran est rempli par les rappels de la promesse. */
-  const fetchOuting = useCallback(() => {
-    const show = ([r, res]: [RosterEntry[], Awaited<ReturnType<typeof appApi.getOuting>>]) => {
-      const v = derive(res.doc, r);
-      // Ouvrir une fiche ne l'enregistre pas : la synchronisation ne part qu'avec le premier geste de celui qui tient la main.
-      revRef.current = res.doc?.rev ?? 0;
-      baseDocRef.current = v.doc;
-      showDoc(v.doc);
-      setRoster(r);
-      setLock(res.lock);
-      setSave('saved');
-      setDeparted({ gone: v.gone, waitlisted: v.waitlisted });
-      setDiveId(v.doc.dives[0]?.id ?? null);
-      setView('dive');
-      setTab(v.doc.dives[0]?.validated ? 'fiche' : 'palanquees');
-      const draft = readDraft(token);
-      if (draft && draft.by === me) {
-        // Déjà enregistrée telle quelle (la page s'est fermée juste après) : rien à proposer.
-        if (res.doc && sameContent(draft.doc, normalizePlans(res.doc))) clearDraft(token);
-        else setDraftOffer(draft);
-      }
-    };
-    // .catch après .then : un échec en remplissant l'écran s'affiche aussi comme sortie indisponible.
-    return Promise.all([vpdive.fetchRoster(token), appApi.getOuting(token, client)])
-      .then(show)
-      .catch((e: unknown) => {
-        if (onSessionLost(e)) return;
-        setLoadError(message(e));
-      });
-  }, [token, client, derive, me, onSessionLost]);
-  /** Relire la sortie (« Réessayer », version de l'autre chargée) : l'erreur s'efface d'abord. */
-  const load = () => {
-    setLoadError(null);
-    return fetchOuting();
-  };
-
-  // À l'ouverture (une par sortie : composant remonté à chaque sortie choisie), pas d'erreur à effacer.
-  useEffect(() => {
-    void fetchOuting();
-  }, [fetchOuting]);
-
-  /** Relit la fiche enregistrée et qui la tient ; la remplace à l'écran si rien n'est en attente ici. */
-  const refresh = useCallback(async () => {
-    try {
-      const res = await appApi.getOuting(token, client);
-      setLock(res.lock);
-      const r = rosterRef.current;
-      if (!r || saveStateRef.current !== 'saved' || inFlight.current || (res.doc?.rev ?? 0) === revRef.current) return;
-      const v = derive(res.doc, r);
-      revRef.current = res.doc?.rev ?? 0;
-      baseDocRef.current = v.doc;
-      showDoc(v.doc);
-    } catch (e) {
-      // Réseau : on relira au prochain tour.
-      onSessionLost(e);
-    }
-  }, [token, client, derive, onSessionLost]);
-
-  /** Revient à la version du serveur (saisie refusée) ; ce qui n'était pas enregistré reste en brouillon si `keepDraft`. */
-  const backToServer = (message: string, keepDraft: boolean) => {
-    clearTimeout(timer.current);
-    if (!keepDraft) clearDraft(token);
-    else setDraftOffer(readDraft(token));
-    if (baseDocRef.current) showDoc(baseDocRef.current);
-    setSave('saved');
-    setNotice(message);
-    void refresh();
-  };
-
-  /** Prend la main si on ne l'a pas : 'taken' si un autre la tient, 'failed' si le serveur n'a pas répondu. */
-  const ensureLease = useCallback(
-    (force = false): Promise<LeaseResult> => {
-      if (lockRef.current?.mine && !force) return Promise.resolve('ok');
-      if (acquiring.current) return acquiring.current;
-      acquiring.current = (async (): Promise<LeaseResult> => {
-        try {
-          const res = await appApi.outingLock(token, 'acquire', client, { force });
-          setLock(res.lock);
-          return 'ok';
-        } catch (e) {
-          if (onSessionLost(e)) return 'failed';
-          if (e instanceof AppApiError && e.status === 423) {
-            setLock(((e.body as { lock?: OutingLock } | null)?.lock ?? null) as OutingLock | null);
-            return 'taken';
-          }
-          return 'failed';
-        } finally {
-          acquiring.current = null;
-        }
-      })();
-      return acquiring.current;
-    },
-    [token, client, onSessionLost],
-  );
-
-  const takenBy = () => lockRef.current?.name ?? 'Quelqu’un';
-
-  /** Enregistre la dernière version, une sauvegarde à la fois, après avoir pris la main. */
-  const flush = async (): Promise<void> => {
-    clearTimeout(timer.current);
-    while (inFlight.current) await inFlight.current;
-    if (!docRef.current || saveStateRef.current === 'saved' || saveStateRef.current === 'conflict') return;
-    // Tout se passe dans inFlight (posé sans attendre) : deux appels ne peuvent pas enregistrer en même temps.
-    inFlight.current = (async () => {
-      const lease = await ensureLease();
-      if (lease === 'taken') {
-        return backToServer(`Modification non enregistrée : ${takenBy()} a commencé à modifier cette fiche juste avant vous.`, false);
-      }
-      if (lease === 'failed') return setSave('error');
-      const d = docRef.current!;
-      setSave('saving');
-      try {
-        const saved = await appApi.saveOuting(token, d, revRef.current, client);
-        revRef.current = saved.rev ?? revRef.current + 1;
-        const unchanged = docRef.current === d;
-        // La version du serveur fait foi : c'est lui qui pose qui a validé, désinscrit, commenté, et quand.
-        baseDocRef.current = saved;
-        if (unchanged) {
-          showDoc(saved);
-          clearDraft(token);
-        } else showDoc({ ...docRef.current!, rev: saved.rev, updatedAt: saved.updatedAt, updatedBy: saved.updatedBy });
-        setSave(unchanged ? 'saved' : 'pending');
-      } catch (e) {
-        if (onSessionLost(e)) return setSave('error');
-        const body = e instanceof AppApiError ? (e.body as { doc?: OutingDoc; lock?: OutingLock; retry?: boolean } | null) : null;
-        if (e instanceof AppApiError && e.status === 409) {
-          setConflict(body?.doc ?? null);
-          setSave('conflict');
-        } else if (e instanceof AppApiError && e.status === 423) {
-          setLock(body?.lock ?? null);
-          backToServer(`${takenBy()} a pris la main : vos dernières modifications ne sont pas enregistrées. Elles restent en brouillon sur cet appareil.`, true);
-        } else {
-          setSave('error');
-          // Un autre enregistrement de la sortie était en cours : on réessaie de soi-même.
-          if (body?.retry) timer.current = setTimeout(() => void flushRef.current(), 1500);
-        }
-      }
-    })();
-    await inFlight.current;
-    inFlight.current = null;
-    if (saveStateRef.current === 'pending') timer.current = setTimeout(() => void flushRef.current(), 800);
-  };
-  const flushRef = useRef(flush);
-  // Pour le renouvellement de la main (effet plus bas), la dernière version, comme flush.
-  const backToServerRef = useRef(backToServer);
-  useEffect(() => {
-    flushRef.current = flush;
-    backToServerRef.current = backToServer;
-  });
-
-  // En fermant ou en changeant de sortie : ce qui n'est pas encore parti est enregistré, puis la main est rendue.
-  useEffect(() => {
-    closeRef.current = async () => {
-      await flushRef.current();
-      return saveStateRef.current === 'saved';
-    };
-    // Sortie quittée : elle ne retient plus la fermeture du panneau.
-    return () => {
-      closeRef.current = async () => true;
-    };
-  }, [closeRef]);
-  useEffect(() => {
-    const release = (keepalive: boolean) => {
-      if (!lockRef.current?.mine) return;
-      lockRef.current = null;
-      void appApi.outingLock(token, 'release', client, { keepalive }).catch(() => undefined);
-    };
-    const onHide = () => release(true);
-    window.addEventListener('pagehide', onHide);
-    return () => {
-      window.removeEventListener('pagehide', onHide);
-      void flushRef.current().finally(() => release(false));
-    };
-  }, [token, client]);
-
-  // Tenir la main : renouvelée toutes les 30 s tant que l'onglet est visible ; en le quittant, ce qui reste part.
-  const mine = !!lock?.mine;
-  useEffect(() => {
-    if (!mine) return;
-    const renew = async () => {
-      if (document.visibilityState !== 'visible') return;
-      try {
-        const res = await appApi.outingLock(token, 'renew', client);
-        setLock(res.lock);
-        // Quelqu'un a enregistré pendant que l'onglet était caché : on recharge sa version.
-        if ((res.rev ?? 0) !== revRef.current && saveStateRef.current === 'saved') void refresh();
-      } catch (e) {
-        if (onSessionLost(e)) return;
-        if (e instanceof AppApiError && e.status === 423) {
-          setLock(((e.body as { lock?: OutingLock } | null)?.lock ?? null) as OutingLock | null);
-          if (saveStateRef.current === 'saved') {
-            setNotice(`${takenBy()} a pris la main pendant votre absence.`);
-            void refresh();
-          } else backToServerRef.current(`${takenBy()} a pris la main : vos dernières modifications ne sont pas enregistrées. Elles restent en brouillon sur cet appareil.`, true);
-        }
-      }
-    };
-    const id = setInterval(() => void renew(), RENEW_MS);
-    const onVisibility = () => (document.visibilityState === 'visible' ? void renew() : void flushRef.current());
-    document.addEventListener('visibilitychange', onVisibility);
-    return () => {
-      clearInterval(id);
-      document.removeEventListener('visibilitychange', onVisibility);
-    };
-  }, [mine, token, client, refresh, onSessionLost]);
-
-  // Sans la main : la fiche est relue régulièrement (et au retour sur l'onglet), pour voir les changements de celui qui la tient.
-  const loaded = !!doc;
-  useEffect(() => {
-    if (mine || !loaded) return;
-    const tick = () => document.visibilityState === 'visible' && void refresh();
-    const id = setInterval(tick, POLL_MS);
-    document.addEventListener('visibilitychange', tick);
-    return () => {
-      clearInterval(id);
-      document.removeEventListener('visibilitychange', tick);
-    };
-  }, [mine, loaded, refresh]);
-
-  // Fermer l'onglet avec des modifications en attente : le navigateur demande confirmation.
-  useEffect(() => {
-    if (saveState === 'saved') return;
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [saveState]);
-
-  useEffect(() => {
-    if (!notice) return;
-    const t = setTimeout(() => setNotice(null), 8000);
-    return () => clearTimeout(t);
-  }, [notice]);
 
   /** Un autre tient la main : la fiche est en lecture seule. */
   const other = lock && !lock.mine ? lock : null;
 
-  const update = (fn: (d: OutingDoc) => OutingDoc) => {
-    const current = docRef.current;
-    if (!current) return;
-    if (lockRef.current && !lockRef.current.mine) return setNotice(`Modification ignorée : ${lockRef.current.name} modifie cette fiche.`);
-    if (saveStateRef.current === 'conflict') return setNotice('Modification ignorée : choisissez d’abord quelle version garder (bandeau en haut).');
-    // Contrôle continu : un plongeur décoché de « Qui plonge ? » quitte aussitôt les palanquées.
-    const changed = fn(current);
-    const r = rosterRef.current;
-    const next = r ? syncWithRoster(changed, withGuests(r, changed)).doc : changed;
-    showDoc(next);
-    // Écrit à chaque geste : une saisie proposée en reprise et pas reprise est alors remplacée.
-    writeDraft(token, { doc: next, baseRev: revRef.current, at: new Date().toISOString(), by: me });
-    if (draftOffer) setDraftOffer(null);
-    setSave('pending');
-    clearTimeout(timer.current);
-    // Premier geste sans la main : on la demande tout de suite, pour dire au plus vite si quelqu'un l'a prise.
-    timer.current = setTimeout(() => void flushRef.current(), lockRef.current?.mine ? 1000 : 0);
-  };
-
-  /**
-   * La plongée affichée modifiée (la choisie, ou la première si elle n'est plus dans la fiche : version d'un
-   * autre DP chargée) ; ses fiches et commentaires sans palanquée (palanquées refaites) s'en vont.
-   */
-  const updateDive = (fn: (d: Dive) => Dive) =>
-    update((d) => {
-      const target = d.dives.some((x) => x.id === diveId) ? diveId : d.dives[0]?.id;
-      return { ...d, dives: d.dives.map((x) => (x.id === target ? pruneOrphans(fn(x)) : x)) };
-    });
+  const update = outing.edit;
+  /** La plongée affichée modifiée (la choisie, ou la première si elle n'est plus dans la fiche). */
+  const updateDive = (fn: (d: Dive) => Dive) => outing.editDive(diveId, fn);
 
   /** Inscrits VPDive, membres ajoutés et plongeurs hors VPDive : tout l'écran les traite pareil. */
   const guests = doc?.guests;
@@ -670,16 +316,9 @@ function OutingWorkspace({
 
   /** L'identifiant d'inscription que VPDive attend pour ses routes d'admin. */
   const socketOf = (id: string, name: string) => {
-    const socket = rosterRef.current?.find((r) => r.id === id)?.socket;
-    if (!socket) throw new Error(`Inscription de ${name} introuvable sur VPDive : rechargez la sortie.`);
+    const socket = outing.getState().roster?.find((r) => r.id === id)?.socket;
+    if (!socket) throw new Error(`Inscription de ${name} introuvable sur VPDive : rechargez la sortie.`);
     return socket;
-  };
-
-  /** Avant d'écrire dans VPDive au nom de la fiche : il faut tenir la main. */
-  const mustHoldLease = async () => {
-    const lease = await ensureLease();
-    if (lease === 'taken') throw new Error(`${takenBy()} modifie cette fiche : action annulée.`);
-    if (lease === 'failed') throw new Error('Serveur de l’appli injoignable : réessayez.');
   };
 
   /**
@@ -687,11 +326,11 @@ function OutingWorkspace({
    * assurer. Il reste affiché barré (`unregistered`) tant qu'il ne s'est pas réinscrit.
    */
   const unregister = async (person: { id: string; name: string; instructor: boolean }) => {
-    await mustHoldLease();
+    await outing.holdLease();
     await vpdive.deleteRegistration(token, socketOf(person.id, person.name));
     const fresh = await vpdive.fetchRoster(token);
     if (fresh.some((r) => r.id === person.id)) throw new Error(`VPDive n’a pas désinscrit ${person.name}.`);
-    setRoster(fresh);
+    outing.setRoster(fresh);
     // Plus décoché : s'il se réinscrit, il revient comme tout nouvel inscrit.
     update((d) => ({
       ...d,
@@ -702,12 +341,12 @@ function OutingWorkspace({
 
   /** Liste d'attente → inscrit sur VPDive (même au-delà de la jauge), puis coché « plonge ». */
   const promote = async (person: { id: string; name: string }) => {
-    await mustHoldLease();
+    await outing.holdLease();
     await vpdive.switchWaitingList(token, socketOf(person.id, person.name));
     const fresh = await vpdive.fetchRoster(token);
     const now = fresh.find((r) => r.id === person.id);
     if (!now || now.waitingList) throw new Error(`VPDive n’a pas inscrit ${person.name}.`);
-    setRoster(fresh);
+    outing.setRoster(fresh);
     update((d) => ({ ...d, settings: toggleDiving(d.settings, person.id, true) }));
   };
 
@@ -717,7 +356,7 @@ function OutingWorkspace({
    * tant qu'on ne le coche pas. Rien n'est inscrit sur VPDive.
    */
   const addMember = async (m: MemberMatch, chosen: DiveRole[]) => {
-    await mustHoldLease();
+    await outing.holdLease();
     const existing = people?.find((r) => r.uct === m.id);
     let id = existing?.id ?? addedMemberId(m.id);
     let added: AddedMember | null = null;
@@ -730,7 +369,7 @@ function OutingWorkspace({
     }
     id = added?.id ?? id;
     update((d) => {
-      const r = rosterRef.current ?? [];
+      const r = outing.getState().roster ?? [];
       const list = added ? withGuests(r, { ...d, members: [...(d.members ?? []), added] }) : withGuests(r, d);
       let roles = d.roles ?? defaultRoles(r);
       const header = { ...d.header };
@@ -747,18 +386,6 @@ function OutingWorkspace({
     });
   };
 
-  /** Reprendre la saisie trouvée sur l'appareil : il faut la main ; si la fiche a changé depuis, l'enregistrement fera un conflit à trancher. */
-  const resumeDraft = async (draft: Draft) => {
-    const lease = await ensureLease();
-    if (lease !== 'ok') return setNotice(lease === 'taken' ? `Impossible de reprendre la saisie : ${takenBy()} modifie cette fiche.` : 'Serveur de l’appli injoignable : réessayez.');
-    const r = rosterRef.current;
-    const d = r ? syncWithRoster(draft.doc, withGuests(r, draft.doc)).doc : draft.doc;
-    revRef.current = draft.baseRev;
-    setDraftOffer(null);
-    showDoc(d);
-    setSave('pending');
-    void flushRef.current();
-  };
 
   if (loadError) {
     return (
@@ -768,7 +395,7 @@ function OutingWorkspace({
           <span className="font-semibold block">Sortie indisponible</span>
           {loadError}
         </div>
-        <button type="button" onClick={load} className="inline-flex items-center gap-1 max-sm:min-h-11 font-semibold underline">
+        <button type="button" onClick={() => void outing.load()} className="inline-flex items-center gap-1 max-sm:min-h-11 font-semibold underline">
           <RefreshCw className="w-4 h-4" /> Réessayer
         </button>
       </div>
@@ -795,7 +422,7 @@ function OutingWorkspace({
             {people.length > roster.length && ` · ${people.length - roster.length} hors VPDive`}
           </p>
         </div>
-        <SaveBadge state={saveState} doc={doc} onRetry={() => void flush()} />
+        <SaveBadge state={saveState} doc={doc} onRetry={() => void outing.flush()} />
       </header>
 
       {other && (
@@ -810,12 +437,7 @@ function OutingWorkspace({
           {other.uct === session.traceability && (
             <button
               type="button"
-              onClick={() =>
-                void ensureLease(true).then((r) => {
-                  if (r === 'ok') void refresh();
-                  else setNotice('Impossible de prendre la main : réessayez.');
-                })
-              }
+              onClick={() => void outing.takeOver()}
               className="btn btn-quiet sm:h-9 text-sm"
             >
               Prendre la main ici
@@ -828,7 +450,7 @@ function OutingWorkspace({
         <div role="status" className="p-4 rounded-2xl bg-warn-soft text-warn text-base flex flex-wrap items-center gap-3 print:hidden">
           <AlertTriangle className="w-5 h-5 shrink-0" />
           <span className="flex-1 min-w-0">{notice}</span>
-          <button type="button" onClick={() => setNotice(null)} aria-label="Fermer" className="icon-btn sm:w-9 sm:h-9">
+          <button type="button" onClick={outing.dismissNotice} aria-label="Fermer" className="icon-btn sm:w-9 sm:h-9">
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -840,15 +462,12 @@ function OutingWorkspace({
           <span className="flex-1 min-w-0">
             Une saisie non enregistrée du {dateTime(draftOffer.at)} existe sur cet appareil : la reprendre, ou l’abandonner (modifier la fiche l’abandonne aussi).
           </span>
-          <button type="button" onClick={() => void resumeDraft(draftOffer)} disabled={readOnly} className="btn btn-quiet sm:h-9 text-sm border-warn/40 text-warn">
+          <button type="button" onClick={() => void outing.resumeDraft()} disabled={readOnly} className="btn btn-quiet sm:h-9 text-sm border-warn/40 text-warn">
             La reprendre
           </button>
           <button
             type="button"
-            onClick={() => {
-              clearDraft(token);
-              setDraftOffer(null);
-            }}
+            onClick={outing.dropDraft}
             className="btn btn-quiet sm:h-9 text-sm"
           >
             L’abandonner
@@ -865,20 +484,7 @@ function OutingWorkspace({
           </span>
           <button
             type="button"
-            onClick={() => {
-              setConflict(null);
-              clearDraft(token);
-              if (!conflict) {
-                setSave('saved');
-                return void load();
-              }
-              const r = rosterRef.current;
-              const v = r ? derive(conflict, r).doc : conflict;
-              revRef.current = conflict.rev ?? 0;
-              baseDocRef.current = v;
-              showDoc(v);
-              setSave('saved');
-            }}
+            onClick={() => void outing.keepTheirs()}
             className="btn btn-quiet sm:h-9 text-sm border-warn/40 text-warn"
           >
             Charger sa version
@@ -895,11 +501,7 @@ function OutingWorkspace({
                 }))
               )
                 return;
-              // Ma version, enregistrée par-dessus la sienne : on part de sa révision.
-              revRef.current = conflict?.rev ?? revRef.current;
-              setConflict(null);
-              setSave('pending');
-              void flush();
+              void outing.overwrite();
             }}
             className="btn btn-quiet sm:h-9 text-sm"
           >
@@ -916,7 +518,7 @@ function OutingWorkspace({
             {departed.waitlisted.length > 0 && `${departed.waitlisted.length > 1 ? 'Passés' : 'Passé'} en liste d’attente : ${departed.waitlisted.join(', ')}. `}
             {departed.gone.length + departed.waitlisted.length > 1 ? 'Retirés' : 'Retiré'} des palanquées, à revoir.
           </span>
-          <button type="button" onClick={() => setDeparted({ gone: [], waitlisted: [] })} aria-label="Fermer" className="icon-btn sm:w-9 sm:h-9">
+          <button type="button" onClick={outing.dismissDeparted} aria-label="Fermer" className="icon-btn sm:w-9 sm:h-9">
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -992,7 +594,7 @@ function OutingWorkspace({
             onClick={async () => {
               if (!(await confirm({ title: `Supprimer « ${dive.label} » ?`, message: 'Sa fiche de sécurité sera supprimée aussi.', confirmLabel: 'Supprimer', danger: true }))) return;
               // Relue après la question : la fiche a pu changer pendant qu'elle était ouverte.
-              const rest = (docRef.current ?? doc).dives.filter((d) => d.id !== dive.id);
+              const rest = (outing.getState().doc ?? doc).dives.filter((d) => d.id !== dive.id);
               if (!rest.length) return;
               update((d) => ({ ...d, dives: d.dives.filter((x) => x.id !== dive.id) }));
               setDiveId(rest[0]!.id);
