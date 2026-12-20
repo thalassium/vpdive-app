@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, type RefObject } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import { Line, MapControls, OrbitControls } from '@react-three/drei';
 import { BuoyTag } from './BuoyTag';
@@ -54,6 +54,18 @@ const SURFACE_MARGIN = 0.8;
  */
 export function SiteScene(props: Props) {
   const probe = useRef<HTMLDivElement>(null);
+  // La sonde de la carte (souris seulement) : la profondeur sous le pointeur, sans rendu React ; null la cache.
+  const showProbe = (at: { depth: number; x: number; y: number } | null) => {
+    const t = probe.current;
+    if (!t) return;
+    t.style.display = at ? '' : 'none';
+    if (!at) return;
+    t.textContent = `${Math.round(at.depth)} m`;
+    // Placée dans le cadre de la carte (son parent positionné), à côté du pointeur.
+    const box = t.offsetParent!.getBoundingClientRect();
+    t.style.left = `${at.x - box.left}px`;
+    t.style.top = `${at.y - box.top}px`;
+  };
   useEffect(() => void (probe.current && (probe.current.style.display = 'none')), [props.view, props.tracing]);
   return (
     <>
@@ -63,7 +75,7 @@ export function SiteScene(props: Props) {
       gl={{ antialias: true }}
       style={{ background: props.view === 'dive' ? '#0b3a52' : '#dfe9f2', touchAction: 'none' }}
     >
-      <Scene {...props} probe={probe} />
+      <Scene {...props} showProbe={showProbe} />
     </Canvas>
     {/* Sonde de la carte : suit le pointeur de la souris, posée hors de la scène. */}
     <div ref={probe} style={{ display: 'none' }} className="absolute z-10 pointer-events-none ml-3 -mt-7 whitespace-nowrap rounded-full bg-white/90 px-2 py-0.5 text-xs font-semibold tabular-nums text-ink shadow-card" />
@@ -71,7 +83,7 @@ export function SiteScene(props: Props) {
   );
 }
 
-function Scene({ data, view, route, tracing, onAddPoint, followLeg, resetKey, onCamera, pilotRef, telemetryRef, buoy, onPickBuoy, probe }: Props & { probe: RefObject<HTMLDivElement | null> }) {
+function Scene({ data, view, route, tracing, onAddPoint, followLeg, resetKey, onCamera, pilotRef, telemetryRef, buoy, onPickBuoy, showProbe }: Props & { showProbe: (at: { depth: number; x: number; y: number } | null) => void }) {
   const { terrain, meta } = data;
   const dive = view === 'dive';
   const geometry = useMemo(() => terrainGeometry(terrain), [terrain]);
@@ -165,20 +177,12 @@ function Scene({ data, view, route, tracing, onAddPoint, followLeg, resetKey, on
     // eslint-disable-next-line react-hooks/exhaustive-deps -- ground ne dépend que du relief
   }, [route, terrain]);
 
-  // Sonde de la carte (souris seulement) : la profondeur sous le pointeur, mise à jour sans rendu React.
   const onProbe = (e: ThreeEvent<PointerEvent>) => {
-    const t = probe.current;
-    if (!t || e.nativeEvent.pointerType !== 'mouse') return;
+    if (e.nativeEvent.pointerType !== 'mouse') return;
     const h = groundXZ(e.point.x, e.point.z);
-    t.style.display = h < 0 ? '' : 'none';
-    if (h >= 0) return;
-    t.textContent = `${Math.round(-h)} m`;
-    // Placée dans le cadre de la carte (son parent positionné), à côté du pointeur.
-    const box = t.offsetParent!.getBoundingClientRect();
-    t.style.left = `${e.nativeEvent.clientX - box.left}px`;
-    t.style.top = `${e.nativeEvent.clientY - box.top}px`;
+    showProbe(h < 0 ? { depth: -h, x: e.nativeEvent.clientX, y: e.nativeEvent.clientY } : null);
   };
-  const hideProbe = () => probe.current && (probe.current.style.display = 'none');
+  const hideProbe = () => showProbe(null);
 
   const extent = (meta.size - 1) * meta.spacing;
   return (
