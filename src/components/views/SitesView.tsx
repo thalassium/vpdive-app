@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Crosshair, Expand, Fish, Map as MapIcon, Navigation2, Pencil, Shrink, Trash2, Undo2, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Crosshair, Expand, Fish, Keyboard, Map as MapIcon, Navigation2, Pencil, Shrink, Trash2, Undo2, X } from 'lucide-react';
 import { DIVE_SITES, type DiveSite } from '../../data/diveSites';
 import { depthTicks, legs, profile, summary, type Pt } from '../../lib/diveRoute';
 import { Minimap } from '../sites/Minimap';
@@ -27,6 +27,17 @@ const fmtDepth = (d: number | null) => (d === null ? 'non relevé' : `${Math.rou
 const fmtDeg = (d: number) => `${String(Math.round(d) % 360).padStart(3, '0')}°`;
 
 const SITE_KEY = 'dive-site';
+
+// Bulle des touches : ordinateur seulement, et fermée pour de bon une fois la croix touchée.
+const KEYS_HELP_KEY = 'dive-keys-help-seen';
+const keysHelpSeen = () => {
+  try {
+    return localStorage.getItem(KEYS_HELP_KEY) === '1';
+  } catch {
+    return true;
+  }
+};
+const hasKeyboard = () => typeof matchMedia === 'function' && matchMedia('(hover: hover) and (pointer: fine)').matches;
 
 /** Les sites de plongée en 3D : relief, parcours tracé sur le fond, suivi segment par segment. */
 export function SitesView() {
@@ -57,6 +68,18 @@ function SiteExplorer({ site, onSite }: { site: DiveSite; onSite: (id: string) =
   const frame = useRef<HTMLDivElement>(null);
   const pilot = useRef<PilotInput>(idlePilot());
   const telemetry = useRef<Telemetry>({ x: 0, y: 0, heading: 0, depth: 0 });
+  const [keyboard] = useState(hasKeyboard);
+  const [helpSeen, setHelpSeen] = useState(keysHelpSeen);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const closeHelp = () => {
+    try {
+      localStorage.setItem(KEYS_HELP_KEY, '1');
+    } catch {
+      // Stockage refusé : la bulle reviendra à la prochaine visite, rien de plus.
+    }
+    setHelpSeen(true);
+    setHelpOpen(false);
+  };
 
   useEffect(() => {
     let alive = true;
@@ -155,6 +178,7 @@ function SiteExplorer({ site, onSite }: { site: DiveSite; onSite: (id: string) =
 
         {/* Pilotage du ROV, sous les outils (qui restent touchables). */}
         {data && view === 'dive' && !tracing && follow === null && <PilotControls pilotRef={pilot} />}
+        {data && view === 'dive' && !tracing && follow === null && keyboard && (helpOpen || !helpSeen) && <KeysHelp onClose={closeHelp} />}
 
         {/* Boussole : le nord du quadrillage ; la toucher remet le nord en haut, vue de dessus. */}
         <button
@@ -187,6 +211,11 @@ function SiteExplorer({ site, onSite }: { site: DiveSite; onSite: (id: string) =
           <ToolButton label={tracing ? 'Terminer le tracé' : 'Tracer un parcours'} active={tracing} onClick={() => (setFollow(null), setTracing((t) => !t))}>
             <Pencil className="w-5 h-5" />
           </ToolButton>
+          {keyboard && view === 'dive' && (
+            <ToolButton label="Touches du clavier" active={helpOpen || !helpSeen} onClick={() => (helpOpen || !helpSeen ? closeHelp() : setHelpOpen(true))}>
+              <Keyboard className="w-5 h-5" />
+            </ToolButton>
+          )}
         </div>
 
         {/* En traçant : annuler le dernier point, tout effacer. */}
@@ -279,6 +308,30 @@ function SiteExplorer({ site, onSite }: { site: DiveSite; onSite: (id: string) =
         </section>
       )}
     </Page>
+  );
+}
+
+const KEYS_HELP: [string, string][] = [
+  ['↑ ↓ · PgUp PgDn', 'Monter, descendre'],
+  ['Z S', 'Avancer, reculer'],
+  ['Q D · ← →', 'Pivoter'],
+];
+
+function KeysHelp({ onClose }: { onClose: () => void }) {
+  return (
+    <div className="absolute top-[4.25rem] left-[4.25rem] flex items-start gap-1 rounded-2xl bg-surface/95 shadow-card py-2 pl-3 pr-1">
+      <dl className="grid grid-cols-[auto_auto] gap-x-3 gap-y-1 py-1 text-sm">
+        {KEYS_HELP.map(([keys, what]) => (
+          <div key={keys} className="contents">
+            <dt className="font-bold text-brand whitespace-nowrap">{keys}</dt>
+            <dd className="text-ink whitespace-nowrap">{what}</dd>
+          </div>
+        ))}
+      </dl>
+      <button type="button" onClick={onClose} aria-label="Fermer" title="Fermer" className="w-8 h-8 shrink-0 inline-flex items-center justify-center rounded-full hover:bg-raised">
+        <X className="w-4 h-4" />
+      </button>
+    </div>
   );
 }
 

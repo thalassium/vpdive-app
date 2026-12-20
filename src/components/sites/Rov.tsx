@@ -25,6 +25,13 @@ const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
  */
 function stepRov(s: RovState, inp: PilotInput, dt: number, ground: (x: number, z: number) => number, lim: number) {
   if (Math.abs(inp.fwd) + Math.abs(inp.turn) + Math.abs(inp.lift) > 0.02) s.goal = null;
+  if (inp.step) {
+    const pos = s.pos.clone();
+    // Borné comme le ROV lui-même, sinon le but hors d'atteinte ne se terminerait jamais.
+    pos.y = Math.min(Math.max(pos.y + inp.step, ground(pos.x, pos.z) + BOTTOM), ROV_CEILING);
+    s.goal = { pos, heading: s.heading };
+    inp.step = 0;
+  }
   if (s.goal) {
     const k = 1 - Math.exp(-1.6 * dt);
     s.pos.lerp(s.goal.pos, k);
