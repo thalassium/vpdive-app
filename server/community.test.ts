@@ -91,7 +91,7 @@ test('adresse d’agenda : https public seulement', () => {
 });
 
 test('flux « Mes événements » : sorties, participations, événements de mes groupes', () => {
-  const { doc: g0, group } = createGroup(null, { name: 'Posidonie', description: '', section: null, themeId: 'sciences' }, ADMIN);
+  const { doc: g0, group } = createGroup(null, { name: 'Posidonie', description: '', themeId: 'sciences' }, ADMIN);
   const groups = joinGroup(g0, group.id, BOB, true);
   let { doc: events } = proposeEvent(null, fields({ title: 'Comptage', groupId: group.id }), ADMIN, true);
   events = proposeEvent(events, fields({ title: 'Apéro' }), ANNE, true).doc;

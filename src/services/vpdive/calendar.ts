@@ -215,7 +215,8 @@ async function getCalendarToken(): Promise<string> {
 export async function fetchEvents(start: string, end: string, opts: ReadOptions = {}): Promise<CalendarEvent[]> {
   const calToken = await getCalendarToken();
   const res = await request(`/calendar/events_refresh/${start}/${end}/${calToken}`, { ...opts, ttl: TTL.events });
-  const rows = list(res.data);
+  // Rien de programmé sur la période : VPDive peut ne pas envoyer de liste du tout.
+  const rows = res.data === null || res.data === undefined ? (res.success === false ? null : []) : list(res.data);
   if (!rows) {
     // Forme jamais vue : de quoi la reconnaître dans la console, et le mot de VPDive s'il en donne un.
     console.warn('Agenda VPDive illisible', start, end, { keys: Object.keys(res), data: typeof res.data, success: res.success, message: res.message });

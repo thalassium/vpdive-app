@@ -36,7 +36,6 @@ import { EventForm } from './components/agenda/EventForm';
 import { ReviewDialog } from './components/agenda/ReviewDialog';
 import { SubscribeDialog } from './components/agenda/SubscribeDialog';
 import { CLUB_PREFIX, EXTERNAL_PREFIX } from './lib/clubAgenda';
-import { GROUP_PREFIX, type ChatSummary } from './lib/vpdiveChat';
 import type { ClubEvent, ExternalEvent, WorkGroup } from './services/communityApi';
 import type { ThemeId } from './lib/themes';
 import { MemberSheetProvider } from './components/member/MemberSheetContext';
@@ -141,8 +140,6 @@ function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { ses
   /** Engagement : groupe ouvert (par son id), formulaire de groupe (null : nouveau). */
   const [groupOpen, setGroupOpen] = useState<string | null>(null);
   const [groupForm, setGroupForm] = useState<{ group: WorkGroup | null; theme?: ThemeId | null } | null>(null);
-  /** Discussion d'un groupe à ouvrir dans la Messagerie. */
-  const [chatTarget, setChatTarget] = useState<ChatSummary | null>(null);
   const [dpEvent, setDpEvent] = useState<CalendarEvent | null>(null);
   const { me, meError, fetchMe, retryMe } = useMe(handleSessionLost);
   /** Photo relue sur VPDive pour les sessions enregistrées avant que la session la garde. */
@@ -181,11 +178,6 @@ function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { ses
   const [clubSnapshot, setClubSnapshot] = useState<ClubEvent | null>(null);
   const clubEvent = clubOpen ? (club.clubEvents.find((e) => e.id === clubOpen) ?? (clubSnapshot?.id === clubOpen ? clubSnapshot : null)) : null;
   const openGroup = groupOpen ? groups.find((g) => g.id === groupOpen) ?? null : null;
-  const discuss = (section: { token: string; name: string }) => {
-    setGroupOpen(null);
-    setChatTarget({ id: `${GROUP_PREFIX}${section.token}`, kind: 'group', title: section.name, members: [{ ...meRef, picture: '' }], last: null, unread: false, updatedAt: '' });
-    goTo('messages');
-  };
   /** Sorties où le membre connecté est DP (jetons) ; null tant qu'on ne les connaît pas (ou pas membre simple). */
   const dpEvents = dp.dpEvents;
   const isDp = dp.isDp;
@@ -394,8 +386,6 @@ function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { ses
                   me={{ uct: me.uct, name: displayName, picture: picture ?? '' }}
                   onSessionLost={handleSessionLost}
                   onRead={refreshUnread}
-                  initialChat={chatTarget}
-                  onInitialOpened={() => setChatTarget(null)}
                 />
               ) : meError ? (
                 <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8 flex flex-wrap items-center gap-3 text-sm">
@@ -552,7 +542,6 @@ function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { ses
               onClose={() => setGroupOpen(null)}
               onGroups={club.setGroups}
               onEdit={() => setGroupForm({ group: openGroup })}
-              onDiscuss={discuss}
               onPropose={() => setEventForm({ event: null, day: null, groupId: openGroup.id })}
               onOpenEvent={(e) => {
                 setClubSnapshot(e);
@@ -565,7 +554,6 @@ function SignedIn({ session, onLogout, onSessionLost: handleSessionLost }: { ses
             <GroupForm
               group={groupForm.group}
               theme={groupForm.theme}
-              admin={isAdmin}
               onClose={() => setGroupForm(null)}
               onSaved={(list, id) => {
                 club.setGroups(list);

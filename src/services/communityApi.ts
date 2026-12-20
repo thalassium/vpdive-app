@@ -61,7 +61,6 @@ export interface WorkGroup {
   name: string;
   description: string;
   themeId?: ThemeId | null;
-  section: { token: string; name: string } | null;
   members: Person[];
   by: string;
   byUct?: string;
@@ -72,7 +71,6 @@ export interface GroupInput {
   name: string;
   description: string;
   themeId: ThemeId;
-  section: { token: string; name: string } | null;
 }
 
 /** Un thème : la version de son visuel (null sans visuel), le nom choisi (null : celui de l'appli). */

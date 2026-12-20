@@ -1,26 +1,20 @@
-import { useEffect, useId, useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent } from 'react';
 import { Lightbulb } from 'lucide-react';
 import { Dialog, DialogHeader } from '../Dialog';
 import { communityApi, type GroupInput, type WorkGroup } from '../../services/communityApi';
-import { messaging } from '../../services/messaging';
 import { message } from '../../lib/errors';
 import { allThemes, type ThemeId } from '../../lib/themes';
 
-/**
- * Créer ou modifier un projet : thème, nom, description. Un admin peut
- * aussi lui relier une section VPDive.
- */
+/** Créer ou modifier un projet : thème, nom, description. */
 export function GroupForm({
   group,
   theme,
-  admin,
   onClose,
   onSaved,
 }: {
   group: WorkGroup | null;
   /** Thème proposé pour un nouveau projet. */
   theme?: ThemeId | null;
-  admin: boolean;
   onClose: () => void;
   onSaved: (groups: WorkGroup[], id: string) => void;
 }) {
@@ -28,22 +22,8 @@ export function GroupForm({
   const [name, setName] = useState(group?.name ?? '');
   const [description, setDescription] = useState(group?.description ?? '');
   const [themeId, setThemeId] = useState<ThemeId | null>(group?.themeId ?? theme ?? null);
-  const [section, setSection] = useState<GroupInput['section']>(group?.section ?? null);
-  const [sections, setSections] = useState<{ token: string; name: string }[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!admin) return;
-    let live = true;
-    messaging.sections().then(
-      (s) => live && setSections(s),
-      () => live && setSections([]),
-    );
-    return () => {
-      live = false;
-    };
-  }, [admin]);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -53,7 +33,7 @@ export function GroupForm({
     }
     setBusy(true);
     setError(null);
-    const input: GroupInput = { name, description, themeId, section };
+    const input: GroupInput = { name, description, themeId };
     try {
       if (group) onSaved(await communityApi.group({ op: 'update', id: group.id, group: input }), group.id);
       else {
@@ -66,8 +46,6 @@ export function GroupForm({
     }
   };
 
-  // La section déjà reliée reste proposée même si l'admin n'en fait pas partie.
-  const options = sections && section && !sections.some((s) => s.token === section.token) ? [section, ...sections] : (sections ?? []);
   const label = 'block text-sm font-semibold text-ink mb-1.5';
 
   return (
@@ -109,28 +87,6 @@ export function GroupForm({
           </label>
           <textarea id={`${titleId}-d`} rows={4} maxLength={2000} value={description} onChange={(e) => setDescription(e.target.value)} className="field w-full h-auto py-2.5 leading-relaxed" />
         </div>
-
-        {admin && (
-          <div>
-            <label htmlFor={`${titleId}-s`} className={label}>
-              Section VPDive
-            </label>
-            <select
-              id={`${titleId}-s`}
-              value={section?.token ?? ''}
-              disabled={sections === null}
-              onChange={(e) => setSection(options.find((s) => s.token === e.target.value) ?? null)}
-              className="field w-full"
-            >
-              <option value="">{sections === null ? 'Chargement…' : 'Aucune'}</option>
-              {options.map((s) => (
-                <option key={s.token} value={s.token}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
 
         {error && (
           <p role="alert" className="p-3 rounded-xl bg-danger-soft text-danger text-sm">

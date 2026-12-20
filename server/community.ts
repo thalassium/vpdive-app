@@ -9,9 +9,6 @@
  *
  *  - Événements du club : tout membre en propose, un admin les valide (ceux d'un
  *    admin sont validés d'office). Chacun peut s'y inscrire (« je participe »).
- *  - Groupes de travail : créés par les admins, rejoints par les membres ; un
- *    groupe peut être relié à une section VPDive, dont la conversation de groupe
- *    sert à échanger (onglet Messagerie).
  *  - Agendas importés : adresses iCal (Google Agenda…) ajoutées par un admin,
  *    lues par le serveur et gardées un quart d'heure.
  *  - Flux « Mes événements » : adresse .ics personnelle et secrète, à laquelle
@@ -57,8 +54,6 @@ export interface WorkGroup {
   description: string;
   /** Thème du projet ; null pour les groupes d'avant les thèmes, à ranger par un admin. */
   themeId?: string | null;
-  /** Section VPDive dont la conversation de groupe sert au groupe. */
-  section: { token: string; name: string } | null;
   members: Person[];
   by: string;
   /** Créateur : il modifie et supprime son projet, comme les admins. */
@@ -253,14 +248,12 @@ export function visibleEvents(doc: EventsDoc | null, from: Date, to: Date, who: 
 
 // ── Groupes de travail ──────────────────────────────────────────
 
-export function groupFields(body: unknown): Pick<WorkGroup, 'name' | 'description' | 'section' | 'themeId'> {
+export function groupFields(body: unknown): Pick<WorkGroup, 'name' | 'description' | 'themeId'> {
   const b = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>;
   const name = line(b.name, 80);
   if (!name) throw new InvalidInput('Donnez un nom au projet.');
   if (!validTheme(b.themeId)) throw new InvalidInput('Choisissez un thème.');
-  const s = b.section as { token?: unknown; name?: unknown } | null | undefined;
-  const token = s && typeof s.token === 'string' && /^[\w-]{10,80}$/.test(s.token) ? s.token : '';
-  return { name, description: text(b.description, 2000), themeId: b.themeId, section: token ? { token, name: line(s?.name, 120) } : null };
+  return { name, description: text(b.description, 2000), themeId: b.themeId };
 }
 
 export function createGroup(doc: GroupsDoc | null, fields: ReturnType<typeof groupFields>, by: Person, now = new Date()): { doc: GroupsDoc; group: WorkGroup } {

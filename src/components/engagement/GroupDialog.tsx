@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from 'react';
-import { CalendarPlus, ChevronRight, MessageCircle, Pencil, Trash2, X } from 'lucide-react';
+import { CalendarPlus, ChevronRight, Pencil, Trash2, X } from 'lucide-react';
 import { Dialog, DialogHeader } from '../Dialog';
 import { Avatar } from '../Avatar';
 import { ThemeCover } from './ThemeCover';
@@ -24,7 +24,6 @@ export function GroupDialog({
   onClose,
   onGroups,
   onEdit,
-  onDiscuss,
   onPropose,
   onOpenEvent,
   onSessionLost,
@@ -38,7 +37,6 @@ export function GroupDialog({
   /** Groupes relus après un changement. */
   onGroups: (groups: WorkGroup[]) => void;
   onEdit: () => void;
-  onDiscuss: (section: { token: string; name: string }) => void;
   onPropose: () => void;
   onOpenEvent: (e: ClubEvent) => void;
   onSessionLost: (e: unknown) => boolean;
@@ -111,11 +109,6 @@ export function GroupDialog({
         {group.description && <p className="whitespace-pre-line text-ink leading-relaxed">{group.description}</p>}
 
         <div className="flex flex-wrap gap-2">
-          {group.section && (
-            <button type="button" onClick={() => group.section && onDiscuss(group.section)} className="btn btn-quiet">
-              <MessageCircle className="w-4 h-4" /> Discussion VPDive
-            </button>
-          )}
           {(member || admin) && (
             <button type="button" onClick={onPropose} className="btn btn-primary">
               <CalendarPlus className="w-4 h-4" /> Proposer une action
