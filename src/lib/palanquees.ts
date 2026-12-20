@@ -721,8 +721,8 @@ export function validate(p: Palanquee, outingMax: Depth = 60): string[] {
 
 // ── Proposition automatique ──────────────────────────────────────
 
-let seq = 0;
-const newId = () => `p${++seq}`;
+// Aléatoire : un plan régénéré après rechargement ne doit pas reprendre les fiches de l’ancien.
+const newId = () => `p${crypto.randomUUID().slice(0, 8)}`;
 
 /** Découpe une liste triée en `k` groupes de tailles équilibrées, en gardant l'ordre. */
 function balancedChunks<T>(items: T[], k: number): T[][] {

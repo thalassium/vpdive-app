@@ -745,3 +745,14 @@ test('encadrant avec des autonomes : encadrée si un plongeur n’est pas PA ou 
   // Une formation n'est jamais concernée.
   assert.equal(plungesAutonomous({ ...mixed, kind: 'teaching', members: [n2] }), false);
 });
+
+test('plan régénéré après un rechargement : aucune palanquée ne reprend l’identifiant (ni la fiche) d’avant', async () => {
+  // Deux copies du module = deux chargements de page.
+  const page = (n: number) => import(`./palanquees.ts?page=${n}`) as Promise<typeof import('./palanquees')>;
+  const [before, after] = [await page(1), await page(2)];
+  const divers = [diver('G', 'N4'), diver('A', 'N2'), diver('B', 'N2'), diver('C', 'N3'), diver('D', 'N3')];
+  const old = new Set(before.proposePalanquees(divers).palanquees.map((p) => p.id));
+  const fresh = after.proposePalanquees(divers).palanquees.map((p) => p.id);
+  assert.ok(fresh.length > 0);
+  assert.deepEqual(fresh.filter((id) => old.has(id)), []);
+});
