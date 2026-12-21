@@ -487,7 +487,7 @@ test('conservation : sorties 2 ans, exports FFESSM et rapprochements ~13 mois, r
   assert.equal(days('club:12:ffessm'), 395);
   assert.equal(days('club:12:ffessm-brevets'), 395);
   await handleWith(req('POST', 'action=member_links', JSON.stringify({ key: 'lic:A-1', uct: OTHER })), d);
-  assert.equal(days('club:12:member-links'), 395);
+  assert.equal(days('club:12:member-links'), null, 'rapprochements choisis : gardés d’une saison à l’autre (ADR 0001)');
   await handleWith(req('POST', 'action=role', JSON.stringify({ uct: OTHER, admin: true })), d);
   await handleWith(req('POST', 'action=brevet_map', JSON.stringify({ brevet: 'N2', levels: ['Niveau 2'] })), d);
   assert.equal(days('club:12:roles'), null, 'rôles : pas d’expiration');

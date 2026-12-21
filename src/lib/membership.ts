@@ -715,9 +715,7 @@ export function licenceView(p: Person, r: VpRecord | null, season: number): Item
   if (!r) return { helloasso, ffessm, vpdive: { mark: 'na', text: 'fiche à trouver' } };
   const expected = paid || row;
   const end = licenceEnd(season);
-  const ffessmOnes = r.licences.filter(isFfessmLicence);
-  // Sans ligne FFESSM, on ne connaît pas le numéro attendu : la licence FFESSM la plus récente de la fiche.
-  const same = row ? latestLicence(ffessmOnes.filter((l) => flatLicence(l.number) === flatLicence(row.licence))) : latestLicence(ffessmOnes);
+  const { all: ffessmOnes, same } = ficheLicence(r, row?.licence);
   let vpdive: Cell;
   if (same && same.expires >= end) vpdive = { mark: expected ? 'ok' : 'diff', text: `jusqu’au ${frDate(same.expires)}` };
   else if (same) {
@@ -727,6 +725,17 @@ export function licenceView(p: Person, r: VpRecord | null, season: number): Item
   } else if (ffessmOnes.length) vpdive = { mark: 'diff', text: `autre n° ${latestLicence(ffessmOnes)!.number}` };
   else vpdive = expected ? { mark: 'missing', text: 'absente' } : NA;
   return { helloasso, ffessm, vpdive };
+}
+
+/**
+ * Les licences FFESSM de la fiche, et celle au numéro attendu (le même numéro
+ * saisi deux fois : celle qui finit le plus tard). Sans numéro attendu (pas de
+ * ligne FFESSM), la plus récente. `other` : la fiche n'a qu'un autre numéro.
+ */
+function ficheLicence(r: VpRecord, number?: string) {
+  const all = r.licences.filter(isFfessmLicence);
+  const same = number ? latestLicence(all.filter((l) => flatLicence(l.number) === flatLicence(number))) : latestLicence(all);
+  return { all, same, other: !!number && !same && all.length > 0 };
 }
 
 /** De plusieurs licences (le même numéro saisi deux fois…), celle qui finit le plus tard ; une sans date en dernier recours. */
@@ -767,6 +776,8 @@ export function brevetsView(p: Person, r: VpRecord | null, brevets: Record<strin
 
 /** Assurance de la liste FFESSM dans VPDive (« Assurance Loisir 2 », « … Piscine ») ; une autre (DAN…) n'est jamais remplacée. */
 export const isFfessmInsurance = (label: string) => /loisir|piscine/i.test(label);
+/** L'appli peut écrire l'assurance de la fiche : vide, ou de la liste FFESSM (une autre, DAN…, notée « Autre », reste). */
+const replaceableInsurance = (r: Pick<VpRecord, 'insurance'>) => !r.insurance || isFfessmInsurance(r.insurance);
 
 /**
  * Le libellé VPDive de l'assurance à porter sur la fiche : celle prise à la
@@ -876,9 +887,7 @@ export function quickFixes(p: Person, match: Match, r: VpRecord | null, season: 
     out.push({ kind: 'season', before: had ? `saisons ${had}` : 'aucune saison', after: `+ ${label}${p.ha.bonus ? ' (payée en août)' : ''}` });
   }
   if (p.ffessm) {
-    const ffessmOnes = r.licences.filter(isFfessmLicence);
-    // Le même numéro saisi deux fois : celle qui finit le plus tard.
-    const same = latestLicence(ffessmOnes.filter((l) => flatLicence(l.number) === flatLicence(p.ffessm!.licence)));
+    const { all: ffessmOnes, same } = ficheLicence(r, p.ffessm.licence);
     if (same && (!same.expires || same.expires < licenceEnd(season))) {
       out.push({
         kind: 'licence',
@@ -892,10 +901,8 @@ export function quickFixes(p: Person, match: Match, r: VpRecord | null, season: 
   }
   // Prise à la FFESSM, sinon payée sur HelloAsso (formule lue sûrement).
   const wanted = insuranceWanted(p);
-  // Une autre assurance (DAN…) notée dans VPDive (« Autre ») reste : on ne remplace que vide ou FFESSM.
-  const replaceable = !r.insurance || isFfessmInsurance(r.insurance);
   const year = insuranceYearFor(season);
-  if (wanted && replaceable && (r.insurance !== wanted || r.insuranceYear !== year)) {
+  if (wanted && replaceableInsurance(r) && (r.insurance !== wanted || r.insuranceYear !== year)) {
     out.push({ kind: 'insurance', before: r.insurance ? `${r.insurance}${r.insuranceYear ? ` (${insuranceSeason(r.insuranceYear)})` : ''}` : 'aucune', after: `${wanted} (${insuranceSeason(year)})`, insurance: wanted, insuranceYear: year });
   }
   if (lacking.length) out.push({ kind: 'brevets', before: r.levels.length ? `${r.levels.length} niveau${r.levels.length > 1 ? 'x' : ''}` : 'aucun niveau', after: `+ ${lacking.join(', ')}`, brevets: lacking });
@@ -922,15 +929,14 @@ export function arbitrageCases(p: Person, match: Match, r: VpRecord | null, v: P
   if (!r) return out;
   if (!r.member && p.ha?.adhesion) out.push({ kind: 'guest', text: 'Statut Invité dans VPDive : à passer en Membre.' });
   // Seulement face à une ligne FFESSM : sans elle, on ne sait pas quel numéro attendre.
-  if (p.ffessm && v.licence.vpdive.mark === 'diff' && v.licence.vpdive.text.startsWith('autre n°')) {
-    out.push({ kind: 'licence-other', text: `La fiche VPDive porte une autre licence FFESSM (${v.licence.vpdive.text.replace('autre n° ', '')}) que celle de la FFESSM (${p.ffessm?.licence ?? '?'}).` });
-  }
+  const lic = ficheLicence(r, p.ffessm?.licence);
+  if (lic.other) out.push({ kind: 'licence-other', text: `La fiche VPDive porte une autre licence FFESSM (${latestLicence(lic.all)!.number}) que celle de la FFESSM (${p.ffessm!.licence}).` });
   if (v.adhesion.vpdive.mark === 'diff' && r.member) out.push({ kind: 'season-unpaid', text: 'Saison présente dans VPDive sans adhésion HelloAsso.' });
   // Assurance payée sur HelloAsso : VPDive doit en avoir une FFESSM pour la saison. Sinon, correction rapide si
   // elle est sûre (libellé connu, fiche sans autre assurance) ; à défaut, ici.
   const year = insuranceYearFor(season);
   const covered = isFfessmInsurance(r.insurance) && r.insuranceYear === year;
-  const fixable = match.status === 'sure' && !!insuranceWanted(p) && (!r.insurance || isFfessmInsurance(r.insurance));
+  const fixable = match.status === 'sure' && !!insuranceWanted(p) && replaceableInsurance(r);
   if (p.ha?.insurance && !covered && !fixable) {
     const why = !r.insurance ? 'aucune assurance sur la fiche' : !isFfessmInsurance(r.insurance) ? `la fiche a ${r.insurance}, que l’appli ne remplace pas` : `la fiche a ${r.insurance} d’une autre saison`;
     const fed = p.ffessm && p.ffessm.insurance === 'Aucune' ? ' Pas prise à la FFESSM non plus : à prendre sur Mon Club.' : '';

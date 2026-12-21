@@ -72,7 +72,7 @@
  *   club:<id>:docs-ignored           suivi des documents
  *   club:<id>:ffessm                 export FFESSM des licences déposé (gestion des adhésions) [13 mois]
  *   club:<id>:ffessm-brevets         export FFESSM des brevets déposé [13 mois]
- *   club:<id>:member-links           rapprochements choisis à la main [13 mois après le dernier choix]
+ *   club:<id>:member-links           rapprochements choisis à la main (« pas dans VPDive » ne vaut qu'une saison)
  *   club:<id>:arbitrage-checks       cas d'arbitrage vérifiés (qui, quand, commentaire)
  *   club:<id>:member-writes-log      journal des écritures de fiches VPDive : liste Redis, la plus récente
  *                                    en tête, les 300 dernières [chaque entrée 1 an]
@@ -216,12 +216,11 @@ const DAY_MS = DAY_S * 1000;
 /**
  * Durées de conservation par clé, appliquées à chaque écriture qui n'en fixe
  * pas elle-même (l'expiration repart de zéro à chaque enregistrement). Les
- * rôles et la correspondance des brevets n'en ont pas.
+ * rôles, la correspondance des brevets et les rapprochements choisis n'en ont pas.
  */
 export const RETENTION: [RegExp, number][] = [
   [/^club:[^:]+:outing:[^:]+$/, 730 * DAY_S], // fiches de sortie : 2 ans
   [/^club:[^:]+:ffessm(-brevets)?$/, 395 * DAY_S], // exports FFESSM : remplacés à chaque saison, ~13 mois
-  [/^club:[^:]+:member-links$/, 395 * DAY_S], // rapprochements : refaits à chaque saison, ~13 mois
   [/^club:[^:]+:fiche:[^:]+$/, 1095 * DAY_S], // fiches de suivi de formation : 3 ans
   [/^club:[^:]+:read:[^:]+$/, 395 * DAY_S], // marques de lecture des groupes : ~13 mois après la dernière lecture
   [/^club:[^:]+:push:[^:]+$/, 395 * DAY_S], // appareils abonnés aux notifications : ~13 mois après le dernier changement
