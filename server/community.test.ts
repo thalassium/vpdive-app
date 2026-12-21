@@ -172,6 +172,12 @@ test('lecture iCal : fuseau, répétition, exception, journée entière, texte �
   );
 });
 
+test('lecture iCal : un événement quotidien commencé il y a des années apparaît encore', () => {
+  const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VEVENT', 'UID:piscine', 'DTSTART:20190107T180000Z', 'DTEND:20190107T190000Z', 'RRULE:FREQ=DAILY', 'SUMMARY:Piscine', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+  const events = parseIcs(ics, new Date('2026-12-01T00:00:00Z'), new Date('2026-12-08T00:00:00Z'));
+  assert.deepEqual(events.map((e) => e.start), ['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06', '2026-12-07'].map((d) => `${d}T18:00:00.000Z`));
+});
+
 test('projets : thème obligatoire, droits du créateur', () => {
   assert.throws(() => groupFields({ name: 'Sans thème' }), InvalidInput);
   assert.throws(() => groupFields({ name: 'Inconnu', themeId: 'peche' }), InvalidInput);

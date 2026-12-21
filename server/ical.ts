@@ -23,6 +23,8 @@ export interface IcsEvent {
 }
 
 const MAX_OCCURRENCES = 2000;
+// Garde-fou de déroulement : une répétition quotidienne commencée il y a cinquante ans y tient.
+const MAX_STEPS = 20_000;
 const MAX_TEXT = 2000;
 
 const clip = (s: unknown, max = MAX_TEXT) => (typeof s === 'string' ? s.trim().slice(0, max) : '');
@@ -120,7 +122,8 @@ export function parseIcs(text: string, from: Date, to: Date, max = 1500): IcsEve
       continue;
     }
     const it = ev.iterator();
-    for (let i = 0; i < MAX_OCCURRENCES && out.length < max; i++) {
+    const first = out.length;
+    for (let i = 0; i < MAX_STEPS && out.length - first < MAX_OCCURRENCES && out.length < max; i++) {
       const next = it.next();
       if (!next) break;
       if (next.toJSDate().getTime() >= hi) break;
