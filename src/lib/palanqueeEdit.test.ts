@@ -385,3 +385,15 @@ test('nouvelle palanquée composée d’un coup : encadrant et plongeurs pris o�
   assert.equal(first.palanquees[0]!.kind, 'autonomous');
   assert.deepEqual(first.unassigned.map((u) => u.diver.id).sort(), ['1', '2', '3']);
 });
+
+test('une prépa VPDive ne compte que pour le niveau visé, jamais comme un brevet d’encadrant', () => {
+  const [gp, n2] = rosterToDivers([
+    { ...entry('a', 'PREPA Gp', ['Niveau 3']), training: ['Prépa GP'] },
+    { ...entry('b', 'FORM Deux', ['Niveau 1']), training: ['FORMATION N2'] },
+  ]);
+  assert.equal(gp!.guide, null);
+  assert.equal(gp!.teach, 0);
+  assert.equal(gp!.pe, 60);
+  assert.equal(gp!.training, 0);
+  assert.equal(n2!.training, 2);
+});

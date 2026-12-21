@@ -103,7 +103,9 @@ export function rosterToDivers(roster: RosterEntry[], settings: DiverSettings = 
     const instructor = isInstructor(aptitudesFromLabels(base));
     const choice = instructor ? NO_TRAINING : settings.training?.[r.id];
     const fn = choice === NO_TRAINING ? undefined : choice;
-    const labels = [...base, ...(fn ? [fn] : choice === NO_TRAINING ? [] : r.training)];
+    // D'une prépa, seul le niveau visé compte : son nom (« Prépa GP »…) n'est pas un brevet.
+    const prepa = choice === NO_TRAINING ? 0 : aptitudesFromLabels(r.training).training;
+    const labels = [...base, ...(fn ? [fn] : prepa ? [`FN${prepa}`] : [])];
     return {
       id: r.id,
       name: r.name,
