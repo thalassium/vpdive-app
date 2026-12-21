@@ -479,7 +479,7 @@ export function MessagesView({
           {/* Conversation ouverte */}
           <section aria-label="Conversation" className={`flex-1 min-w-0 md:min-h-0 ${open && !composing ? '' : 'hidden md:block'}`}>
             {!open || !current ? null : (
-              <div className="flex flex-col min-h-[calc(100dvh-9.5rem-env(safe-area-inset-bottom))] sm:min-h-[calc(100dvh-9rem)] md:min-h-0 md:h-full">
+              <div className="flex flex-col min-h-[calc(100dvh-4.625rem-var(--tab-bar)-env(safe-area-inset-bottom))] sm:min-h-[calc(100dvh-9rem)] md:min-h-0 md:h-full">
                 <div className="flex items-center gap-2.5 pb-3 md:py-3 md:px-5 border-b border-line">
                   <button type="button" onClick={backToList} className="icon-btn md:hidden -ml-2" aria-label="Retour aux conversations">
                     <ArrowLeft className="w-5 h-5" />
@@ -570,7 +570,7 @@ export function MessagesView({
 
                 {thread && !thread.canRespond && <p className="py-3 md:px-5 text-sm text-muted border-t border-line">Conversation fermée sur VPDive.</p>}
                 {thread && thread.canRespond && (
-                  <form onSubmit={send} className="sticky bottom-[calc(4.875rem_+_env(safe-area-inset-bottom))] sm:bottom-0 md:static z-10 bg-sheet -mx-4 px-4 sm:mx-0 sm:px-0 md:px-5 py-3">
+                  <form onSubmit={send} className="sticky bottom-[calc(var(--tab-bar)_+_env(safe-area-inset-bottom))] sm:bottom-0 md:static z-10 bg-sheet -mx-4 px-4 sm:mx-0 sm:px-0 md:px-5 py-3">
                     <div className="flex items-end gap-1.5 rounded-xl border border-field-border bg-field pl-3 pr-1.5 py-1.5 focus-within:border-brand focus-within:ring-4 focus-within:ring-focus">
                       <label htmlFor="message-draft" className="sr-only">
                         Votre message
@@ -896,7 +896,7 @@ function NewChat({
       </div>
 
       {selected.length > 0 && (
-        <div className="sticky bottom-[calc(4.875rem_+_env(safe-area-inset-bottom))] sm:bottom-0 z-10 bg-sheet border-t border-line -mx-4 px-4 sm:mx-0 sm:px-0 py-3 mt-4 space-y-3">
+        <div className="sticky bottom-[calc(var(--tab-bar)_+_env(safe-area-inset-bottom))] sm:bottom-0 z-10 bg-sheet border-t border-line -mx-4 px-4 sm:mx-0 sm:px-0 py-3 mt-4 space-y-3">
           {createError && (
             <div className="flex flex-wrap items-center gap-3">
               <p className="text-sm text-danger flex-1 min-w-0">{createError}</p>
@@ -971,7 +971,7 @@ function NewGroup({ me, onCancel, onCreated }: { me: Me; onCancel: () => void; o
       )}
       <MemberSearch excludedLabel="déjà dans le groupe" exclude={[me.uct, ...members.map((m) => m.uct)]} onPick={(m) => setMembers((list) => [...list, { uct: m.id, name: m.name }])} />
 
-      <div className="sticky bottom-[calc(4.875rem_+_env(safe-area-inset-bottom))] sm:bottom-0 z-10 bg-sheet border-t border-line -mx-4 px-4 sm:mx-0 sm:px-0 py-3 mt-4 space-y-3">
+      <div className="sticky bottom-[calc(var(--tab-bar)_+_env(safe-area-inset-bottom))] sm:bottom-0 z-10 bg-sheet border-t border-line -mx-4 px-4 sm:mx-0 sm:px-0 py-3 mt-4 space-y-3">
         {error && (
           <p role="alert" className="text-sm text-danger">
             {error}

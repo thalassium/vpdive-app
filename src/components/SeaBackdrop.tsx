@@ -13,7 +13,7 @@ export function SeaBackdrop() {
       {BEAMS.map((b, i) => (
         <span
           key={i}
-          className="absolute -top-[20vh] h-[140vh] origin-top bg-[linear-gradient(to_bottom,rgb(255_255_255/0.06),rgb(255_255_255/0.02)_70%,transparent)] blur-[6px]"
+          className="absolute -top-[20vh] h-[140vh] origin-top bg-[linear-gradient(to_bottom,var(--beam),var(--beam-fade)_70%,transparent)] blur-[6px]"
           style={{ left: b.left, width: b.width, transform: `rotate(${b.angle}deg)` }}
         />
       ))}

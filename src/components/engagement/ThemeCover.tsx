@@ -45,7 +45,7 @@ export function ThemeCover({
   const t = themeOf(theme);
   const Icon = t.icon;
   return (
-    <div className={`overflow-hidden ${className}`} style={{ background: `radial-gradient(130% 100% at 15% 0%, ${t.color}e6, ${t.color}59 60%, transparent), rgb(255 255 255 / 0.12)` }}>
+    <div className={`overflow-hidden ${className}`} style={{ background: `radial-gradient(130% 100% at 15% 0%, ${t.color}e6, ${t.color}59 60%, transparent), var(--surface)` }}>
       {url ? <img src={url} alt="" className="absolute inset-0 w-full h-full object-cover" /> : <Icon aria-hidden className={`absolute text-white/75 ${iconClass}`} strokeWidth={1.75} />}
     </div>
   );

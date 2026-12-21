@@ -22,6 +22,7 @@
  * teinte : les écrans ne connaissent pas la charte.
  *
  *   water-top / -mid / -deep           le dégradé du fond, de haut en bas
+ *   beam / beam-fade                   les faisceaux de lumière du fond, haut et bas
  *   canvas                             couleur pleine de repli du fond (marine)
  *   surface / raised / tint            verre : carte, zone discrète, sélection
  *   sheet                              fond opaque de ce qui flotte (fenêtre, feuille, menu)
@@ -29,26 +30,33 @@
  *   ink / muted / line                 texte, texte secondaire, filets
  *   brand                              texte d'accent (titres, heures, codes) : blanc
  *   fill / on-fill                     action principale en APLAT : rose, texte marine
- *   band / on-band                     le pied de page et la barre de navigation : verre marine
+ *   bar / on-bar                       l'en-tête : opaque, couleur du haut de l'eau
+ *   band / on-band                     la barre d'onglets flottante (téléphone) : marine translucide
  *   scrim                              voile sombre derrière les fenêtres
  *   focus                              anneau de focus des champs : blanc
  *   accent / on-accent                 onglet, filtre choisi et titre de section : verre clair, texte blanc
  *   accent-soft                        survol d'un onglet, ligne choisie d'une liste
  *   ok / warn / danger                inscrit, alerte (peu de places, vent), erreur : en texte, filet,
  *                                      jauge et teinte douce (-soft)
+ *   gauge-mid / gauge-high             jauge de places de l'agenda (décorative)
+ *   wind-strong / -fresh / -calm       force du vent en météo (décorative, paliers dans lib/marine.ts)
+ *   deep                               fond de la scène 3D des sites
+ *   chart / bubble / swell             séries secondaires des graphiques de statistiques
+ *   sea-*                              coupe de mer des statistiques, par profondeur
  *   pink / green (@theme)              couleurs du site du club, pour les illustrations
  *   gorgon (@theme)                    turquoise de la gorgone (icône Environnement)
  *   captain (@theme)                   galon doré des menus réservés, éclairci pour l'eau
  *
  * Contrastes : src/palette.test.ts lit ce bloc et compose chaque couleur
- * translucide sur water-top, le point le plus clair du fond (pire cas pour du
- * texte blanc). Il exige 4,5:1 pour ink et muted sur canvas, surface, raised,
- * tint et sheet, ok / warn / danger sur surface et raised, on-fill sur fill,
- * on-accent sur accent, brand sur surface ; 3:1 pour field-border et focus.
+ * translucide sur le point le plus clair du fond, water-top sous un faisceau
+ * (beam) : pire cas pour du texte blanc. Il exige 4,5:1 pour ink et muted sur
+ * canvas, surface, raised, tint et sheet, ok / warn / danger sur surface et
+ * raised, on-fill sur fill, on-accent sur accent, brand sur surface, on-bar sur
+ * bar, on-band sur band ; 3:1 pour field-border et focus.
  * Le haut du dégradé (#06416f) est plus foncé que celui de la maquette (#0b5f8a) :
  * c'est ce qui laisse aux états des teintes franches (vert d'eau, ambre, corail)
- * à 4,5:1 sur le verre — danger sur surface est le plus juste (≈ 4,7:1), muted
- * (80 % de blanc) sur tint ensuite (≈ 4,8:1). Les teintes de la maquette
+ * à 4,5:1 sur le verre. Les plus justes : muted (85 % de blanc) sur tint
+ * (≈ 4,53:1), danger sur surface (≈ 4,55:1), warn sur surface (≈ 4,58:1). Les teintes de la maquette
  * (#7ee0c8, #ffc46b, #ff9a8a) restent celles des jauges et des barres de vent.
  *
  * Police : Jost (proche de la Gill Sans Nova du site), Jost 300 en capitales
@@ -102,6 +110,9 @@
   --water-top: #06416f;
   --water-mid: #04326a;
   --water-deep: #012362;
+  /* Faisceaux de lumière du fond (SeaBackdrop) : blanc 6 % en haut, 2 % en bas. */
+  --beam: rgb(255 255 255 / 0.06);
+  --beam-fade: rgb(255 255 255 / 0.02);
   --canvas: #012362;
   --surface: rgb(255 255 255 / 0.12);
   --raised: rgb(255 255 255 / 0.08);
@@ -111,12 +122,14 @@
   --field-border: rgb(255 255 255 / 0.62);
   --line: rgb(255 255 255 / 0.22);
   --ink: #ffffff;
-  --muted: rgb(255 255 255 / 0.8);
+  --muted: rgb(255 255 255 / 0.85);
   --brand: #ffffff;
   --fill: #f393a8;
   --fill-hover: #f7adbd;
   --on-fill: #012362;
-  --band: rgb(1 35 98 / 0.55);
+  --bar: #06416f;
+  --on-bar: #ffffff;
+  --band: rgb(1 35 98 / 0.8);
   --on-band: #ffffff;
   --scrim: rgb(0 14 40 / 0.6);
   --focus: rgb(255 255 255 / 0.6);
@@ -127,7 +140,7 @@
   --ok-soft: rgb(126 224 200 / 0.16);
   --warn: #ffd27f;
   --warn-soft: rgb(255 196 107 / 0.16);
-  --danger: #ffbcb1;
+  --danger: #ffcdb8;
   --danger-soft: rgb(255 154 138 / 0.18);
   /* Jauge de places de l'agenda et force du vent (décoratives, les chiffres sont en warn / danger) : les teintes de la maquette. */
   --gauge-mid: #ffc46b;
@@ -140,17 +153,17 @@
   --deep: #012362;
   --chart: rgb(255 255 255 / 0.4);
   --bubble: rgb(255 255 255 / 0.6);
-  --coast-far: rgb(255 255 255 / 0.1);
-  --coast-near: rgb(255 255 255 / 0.16);
   --swell: rgb(255 255 255 / 0.22);
   /* Coupe de mer des statistiques : l'eau fonce avec la profondeur (6, 12, 20, 40, 60 m). */
-  --sea-top: #2a86b4;
-  --sea-bottom: #0b3f74;
   --sea-6: #9bd6ea;
   --sea-12: #66bde0;
   --sea-20: #3b97cd;
   --sea-40: #1f68a7;
   --sea-60: #0d3b78;
+  /* Barre d'onglets flottante (téléphone) : sa hauteur, son écart au bord, et la place qu'elle prend en bas d'écran (hors encoche). */
+  --tab-bar-h: 4.25rem;
+  --tab-bar-gap: 10px;
+  --tab-bar: calc(var(--tab-bar-h) + var(--tab-bar-gap));
 }
 
 
@@ -201,6 +214,8 @@
   --color-fill: var(--fill);
   --color-fill-hover: var(--fill-hover);
   --color-on-fill: var(--on-fill);
+  --color-bar: var(--bar);
+  --color-on-bar: var(--on-bar);
   --color-band: var(--band);
   --color-on-band: var(--on-band);
   --color-scrim: var(--scrim);
@@ -295,6 +310,11 @@
   /* Encoche de profondeur fixe (0,55 em), et autant de réserve à droite : le texte n'est jamais entamé, quelle que soit la largeur. */
   clip-path: polygon(0 0, 100% 0, calc(100% - 0.55em) 50%, 100% 100%, 0 100%);
   padding-right: 1em;
+}
+
+/* Point rose de 5 px : ce qui est choisi (onglet de la barre du bas, créneau météo). */
+@utility active-dot {
+  @apply w-[5px] h-[5px] rounded-full bg-fill;
 }
 
 @utility card {
@@ -488,8 +508,16 @@
     --ok-soft: #e0f3ef;
     --warn: #9a4800;
     --warn-soft: #fbf0e6;
-    --danger: #b3261e;
+    --danger: #ffcdb8;
     --danger-soft: #fcebea;
+    --fill: #012362;
+    --fill-hover: #012362;
+    --on-fill: #ffffff;
+    --bar: #ffffff;
+    --on-bar: #000000;
+    --band: #ffffff;
+    --on-band: #000000;
+    --scrim: transparent;
   }
   body {
     background: #ffffff;

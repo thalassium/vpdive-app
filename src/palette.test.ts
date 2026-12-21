@@ -49,14 +49,16 @@ function ratio(a: Rgba, b: Rgba): number {
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 }
 
-// Pire cas pour du texte clair : le haut du dégradé d'eau, le point le plus clair du fond.
-const water = token('water-top');
+// Pire cas pour du texte clair : le haut du dégradé d'eau sous un faisceau de lumière,
+// le point le plus clair du fond.
+const lightest = over(token('beam'), token('water-top'));
 
-// Fond d'un rôle tel qu'il se voit : translucide, il est composé sur l'eau ; opaque, il la cache.
-const ground = (name: string) => (name === 'canvas' ? water : over(token(name), water));
+// Fond d'un rôle tel qu'il se voit, composé sur le point le plus clair. canvas est le fond
+// de page : peint en dégradé, sa valeur pleine n'est qu'un repli, on prend donc l'eau elle-même.
+const composited = (name: string) => (name === 'canvas' ? lightest : over(token(name), lightest));
 
 function assertContrast(fg: string, bg: string, min: number) {
-  const back = ground(bg);
+  const back = composited(bg);
   const got = ratio(over(token(fg), back), back);
   assert.ok(got >= min, `${fg} sur ${bg} : ${got.toFixed(2)}:1, il faut ${min}:1`);
 }
@@ -67,6 +69,8 @@ const text: [string, string][] = [
   ['on-fill', 'fill'],
   ['on-accent', 'accent'],
   ['brand', 'surface'],
+  ['on-bar', 'bar'],
+  ['on-band', 'band'],
   ['ink', 'sheet'],
   ['muted', 'sheet'],
 ];
