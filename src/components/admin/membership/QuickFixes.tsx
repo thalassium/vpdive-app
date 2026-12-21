@@ -148,7 +148,7 @@ export function QuickFixes(props: StepProps) {
           );
         })
       )}
-      <div className="sticky -bottom-4 z-10 -mx-3 sm:-mx-5 px-3 sm:px-5 py-3 bg-surface border-t border-line flex flex-wrap items-center gap-3">
+      <div className="sticky -bottom-4 z-10 -mx-3 sm:-mx-5 px-3 sm:px-5 py-3 bg-sheet border-t border-line flex flex-wrap items-center gap-3">
         {writing ? (
           <>
             <Spinner className="text-brand" />

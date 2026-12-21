@@ -83,7 +83,7 @@ export function Diagnostic(props: StepProps) {
             <div className="lg:rounded-2xl lg:border lg:border-line lg:bg-surface">
               {/* -top-4 : la zone qui défile a 1 rem de marge interne, la barre doit coller à son bord.
                   Titres de colonne en bandeau marine (comme un titre de section), texte blanc en gras. */}
-              <div className={`hidden lg:grid ${GRID} gap-4 px-4 py-2.5 bg-accent text-on-accent lg:rounded-t-2xl sticky -top-4 z-10`}>
+              <div className={`hidden lg:grid ${GRID} gap-4 px-4 py-2.5 bg-sheet text-on-accent lg:rounded-t-2xl sticky -top-4 z-10`}>
                 {['Personne', 'Fiche VPDive', 'Licence FFESSM', `Adhésion ${seasonLabel(season)}`, 'Brevets'].map((h) => (
                   <span key={h} className="text-sm font-bold">
                     {h}

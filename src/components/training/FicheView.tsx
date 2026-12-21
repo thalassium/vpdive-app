@@ -306,7 +306,7 @@ function Grid({ model, sessions }: { model: FicheModel; sessions: FicheSession[]
       <table className="w-full text-sm border-collapse">
         <thead>
           <tr>
-            <th scope="col" className="sticky left-0 z-10 bg-surface text-left px-3 py-2 label w-[46vw] sm:w-auto min-w-[10rem]">
+            <th scope="col" className="sticky left-0 z-10 bg-sheet text-left px-3 py-2 label w-[46vw] sm:w-auto min-w-[10rem]">
               Séance
             </th>
             {sessions.map((s, i) => (
@@ -333,7 +333,7 @@ function Grid({ model, sessions }: { model: FicheModel; sessions: FicheSession[]
               </tr>
               {sec.items.map((c) => (
                 <tr key={c.id} className="border-t border-line">
-                  <th scope="row" className="sticky left-0 z-10 bg-surface text-left font-normal text-ink px-3 py-1.5 w-[46vw] sm:w-auto min-w-[10rem]">
+                  <th scope="row" className="sticky left-0 z-10 bg-sheet text-left font-normal text-ink px-3 py-1.5 w-[46vw] sm:w-auto min-w-[10rem]">
                     {c.label}
                   </th>
                   {sessions.map((s) => (

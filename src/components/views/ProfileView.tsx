@@ -355,7 +355,7 @@ function PushRow() {
           onClick={() => void toggle()}
           className="max-sm:min-h-11 max-sm:min-w-11 inline-flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          <span className={`w-9 h-5 rounded-full relative transition-colors ${checked ? 'bg-fill ring-1 ring-brand' : 'bg-field-border'}`} aria-hidden>
+          <span className={`w-9 h-5 rounded-full relative transition-colors ${checked ? 'bg-fill ring-1 ring-brand' : 'bg-raised ring-1 ring-field-border'}`} aria-hidden>
             <span className={`absolute top-0.5 w-4 h-4 rounded-full bg-white shadow-sm transition-all ${checked ? 'left-[1.125rem]' : 'left-0.5'}`} />
           </span>
         </button>

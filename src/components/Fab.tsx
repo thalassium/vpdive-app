@@ -15,7 +15,7 @@ export function Fab({ label, onClick, children }: { label: string; onClick: () =
         onClick={onClick}
         aria-label={label}
         title={label}
-        className="sm:hidden fixed z-20 right-4 bottom-[calc(4.25rem+env(safe-area-inset-bottom)+1rem)] w-14 h-14 rounded-full bg-fill text-on-fill shadow-lift inline-flex items-center justify-center hover:bg-fill-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+        className="sm:hidden fixed z-20 right-4 bottom-[calc(4.25rem+10px+env(safe-area-inset-bottom)+1rem)] w-14 h-14 rounded-full bg-fill text-on-fill shadow-lift inline-flex items-center justify-center hover:bg-fill-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
       >
         {children}
       </button>

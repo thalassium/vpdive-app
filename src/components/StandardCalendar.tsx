@@ -349,7 +349,7 @@ export function StandardCalendar({ month, onMonthChange, events, isLoading, erro
                     key={day.date}
                     className={`relative min-h-[60px] sm:min-h-[132px] p-1.5 sm:p-2 flex flex-col border-line ${i % 7 !== 6 ? 'border-r' : ''} ${
                       i < days.length - 7 ? 'border-b' : ''
-                    } ${!day.inMonth ? 'bg-canvas/70' : day.weekend ? 'bg-raised/60' : ''} ${isSelected ? 'max-sm:bg-tint' : ''}`}
+                    } ${!day.inMonth ? 'bg-canvas/25' : day.weekend ? 'bg-raised/60' : ''} ${isSelected ? 'max-sm:bg-tint' : ''}`}
                   >
                     {/* Téléphone : toute la case choisit le jour, ses sorties s'affichent sous la grille */}
                     <button

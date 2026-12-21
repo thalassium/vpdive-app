@@ -52,8 +52,9 @@
  * Police : Jost (proche de la Gill Sans Nova du site), Jost 300 en capitales
  * espacées pour les titres d'écran (utilitaire `display`). Les codes de
  * prérogative (PE40, E3, GP) sont en gras : c'est le motif typographique du
- * site (utilitaire `code`). Jost n'a pas de chiffres tabulaires : les heures,
- * dates et codes (`tabular-nums`) restent en Inter.
+ * site (utilitaire `code`). Jost a des chiffres tabulaires (`tabular-nums`) pour
+ * les heures et les dates ; Inter ne sert plus que de repli, pour un caractère
+ * que Jost n'aurait pas.
  *
  * Les deux sont servies par l'appli elle-même (public/fonts, licence SIL OFL
  * 1.1, fichiers variables de Google Fonts) : aucun appel à Google, et la
@@ -153,7 +154,6 @@
 
 @theme {
   --font-sans: 'Jost', 'Inter', system-ui, sans-serif;
-  --font-figures: 'Inter', system-ui, sans-serif;
 
   --color-pink: #f393a8;
   --color-on-pink: #012362;
@@ -263,13 +263,6 @@
   @apply w-11 h-11 shrink-0 inline-flex items-center justify-center rounded-full border border-field-border/45 bg-surface text-brand hover:bg-raised transition-colors;
 }
 
-/*
- * Chiffres alignés (heures, dates, codes) : Jost n'a pas de chiffres tabulaires, ils
- * passent en Inter. S'ajoute à l'utilitaire de Tailwind du même nom.
- */
-@utility tabular-nums {
-  font-family: var(--font-figures);
-}
 /* Titre d'écran : Jost 300 en capitales espacées, comme sur le site du club. */
 @utility display {
   @apply font-light uppercase tracking-[0.14em];

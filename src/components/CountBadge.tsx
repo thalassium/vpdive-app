@@ -1,10 +1,10 @@
 const TONES = {
-  /** Marine plein : non-lus. */
+  /** Rose du club, chiffre marine : non-lus, « Mes événements ». */
   fill: 'bg-fill text-on-fill',
-  /** Teinte marine : compteur d'un bouton clair (« Mes sorties »). */
+  /** Verre clair : compteur d'un bouton discret. */
   soft: 'bg-tint text-brand',
-  /** Blanc : compteur posé sur une pilule marine (bouton ou onglet choisi). */
-  surface: 'bg-surface text-brand',
+  /** Blanc plein, chiffre marine : compteur posé sur une pilule choisie (bouton ou onglet). */
+  surface: 'bg-ink text-on-fill',
   /** Bordé : compteur d'un onglet. */
   outline: 'bg-surface border border-line text-ink',
   /** Bordé d'alerte : ce qui est à traiter en premier. */

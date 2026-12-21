@@ -273,7 +273,8 @@ function SignedIn({ session, onLogout }: { session: Session; onLogout: () => voi
     <PageTitleSlot value={titleSlot}>
     <div className="min-h-dvh text-ink flex flex-col font-sans">
       <SeaBackdrop />
-      <header className={`sticky top-0 z-30 bg-surface border-b border-line ${printPanel}`}>
+      {/* Opaque, de la couleur du haut de l'eau : le contenu qui défile dessous ne se lit pas à travers. */}
+      <header className={`sticky top-0 z-30 bg-(--water-top) border-b border-line ${printPanel}`}>
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-14 sm:h-16 gap-3">
             <a href="https://www.septentrion-env.com/" target="_blank" rel="noreferrer" className="shrink-0" title="septentrion-env.com">
@@ -282,7 +283,7 @@ function SignedIn({ session, onLogout }: { session: Session; onLogout: () => voi
             <div ref={setTitleSlot} className="sm:hidden flex-1 min-w-0 flex" />
 
             {/* Ordinateur et tablette : les onglets dans l'en-tête, sauf Profil, déjà au menu du compte à droite.
-                L'écran courant est la pilule marine (tab-pill, d'après aria-current). */}
+                L'écran courant est la pilule de verre claire (tab-pill, d'après aria-current). */}
             <nav aria-label="Navigation" className="hidden sm:flex items-center gap-1">
               {NAV.filter((t) => t.id !== 'profil').map((t) => (
                 <button key={t.id} type="button" onClick={() => goTo(t.id)} aria-current={tab === t.id ? 'page' : undefined} className="tab-pill px-3">
@@ -356,7 +357,7 @@ function SignedIn({ session, onLogout }: { session: Session; onLogout: () => voi
         )}
       </header>
 
-      <main className={`flex-1 pb-[calc(5rem_+_env(safe-area-inset-bottom))] sm:pb-0 ${printPanel}`}>
+      <main className={`flex-1 pb-[calc(5.75rem_+_env(safe-area-inset-bottom))] sm:pb-0 ${printPanel}`}>
         {/* Un onglet en panne n'emporte pas l'appli : message à sa place, en-tête et onglets utilisables. */}
         <ErrorBoundary key={tab} where={`onglet ${tab}`}>
           <Suspense fallback={<GabianLoader className="py-16" />}>
@@ -436,10 +437,10 @@ function SignedIn({ session, onLogout }: { session: Session; onLogout: () => voi
         </ErrorBoundary>
       </main>
 
-      {/* Téléphone : la barre d'onglets en bas, à portée de pouce */}
+      {/* Téléphone : la barre d'onglets en bas, à portée de pouce, flottante en verre marine */}
       <nav
         aria-label="Navigation"
-        className={`sm:hidden fixed bottom-0 inset-x-0 z-30 bg-surface border-t border-line flex pb-[env(safe-area-inset-bottom)] ${printPanel}`}
+        className={`sm:hidden fixed bottom-[calc(10px+env(safe-area-inset-bottom))] inset-x-2.5 z-30 rounded-[22px] bg-band backdrop-blur-md border border-white/16 shadow-lift flex ${printPanel}`}
       >
         {BAR.map((t) => {
           const current = t.id === 'plongee' ? diveActive : tab === t.id;
@@ -450,16 +451,16 @@ function SignedIn({ session, onLogout }: { session: Session; onLogout: () => voi
             onClick={() => (t.id === 'plongee' ? setDiveSheet(true) : goTo(t.id))}
             aria-current={current ? 'page' : undefined}
             aria-haspopup={t.id === 'plongee' ? 'dialog' : undefined}
-            className={`relative flex-auto px-1 flex flex-col items-center justify-center gap-1 h-[4.25rem] text-[0.6875rem] ${current ? 'text-brand font-bold' : 'text-muted font-medium'}`}
+            className={`relative flex-auto px-1 flex flex-col items-center justify-center gap-1 h-[4.25rem] text-[0.6875rem] ${current ? 'text-on-band font-semibold' : 'text-on-band/65 font-medium'}`}
           >
-            {/* L'écran courant : icône et libellé en marine gras, et un point marine sur l'icône. */}
+            {/* L'écran courant : icône et libellé blancs, et un point rose dessous. */}
             <span className="relative inline-flex items-center justify-center w-8 h-7">
               <TabIcon tab={t.id} picture={picture} name={displayName} large />
-              {current && t.id !== 'messages' && <span aria-hidden className="absolute bottom-0 right-0 w-2 h-2 rounded-full bg-fill ring-2 ring-surface" />}
-              {t.id === 'messages' && unread > 0 && <UnreadBadge count={unread} floating />}
+                            {t.id === 'messages' && unread > 0 && <UnreadBadge count={unread} floating />}
             </span>
             {/* Six onglets : les icônes seules ; le nom de l'onglet courant sous son icône. */}
             {current ? <span className="leading-none">{t.label}</span> : <span className="sr-only">{t.label}</span>}
+            {current && <span aria-hidden className="absolute bottom-1.5 left-1/2 -translate-x-1/2 w-[5px] h-[5px] rounded-full bg-fill" />}
           </button>
           );
         })}
@@ -604,7 +605,7 @@ function SignedIn({ session, onLogout }: { session: Session; onLogout: () => voi
 function PanelFallback() {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-scrim">
-      <div className="bg-surface rounded-2xl px-8">
+      <div className="bg-sheet rounded-2xl px-8">
         <GabianLoader className="py-6" />
       </div>
     </div>
@@ -625,7 +626,7 @@ function TabIcon({ tab, picture, name, large }: { tab: NavId | 'plongee'; pictur
   return picture ? <Avatar name={name} picture={picture} size="sm" className={large ? 'w-6 h-6' : 'w-5 h-5'} /> : <UserRound className={cls} />;
 }
 
-/** Compteur de non-lus : marine, ou blanc sur la pilule marine de l'onglet courant (sinon il s'y fondrait). */
+/** Compteur de non-lus : rose, ou blanc sur la pilule claire de l'onglet courant. */
 function UnreadBadge({ count, floating, onAccent }: { count: number; floating?: boolean; onAccent?: boolean }) {
   return (
     <CountBadge
@@ -634,7 +635,7 @@ function UnreadBadge({ count, floating, onAccent }: { count: number; floating?: 
       size="sm"
       tone={onAccent ? 'surface' : 'fill'}
       label={`${count} non lu${count > 1 ? 's' : ''}`}
-      className={floating ? 'absolute -top-1.5 -right-2.5 ring-2 ring-surface' : ''}
+      className={floating ? 'absolute -top-1.5 -right-2.5 ring-2 ring-canvas' : ''}
     />
   );
 }

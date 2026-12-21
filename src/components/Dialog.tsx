@@ -40,7 +40,7 @@ export function Dialog({ label, onClose, canClose, onBackdrop, titleId, classNam
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className={`relative bg-surface w-full ${className} sm:rounded-2xl shadow-lift flex flex-col overflow-hidden animate-sheet sm:animate-pop`}
+        className={`relative bg-sheet w-full ${className} sm:rounded-2xl shadow-lift flex flex-col overflow-hidden animate-sheet sm:animate-pop`}
       >
         {children}
       </div>

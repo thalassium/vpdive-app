@@ -26,7 +26,7 @@ function useCover(theme: ThemeId, version: string | null): string | null {
   return cache.get(key) ?? (loaded?.key === key ? loaded.url : null);
 }
 
-/** Le visuel d'un thème, ou à défaut sa couleur et son icône. `image` : un visuel pas encore enregistré. */
+/** Le visuel d'un thème, ou à défaut sa couleur, en lueur sur le verre, et son icône. `image` : un visuel pas encore enregistré. */
 export function ThemeCover({
   theme,
   cover,
@@ -45,7 +45,7 @@ export function ThemeCover({
   const t = themeOf(theme);
   const Icon = t.icon;
   return (
-    <div className={`overflow-hidden ${className}`} style={{ backgroundColor: t.color }}>
+    <div className={`overflow-hidden ${className}`} style={{ background: `radial-gradient(130% 100% at 15% 0%, ${t.color}e6, ${t.color}59 60%, transparent), rgb(255 255 255 / 0.12)` }}>
       {url ? <img src={url} alt="" className="absolute inset-0 w-full h-full object-cover" /> : <Icon aria-hidden className={`absolute text-white/75 ${iconClass}`} strokeWidth={1.75} />}
     </div>
   );

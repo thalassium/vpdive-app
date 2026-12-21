@@ -197,7 +197,7 @@ export function MembersPanel({ me, onClose }: Props) {
         {groups.map(({ label, list }) =>
           list.length === 0 && label ? null : (
             <section key={label || 'results'}>
-              {label && <h3 className="label sticky -top-3 z-10 bg-surface px-3 pt-3 pb-1">{label}</h3>}
+              {label && <h3 className="label sticky -top-3 z-10 bg-sheet px-3 pt-3 pb-1">{label}</h3>}
               <ul>
                 {list.map((m) => (
                   <MemberRow
@@ -378,7 +378,7 @@ function Switch({
         allumé, rail marine cerclé de brand.
       */}
       <span
-        className={`w-9 h-5 rounded-full relative transition-colors ${checked ? 'bg-fill ring-1 ring-brand' : 'bg-field-border'}`}
+        className={`w-9 h-5 rounded-full relative transition-colors ${checked ? 'bg-fill ring-1 ring-brand' : 'bg-raised ring-1 ring-field-border'}`}
         aria-hidden
       >
         <span className={`absolute top-0.5 w-4 h-4 rounded-full bg-white shadow-sm transition-all ${checked ? 'left-[1.125rem]' : 'left-0.5'}`} />

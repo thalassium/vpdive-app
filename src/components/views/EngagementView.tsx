@@ -239,12 +239,12 @@ export function EngagementView({
                     <button
                       type="button"
                       onClick={() => setOpen(t.id)}
-                      className="group relative block w-full h-full rounded-2xl overflow-hidden text-left shadow-sm focus-visible:outline-2 focus-visible:outline-focus"
+                      className="group relative block w-full h-full rounded-2xl overflow-hidden text-left border border-white/26 focus-visible:outline-2 focus-visible:outline-focus"
                     >
                       <ThemeCover theme={t.id} cover={coverOf(t.id)} className="absolute inset-0 transition-transform duration-300 group-hover:scale-[1.03]" />
-                      <span aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent" />
+                      <span aria-hidden className={`absolute inset-0 bg-gradient-to-t ${coverOf(t.id) ? 'from-black/75 via-black/15' : 'from-black/35'} to-transparent`} />
                       {list.some(mine) && (
-                        <span className="absolute top-2 right-2 inline-flex items-center justify-center w-7 h-7 rounded-full bg-ok text-white" aria-label="J’y participe">
+                        <span className="absolute top-2 right-2 inline-flex items-center justify-center w-7 h-7 rounded-full bg-ok text-on-fill" aria-label="J’y participe">
                           <Check className="w-4 h-4" strokeWidth={3} />
                         </span>
                       )}

@@ -171,7 +171,7 @@ export function RelanceTab({ relance }: { relance: Relance }) {
 /** En bas de la fenêtre : la sélection et « Relancer la sélection ». */
 export function RelanceBar({ relance }: { relance: Relance }) {
   return (
-    <div className="sticky bottom-0 shrink-0 bg-surface border-t border-line px-4 sm:px-6 py-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+    <div className="sticky bottom-0 shrink-0 bg-sheet border-t border-line px-4 sm:px-6 py-3 flex flex-wrap items-center gap-x-3 gap-y-2">
       <span className="text-base text-ink font-medium">{plural(relance.picked.length, 'sélectionné', 'sélectionnés')}</span>
       <button type="button" onClick={relance.toggleAll} className="btn btn-quiet sm:h-9 text-sm">
         {relance.allShownPicked ? 'Tout désélectionner' : 'Tout sélectionner'}

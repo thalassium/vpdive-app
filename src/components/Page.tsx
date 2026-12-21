@@ -37,7 +37,7 @@ export function PageHeader({
   const slot = useContext(PageTitleSlot);
   const phone = useSyncExternalStore(subscribePhone, isPhone, () => false);
   const heading = (cls: string) => (
-    <h1 aria-live={live ? 'polite' : undefined} className={`font-bold text-brand leading-tight ${cls}`}>
+    <h1 aria-live={live ? 'polite' : undefined} className={`display text-brand leading-tight ${cls}`}>
       {title}
     </h1>
   );

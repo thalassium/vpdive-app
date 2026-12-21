@@ -165,7 +165,7 @@ export function ClubEventDialog({
               <button type="button" onClick={() => setRefusing(false)} disabled={busy} className="btn btn-quiet">
                 Annuler
               </button>
-              <button type="button" onClick={() => void run({ op: 'review', id: event.id, approve: false, note }, true)} disabled={busy} className="btn bg-danger text-white hover:brightness-95">
+              <button type="button" onClick={() => void run({ op: 'review', id: event.id, approve: false, note }, true)} disabled={busy} className="btn bg-danger text-on-fill hover:brightness-95">
                 Refuser
               </button>
             </>

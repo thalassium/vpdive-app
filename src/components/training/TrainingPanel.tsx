@@ -101,7 +101,7 @@ export function TrainingPanel({ onClose }: { onClose: () => void }) {
           {fiches && fiches.length === 0 && <p className="p-6 text-muted">Aucune fiche de suivi.</p>}
           {fiches && fiches.length > 0 && (
             <>
-              <div className="sticky top-0 z-10 bg-surface border-b border-line p-3 space-y-2">
+              <div className="sticky top-0 z-10 bg-sheet border-b border-line p-3 space-y-2">
                 <div role="group" aria-label="État" className="flex flex-wrap gap-1.5">
                   {(Object.keys(SHOW_LABEL) as Show[]).map((s) => (
                     <button key={s} type="button" aria-pressed={shown === s} onClick={() => setShow(s)} className="tab-pill max-sm:flex-1">
