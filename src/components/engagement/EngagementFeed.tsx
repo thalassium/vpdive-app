@@ -66,7 +66,7 @@ export function EngagementFeed({
   const authorOf = (m: Last) => (m.by.uct === me.uct ? 'Vous' : m.by.name.split(' ')[0]);
 
   return (
-    <div className="grid sm:grid-cols-2 gap-3">
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
       <section>
         <h2 className="label mb-2">Événements</h2>
         <Tile list={events} error={eventsError} empty="Aucun événement à venir.">
