@@ -15,6 +15,7 @@
  *     refus du pare-feu (403 ou 429 sans JSON) est retenté deux fois au plus, de plus en
  *     plus espacé, en tenant la file : les autres appels attendent avec lui.
  */
+import { obj, str, num } from './parse';
 
 const API_BASE = '/api/vpdive'; // Vite proxy → https://septentrion-env.vpdive.com/api
 
@@ -166,9 +167,6 @@ interface Job {
   abort: () => void;
 }
 
-type Json = Record<string, unknown>;
-const obj = (v: unknown): Json | null => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Json) : null);
-
 /**
  * Détail des erreurs de formulaire VPDive, quelle que soit leur forme : tableau
  * de chaînes, tableau de {field, message}, ou objet { champ: message | [messages] }.
@@ -187,11 +185,6 @@ export function formErrors(errors: unknown): string[] {
   const o = obj(errors);
   return o ? Object.entries(o).map(([field, v]) => [field, one(v) || str(obj(v)?.message)].filter(Boolean).join(' : ')).filter(Boolean) : [];
 }
-const str = (v: unknown): string => (typeof v === 'string' ? v : '');
-const num = (v: unknown): number | null => {
-  const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN;
-  return Number.isFinite(n) ? n : null;
-};
 
 const browserStorage = (): Storage | null => {
   try {

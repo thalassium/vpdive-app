@@ -44,16 +44,17 @@ const obj = (v: unknown): Json | null => (v && typeof v === 'object' && !Array.i
 const str = (v: unknown): string => (typeof v === 'string' ? v : typeof v === 'number' ? String(v) : '');
 
 const ENTITIES: Record<string, string> = {
-  amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', rsquo: '’', lsquo: '‘', laquo: '«', raquo: '»', hellip: '…', euro: '€', deg: '°',
+  amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', rsquo: '’', lsquo: '‘', laquo: '«', raquo: '»', hellip: '…', euro: '€', deg: '°', ndash: '–', mdash: '—', bull: '•', ldquo: '“', rdquo: '”',
   agrave: 'à', acirc: 'â', eacute: 'é', egrave: 'è', ecirc: 'ê', euml: 'ë', icirc: 'î', iuml: 'ï', ocirc: 'ô', ugrave: 'ù', ucirc: 'û', ccedil: 'ç', oelig: 'œ',
   Agrave: 'À', Eacute: 'É', Egrave: 'È', Ecirc: 'Ê', Ccedil: 'Ç',
 };
 
-/** Texte d'un message VPDive : <br> → retour à la ligne, balises retirées, entités décodées. */
+/** Texte d'un message ou d'une description VPDive : <br> et fins de bloc → retour à la ligne, balises retirées, entités décodées. */
 export function htmlToText(html: string): string {
   return html
     .replace(/<br\s*\/?>/gi, '\n')
     .replace(/<\/p>\s*<p[^>]*>/gi, '\n')
+    .replace(/<\/(p|div|li|h\d)>/gi, '\n')
     .replace(/<[^>]+>/g, '')
     .replace(/&(#\d+|#x[\da-f]+|\w+);/gi, (m, e: string) => {
       if (e[0] === '#') {
@@ -62,6 +63,8 @@ export function htmlToText(html: string): string {
       }
       return ENTITIES[e] ?? ENTITIES[e.toLowerCase()] ?? m;
     })
+    .replace(/\r/g, '')
+    .replace(/\n{3,}/g, '\n\n')
     .trim();
 }
 

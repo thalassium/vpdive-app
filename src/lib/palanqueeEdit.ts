@@ -3,7 +3,7 @@
  * VPDive aux plongeurs du moteur. Fonctions pures : chaque opération renvoie un
  * nouveau plan, l'écran revalide tout après chaque changement.
  */
-import { aptitudesFromLabels, canAssist, canGuideExploration, canTeach, extraLabel, guideLabel, hasStudent, isInstructor, kindLabel, memberLabel, prerogativeLabel, settleKind, studentsOf, toTeaching, type Aptitudes, type Diver, type PalanqueeKind, type PalanqueeType, type Plan, type Palanquee } from './palanquees';
+import { aptitudesFromLabels, canAssist, canGuideExploration, canTeach, extraLabel, guideLabel, hasStudent, isInstructor, kindLabel, memberLabel, prerogativeLabel, settleKind, studentsOf, toTeaching, type Aptitudes, type Diver, type PalanqueeType, type Plan, type Palanquee } from './palanquees';
 import { rankByName } from './fuzzy';
 import type { RosterEntry } from '../services/vpdive';
 
@@ -179,15 +179,6 @@ export function moveDiver(plan: Plan, diver: Diver, target: string | 'new' | 'un
   }
   // Une palanquée vidée reste en place : le DP la remplit ou la supprime (deletePalanquee).
   return { palanquees: palanquees.map(settleKind), unassigned };
-}
-
-/**
- * Nouvelle palanquée vide, à remplir à la main. Sans composition encore (rien
- * de généré), tous ceux qui plongent partent de la liste des disponibles.
- */
-export function addPalanquee(plan: Plan | null, available: Diver[], kind: PalanqueeKind = 'autonomous'): Plan {
-  const base: Plan = plan ?? { palanquees: [], unassigned: available.map((diver) => ({ diver, reason: 'À placer.' })) };
-  return { ...base, palanquees: [...base.palanquees, { id: newId(), kind, guide: null, extras: [], members: [] }] };
 }
 
 /**

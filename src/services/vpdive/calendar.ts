@@ -6,6 +6,7 @@
 import { fromVpdive, type VpdiveQualif } from '../../lib/vpdiveLevels';
 import { isCancelledTitle, isoDateTime } from '../../lib/agenda';
 import { french, REFUSAL_LABELS } from '../../lib/vpdiveLabels';
+import { htmlToText } from '../../lib/vpdiveChat';
 import { VpDiveError, type ReadOptions } from './transport';
 import { list, obj, str, num, pictureUrl, type Json } from './parse';
 import { getSession, request } from './auth';
@@ -195,14 +196,6 @@ const tag = (v: unknown): Tag | null => {
   const o = obj(v);
   return o && str(o.name) ? { token: str(o.token), name: french(str(o.name)) } : null;
 };
-
-/** VPDive descriptions are HTML written by club admins: keep the text, drop the markup. */
-function htmlToText(html: string): string {
-  if (!html) return '';
-  const withBreaks = html.replace(/<br\s*\/?>/gi, '\n').replace(/<\/(p|div|li|h\d)>/gi, '\n');
-  const doc = new DOMParser().parseFromString(withBreaks, 'text/html');
-  return (doc.body.textContent ?? '').replace(/\r/g, '').replace(/\n{3,}/g, '\n\n').trim();
-}
 
 /** Jeton de l'agenda du club, lu une fois par session (le transport le garde ; une autre session repart de zéro). */
 async function getCalendarToken(): Promise<string> {

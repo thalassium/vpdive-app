@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { aptitudesFromLabels, depthOf, proposePalanquees, validate, type Diver, type Plan } from './palanquees';
-import { NO_TRAINING, PREROGATIVE_OPTIONS, addPalanquee, assignGuide, composePalanquee, buddyPairs, deletePalanquee, moveDiver, refreshDivers, removeGuide, setDiverChoice, planToText, rosterToDivers, setDepth, addExtra, setType, trainingMenuFor } from './palanqueeEdit';
+import { NO_TRAINING, PREROGATIVE_OPTIONS, assignGuide, composePalanquee, buddyPairs, deletePalanquee, moveDiver, refreshDivers, removeGuide, setDiverChoice, planToText, rosterToDivers, setDepth, addExtra, setType, trainingMenuFor } from './palanqueeEdit';
 import { guestEntry, newGuest } from './outing';
 import type { RosterEntry } from '../services/vpdive';
 
@@ -122,37 +122,21 @@ test('brevet étranger : prérogative retenue à la main, cumulable avec une for
   assert.deepEqual(settings, { levels: { p: 'PE20' }, training: {} });
 });
 
-test('supprimer une palanquée libère tout le monde ; en créer une vide, même sans génération', () => {
+test('supprimer une palanquée libère tout le monde', () => {
   const divers = rosterToDivers([entry('g', 'G G', ['N4']), entry('a', 'A A', ['N1']), entry('b', 'B B', ['N1'])]);
   let plan = proposePalanquees(divers);
   const p = plan.palanquees[0]!;
   plan = deletePalanquee(plan, p.id);
   assert.equal(plan.palanquees.length, 0);
   assert.deepEqual(plan.unassigned.map((u) => u.diver.id).sort(), ['a', 'b', 'g']);
-
-  plan = addPalanquee(plan, divers);
-  const empty = plan.palanquees[0]!;
-  assert.ok(validate(empty).length > 0, 'vide : bloque la validation');
-  plan = assignGuide(plan, empty.id, divers[0]!);
-  plan = moveDiver(plan, divers[1]!, empty.id);
-  plan = moveDiver(plan, divers[2]!, empty.id);
-  assert.deepEqual(validate(plan.palanquees[0]!), []);
-  assert.equal(plan.unassigned.length, 0);
-
-  // Composition entièrement à la main : tout le monde part des disponibles.
-  const scratch = addPalanquee(null, divers, 'autonomous');
-  assert.equal(scratch.palanquees.length, 1);
-  assert.equal(scratch.unassigned.length, 3);
 });
 
 test('Exploration : encadrée dès qu’il y a un encadrant, autonome sinon', () => {
   const divers = rosterToDivers([entry('g', 'GUIDE G', ['P4']), entry('a', 'AOW A', ['PADI - AOW']), entry('b', 'AOW B', ['PADI - AOW'])], {
     levels: { a: 'PE40', b: 'PE40' },
   });
-  let plan = addPalanquee(null, divers);
+  let plan = composePalanquee(null, divers, { type: 'exploration', guide: null, members: [divers[1]!, divers[2]!] });
   const id = plan.palanquees[0]!.id;
-  plan = moveDiver(plan, divers[1]!, id);
-  plan = moveDiver(plan, divers[2]!, id);
   assert.equal(plan.palanquees[0]!.kind, 'autonomous', 'pas d’encadrant : autonome');
   assert.ok(validate(plan.palanquees[0]!).length > 0, 'des PE40 sans PA ne peuvent pas être autonomes');
 

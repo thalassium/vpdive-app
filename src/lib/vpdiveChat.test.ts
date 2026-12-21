@@ -10,6 +10,9 @@ test('htmlToText : retours à la ligne, balises et entités', () => {
   assert.equal(htmlToText('<p>A</p><p>B</p>'), 'A\nB');
   assert.equal(htmlToText('l&#39;eau &#x26; le vent'), 'l\'eau & le vent');
   assert.equal(htmlToText('a &#x110000; b &#99999999999;'), 'a &#x110000; b &#99999999999;');
+  // Descriptions de sortie : fins de bloc → retour à la ligne, pas plus d'une ligne vide.
+  assert.equal(htmlToText('<div>Départ 8 h</div><ul><li>Lampe</li><li>Ordinateur</li></ul><br><br><br>Fin&nbsp;&ndash; merci'), 'Départ 8 h\nLampe\nOrdinateur\n\nFin – merci');
+  assert.equal(htmlToText(''), '');
 });
 
 const item = (token: string, socket: string, name: string, extra: Record<string, unknown> = {}) => ({

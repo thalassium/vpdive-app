@@ -152,23 +152,28 @@ const label = (s: string) =>
     .toLowerCase()
     .trim();
 
+/** Cellules de chaque ligne non vide d'un export Mon Club, séparateur « ; » ou « , » deviné sur la première. */
+function ffessmCells(text: string): string[][] {
+  const lines = text.replace(/^\ufeff/, '').split(/\r?\n/).filter((l) => l.trim());
+  const sep = (lines[0] ?? '').split(';').length > (lines[0] ?? '').split(',').length ? ';' : ',';
+  return lines.map((line) => csvLine(line, sep));
+}
+const FFESSM_PERIOD = /^du \d{2}\/\d{2}\/\d{4} au \d{2}\/\d{2}\/\d{4}$/i;
+
 /**
  * L'export Mon Club répète sur chaque ligne le libellé puis la valeur
  * (« Licence », « A-16-733717 », « Nom », « DUPONT Jean »…) : on lit chaque
  * valeur derrière son libellé, quel que soit l'ordre des colonnes.
  */
 export function parseFfessmCsv(text: string): { rows: FfessmRow[]; period: string } {
-  const lines = text.replace(/^﻿/, '').split(/\r?\n/).filter((l) => l.trim());
-  const sep = (lines[0] ?? '').split(';').length > (lines[0] ?? '').split(',').length ? ';' : ',';
   const rows: FfessmRow[] = [];
   let period = '';
-  for (const line of lines) {
-    const cells = csvLine(line, sep);
+  for (const cells of ffessmCells(text)) {
     const after = (name: string) => {
       const i = cells.findIndex((c) => label(c) === name);
       return i >= 0 ? (cells[i + 1] ?? '').trim() : '';
     };
-    period ||= cells.find((c) => /^du \d{2}\/\d{2}\/\d{4} au \d{2}\/\d{2}\/\d{4}$/i.test(c.trim()))?.trim() ?? '';
+    period ||= cells.find((c) => FFESSM_PERIOD.test(c.trim()))?.trim() ?? '';
     const licence = after('licence');
     if (!/^[A-Z]-\d{2}-\d{4,}$/.test(licence)) continue;
     // « 2026/2027 », ou « 2026-2027 » selon l'export.
@@ -215,14 +220,12 @@ export interface FfessmBrevet {
  * moniteur. Les accents perdus à l'export sont rétablis (restoreAccents).
  */
 export function parseFfessmBrevets(text: string): { rows: FfessmBrevet[]; period: string } {
-  const lines = text.replace(/^\ufeff/, '').split(/\r?\n/).filter((l) => l.trim());
-  const sep = (lines[0] ?? '').split(';').length > (lines[0] ?? '').split(',').length ? ';' : ',';
   const rows: FfessmBrevet[] = [];
   let period = '';
-  for (const line of lines) {
-    const cells = csvLine(line, sep).map(restoreAccents);
+  for (const raw of ffessmCells(text)) {
+    const cells = raw.map(restoreAccents);
     const at = (name: string) => cells.findIndex((c) => label(c) === name);
-    period ||= cells.find((c) => /^du \d{2}\/\d{2}\/\d{4} au \d{2}\/\d{2}\/\d{4}$/i.test(c)) ?? '';
+    period ||= cells.find((c) => FFESSM_PERIOD.test(c)) ?? '';
     const diver = at('plongeur');
     const level = at('niveau');
     const licence = diver >= 0 ? (cells[diver + 1] ?? '') : '';
