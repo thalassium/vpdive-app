@@ -249,8 +249,8 @@ export function EngagementView({
                         </span>
                       )}
                       <span className="absolute inset-x-0 bottom-0 p-3">
-                        <span className={`block font-bold text-white leading-snug ${i === 0 ? 'text-xl' : ''}`}>{t.name}</span>
-                        <span className="mt-0.5 block text-[0.8125rem] text-white/85">
+                        <span className={`block truncate font-bold text-white leading-snug ${i === 0 ? 'text-xl' : ''}`}>{t.name}</span>
+                        <span className="mt-0.5 block truncate text-[0.8125rem] text-white/85">
                           {plural(list.length, 'projet')} · {plural(peopleOf(list).length, 'membre')}
                         </span>
                       </span>
