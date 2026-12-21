@@ -5,7 +5,9 @@ import { appApi, type FfessmImport } from '../../../services/appApi';
 import { applyJob, type WriteJob } from '../../../services/memberWriter';
 import {
   brevetTarget,
-  checkFor,
+  acceptanceOf,
+  gapsOf,
+  statusOf,
   linkFor,
   attachedView,
   familyCandidates,
@@ -20,7 +22,7 @@ import {
   viewOf,
   type BrevetMap,
   type CaseCheck,
-  type CaseKind,
+  type Gap,
   type Capacity,
   type Fix,
   type FfessmBrevet,
@@ -38,7 +40,8 @@ import type { Row } from './shared';
 const MAX_FAILURES = 3;
 
 interface Options {
-  onCounts?: (c: { fixes: number; cases: number }) => void;
+  /** Personnes à relier ou à corriger : le compteur de l'onglet. */
+  onCounts?: (open: number) => void;
   /** Écriture dans VPDive en cours ou finie : le panneau ne se ferme pas pendant. */
   onWriting?: (busy: boolean) => void;
   /** Rempli ici : à appeler après une validation (étape 1), la fiche de ce membre est relue. */
@@ -219,9 +222,12 @@ export function useMembershipData({ onCounts, onWriting, forgetRef }: Options) {
       const view = match.parent ? attachedView(base, match.parent.name) : base;
       const fixes = quickFixes(p, match, record, season, lackingBrevets(p, record, brevets, brevetMap));
       const family = match.status === 'missing' && !match.why ? kin : [];
-      return { p, match, record, view, fixes, family, cases: arbitrageCases(p, match, record, view, season, family), pending: cands.some((m) => !records[m.id]) || (!!match.member && !record) };
+      const cases = arbitrageCases(p, match, record, view, season, family);
+      const gaps = gapsOf({ p, view, fixes, cases });
+      const status = statusOf(gaps, (g) => !!acceptanceOf(p, g as Gap, season, checks).check);
+      return { p, match, record, view, fixes, family, cases, gaps, status, pending: cands.some((m) => !records[m.id]) || (!!match.member && !record) };
     });
-  }, [people, directory, links, records, season, brevets, brevetMap, near]);
+  }, [people, directory, links, records, season, brevets, brevetMap, near, checks]);
 
   // Brevets : le niveau VPDive à cocher, quand il n'y en a qu'un possible.
   const targets = (f: Fix) => (f.brevets ?? []).map((b) => ({ brevet: b, level: catalog ? brevetTarget(b, brevetMap, catalog) : null }));
@@ -232,14 +238,10 @@ export function useMembershipData({ onCounts, onWriting, forgetRef }: Options) {
     if (!catalog) return 'lecture du référentiel des niveaux…';
     return targets(f).some((t) => t.level) ? null : 'niveau VPDive à choisir dans la correspondance des brevets (roue crantée, étape 2)';
   };
-  // Les corrections grisées ne comptent pas : il n'y a rien à cocher.
-  const fixCount = rows.reduce((n, r) => n + r.fixes.filter((f) => !blocked(f)).length, 0);
-  // Un cas validé à la main (pour la saison) ne compte plus.
-  const isChecked = (r: Row, kind: CaseKind) => !!checkFor(r.p, kind, season, checks).check;
-  const caseCount = rows.reduce((n, r) => n + r.cases.filter((c) => !isChecked(r, c.kind)).length, 0);
+  const openCount = rows.filter((r) => r.status === 'link' || r.status === 'fix').length;
   useEffect(() => {
-    if (rows.length) onCounts?.({ fixes: fixCount, cases: caseCount });
-  }, [rows.length, fixCount, caseCount, onCounts]);
+    if (rows.length) onCounts?.(openCount);
+  }, [rows.length, openCount, onCounts]);
 
 
   const choose = async (p: Person, uct: string | null, relation?: 'parent') => {
@@ -305,9 +307,10 @@ const writeJobs = async (jobs: WriteJob[]) => {
     stopWriting.current = true;
   };
 
-const saveCheck = async (key: string, checked: boolean | undefined, comment: string) => {
+/** Accepter un écart (ou le décocher, le commenter) ; `sig` : les valeurs vues, l'écart revient si elles changent. */
+const saveCheck = async (key: string, checked: boolean | undefined, comment: string, sig?: string) => {
   try {
-    setChecks(await appApi.setArbitrageCheck(key, checked, comment));
+    setChecks(await appApi.setArbitrageCheck(key, checked, comment, sig));
   } catch (e) {
     if (!isSessionLost(e)) setLoadError(message(e));
   }
@@ -333,7 +336,6 @@ const saveCheck = async (key: string, checked: boolean | undefined, comment: str
     loadHelloasso,
     targets,
     blocked,
-    isChecked,
     choose,
     refresh,
     saveCheck,

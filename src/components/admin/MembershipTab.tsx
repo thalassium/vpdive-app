@@ -3,50 +3,36 @@ import { AlertTriangle, RefreshCw, Search } from 'lucide-react';
 import { BrevetMapView } from './BrevetMapView';
 import { appApi } from '../../services/appApi';
 import { normalizeName } from '../../lib/fuzzy';
-import { Arbitrage } from './membership/Arbitrage';
-import { Diagnostic } from './membership/Diagnostic';
 import { Journal } from './membership/Journal';
-import { QuickFixes } from './membership/QuickFixes';
+import { Reconciliation } from './membership/Reconciliation';
 import { useMembershipData } from './membership/useMembershipData';
-import type { Filter, Row, StepProps } from './membership/shared';
+import type { Row } from './membership/shared';
 
 /**
- * Gestion des adhésions, étapes 2 à 4 : chaque personne de la saison vue par
- * HelloAsso (ce qui est payé), la FFESSM (la licence prise, export Mon Club
- * déposé ici) et VPDive (la fiche). Données et lectures : membership/useMembershipData ;
- * une étape par composant (Diagnostic, QuickFixes, Arbitrage), et le journal des écritures.
- */
-
-export type MembershipStep = 'diagnostic' | 'quickfix' | 'arbitrage';
-
-/**
- * Étapes 2 à 4 de la gestion des adhésions, sur les mêmes données (lues une
- * fois, gardées tant que la fenêtre est ouverte) :
- *   diagnostic  chaque personne vue par HelloAsso, la FFESSM et VPDive (✅ ❌ ⚠️)
- *   quickfix    les corrections sans risque, par type, à pousser dans VPDive
- *   arbitrage   le cas par cas, à décider à la main
- * Les fiches VPDive sont lues une à une (la file du transport les espace), et gardées
- * 6 h dans la session ; « Relire les fiches » les relit après des corrections.
+ * Gestion des adhésions, rapprochement : chaque personne de la saison vue par
+ * HelloAsso (ce qui est payé), la FFESSM (exports Mon Club déposés ici) et
+ * VPDive (la fiche), sur un seul écran (membership/Reconciliation). Données et
+ * lectures : membership/useMembershipData, lues une fois et gardées tant que la
+ * fenêtre est ouverte. Les fiches VPDive sont lues une à une (la file du
+ * transport les espace) et gardées 6 h ; « Relire les fiches » après des corrections.
  */
 export function MembershipTab({
-  step,
   onCounts,
   onWriting,
   forgetRef,
 }: {
-  step: MembershipStep;
-  onCounts?: (c: { fixes: number; cases: number }) => void;
+  /** Personnes à relier ou à corriger. */
+  onCounts?: (open: number) => void;
   /** Écriture dans VPDive en cours ou finie : le panneau ne se ferme pas pendant. */
   onWriting?: (busy: boolean) => void;
-  /** Rempli ici : à appeler après une validation (étape 1), la fiche de ce membre est relue. */
+  /** Rempli ici : à appeler après une validation (onglet À traiter), la fiche de ce membre est relue. */
   forgetRef?: { current: ((uct: string) => void) | null };
 }) {
   const data = useMembershipData({ onCounts, onWriting, forgetRef });
   const { brevetsImport, brevetMap, setBrevetMap, catalog, progress, readError, loading, haError, loadError, loadHelloasso, refresh, stopReading, resumeReading, busy } = data;
   const [configOpen, setConfigOpen] = useState(false);
-  const [filter, setFilter] = useState<Filter>('gaps');
   const [query, setQuery] = useState('');
-  /** Journal des écritures (étape 3) ouvert. */
+  /** Journal des écritures ouvert. */
   const [logOpen, setLogOpen] = useState(false);
   const q = normalizeName(query);
   const matches = (r: Row) => !q || normalizeName(`${r.p.name} ${r.match.member?.name ?? ''} ${r.p.ffessm?.licence ?? ''}`).includes(q);
@@ -117,8 +103,16 @@ export function MembershipTab({
     </label>
   );
 
-  const props: StepProps = { ...data, filter, setFilter, matches, errors, progressBar, refreshButton, search, setConfigOpen, setLogOpen };
-  if (step === 'diagnostic') return <Diagnostic {...props} />;
-  if (step === 'quickfix') return <QuickFixes {...props} />;
-  return <Arbitrage {...props} />;
+  return (
+    <Reconciliation
+      data={data}
+      matches={matches}
+      errors={errors}
+      progressBar={progressBar}
+      refreshButton={refreshButton}
+      search={search}
+      onConfig={() => setConfigOpen(true)}
+      onLog={() => setLogOpen(true)}
+    />
+  );
 }

@@ -1,106 +1,15 @@
 import { useState } from 'react';
-import { ExternalLink, UserX } from 'lucide-react';
+import { UserX } from 'lucide-react';
 import { Avatar } from '../../Avatar';
-import { GabianLoader } from '../../Gabian';
-import { SectionTitle } from '../../SectionTitle';
 import { MemberSearch } from '../../dp/MemberSearch';
 import { frDate } from '../../../lib/dates';
-import { checkFor, sameName, type CaseCheck, type CaseKind, type Match, type VpMember } from '../../../lib/membership';
-import { VPDIVE_MEMBER, type StepProps } from './shared';
+import { sameName, type CaseCheck, type Match, type VpMember } from '../../../lib/membership';
 import { MemberSheetButton } from '../../member/MemberLink';
 
-const CASE_TITLE: Record<CaseKind, string> = {
-  homonym: 'Homonymes : choisir le bon membre',
-  family: 'Patronyme commun : parents',
-  absent: 'Pas de fiche VPDive',
-  guest: 'Statut Invité à passer en Membre',
-  'licence-other': 'Autre numéro de licence dans VPDive',
-  'not-taken': 'Licence FFESSM payée sur HelloAsso, à ajouter dans Mon Club / FFESSM',
-  unpaid: 'Licence prise sans paiement HelloAsso',
-  'season-unpaid': 'Saison sans adhésion HelloAsso',
-  'no-licence': 'Ni licence ni Pass payés au club',
-  'insurance-missing': 'Assurance payée sur HelloAsso, absente de VPDive',
-};
-const CASE_ORDER: CaseKind[] = ['homonym', 'family', 'absent', 'guest', 'licence-other', 'not-taken', 'unpaid', 'insurance-missing', 'season-unpaid', 'no-licence'];
-
-/** Étape 4 : le cas par cas, à décider à la main. */
-export function Arbitrage(props: StepProps) {
-  const { season, checks, progress, rows, loading, haError, loadError, isChecked, choose, saveCheck, matches, errors, progressBar, refreshButton, search } = props;
-  // Dans chaque groupe, ce qui reste à voir d'abord ; les cas validés à la main en bas, atténués.
-  const caseGroups = CASE_ORDER.map((kind) => ({
-    kind,
-    list: rows.filter((r) => matches(r) && r.cases.some((c) => c.kind === kind)).sort((a, b) => Number(isChecked(a, kind)) - Number(isChecked(b, kind))),
-  })).filter((g) => g.list.length > 0);
-  return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-3">
-        {search}
-      </div>
-      {errors}
-      {progressBar}
-      {loading ? (
-        !haError && !loadError && <GabianLoader label="Lecture de HelloAsso et des membres VPDive…" />
-      ) : caseGroups.length === 0 ? (
-        <p className="py-10 text-center text-muted">{progress ? 'Lecture des fiches en cours…' : 'Rien à arbitrer.'}</p>
-      ) : (
-        caseGroups.map(({ kind, list }) => (
-          // Un bandeau marine par type de cas, puis une carte par personne : chaque cas se lit à part.
-          <section key={kind}>
-            <SectionTitle
-              className="mb-2"
-              count={
-                <>
-                  {list.filter((r) => !isChecked(r, kind)).length}
-                  {list.some((r) => isChecked(r, kind)) && ` (+ ${list.filter((r) => isChecked(r, kind)).length} validé${list.filter((r) => isChecked(r, kind)).length > 1 ? 's' : ''} à la main)`}
-                </>
-              }
-            >
-              {CASE_TITLE[kind]}
-            </SectionTitle>
-            <ul className="space-y-2">
-              {list.map((r) => {
-                const c = r.cases.find((x) => x.kind === kind)!;
-                const { key, check } = checkFor(r.p, kind, season, checks);
-                return (
-                  <li key={r.p.key} className={`item-card grid gap-x-4 gap-y-2 lg:grid-cols-[minmax(0,13rem)_minmax(0,1fr)_minmax(0,16rem)_minmax(0,15rem)] items-start ${check ? 'border-dashed' : ''}`}>
-                    <div className={`min-w-0 ${check ? 'opacity-60' : ''}`}>
-                      <p className="font-semibold text-ink break-words">{r.p.name}</p>
-                      <p className="text-sm text-muted">{r.p.birthDate ? `né le ${frDate(r.p.birthDate)}` : ''}</p>
-                    </div>
-                    <p className={`text-sm text-ink ${check ? 'opacity-60' : ''}`}>{c.text}</p>
-                    <div className={`min-w-0 ${check ? 'opacity-60' : ''}`}>
-                      {kind === 'homonym' || kind === 'absent' ? (
-                        <VpdiveCell match={r.match} pending={r.pending} onChoose={(uct) => void choose(r.p, uct)} />
-                      ) : kind === 'family' ? (
-                        <FamilyPicker family={r.family} payer={r.p.payerName} onPick={(uct) => void choose(r.p, uct, 'parent')} />
-                      ) : kind === 'not-taken' || kind === 'unpaid' ? (
-                        <a href="https://monclub.ffessm.fr" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm text-brand underline underline-offset-2">
-                          Ouvrir Mon Club <ExternalLink className="w-3.5 h-3.5" />
-                        </a>
-                      ) : r.match.member ? (
-                        <span className="inline-flex items-center gap-1">
-                          <a href={VPDIVE_MEMBER(r.match.member.id)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm text-brand underline underline-offset-2">
-                            Ouvrir la fiche VPDive <ExternalLink className="w-3.5 h-3.5" />
-                          </a>
-                          <MemberSheetButton member={{ uct: r.match.member.id, name: r.match.member.name, picture: r.match.member.picture }} className="-my-1.5" />
-                        </span>
-                      ) : null}
-                    </div>
-                    <CheckBox check={check} onSave={(checked, comment) => void saveCheck(key, checked, comment)} />
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-        ))
-      )}
-      <div className="flex flex-wrap items-center gap-3">{refreshButton}</div>
-    </div>
-  );
-}
+/* Les gestes du rapprochement : choisir le membre VPDive, rattacher un mineur à un parent, accepter un écart. */
 
 /** Mineur sans fiche : les comptes possibles d'un parent (payeur HelloAsso, même nom), ou un autre compte. */
-function FamilyPicker({ family, payer, onPick }: { family: VpMember[]; payer?: string; onPick: (uct: string) => void }) {
+export function FamilyPicker({ family, payer, onPick }: { family: VpMember[]; payer?: string; onPick: (uct: string) => void }) {
   const [searching, setSearching] = useState(false);
   if (searching) {
     return (
@@ -136,11 +45,10 @@ function FamilyPicker({ family, payer, onPick }: { family: VpMember[]; payer?: s
 }
 
 /**
- * « Validation manuelle » : l'admin a regardé le cas à la main et c'est bon,
- * pour cette saison. Qui, quand, et un commentaire facultatif ; partagé entre
- * admins. Remplace une liste d'ignorés.
+ * Écart accepté : l'admin l'a regardé et le laisse tel quel, pour la saison.
+ * Qui, quand, et un commentaire facultatif ; partagé entre admins.
  */
-function CheckBox({ check, onSave }: { check?: CaseCheck; onSave: (checked: boolean | undefined, comment: string) => void }) {
+export function AcceptBox({ check, onSave }: { check?: CaseCheck; onSave: (checked: boolean | undefined, comment: string) => void }) {
   const [comment, setComment] = useState(check?.comment ?? '');
   // Commentaire changé ailleurs (autre admin, enregistrement) : le champ le reprend, pendant le rendu.
   const [shown, setShown] = useState(check?.comment);
@@ -152,7 +60,7 @@ function CheckBox({ check, onSave }: { check?: CaseCheck; onSave: (checked: bool
     <div className="min-w-0 space-y-1.5">
       <label className="inline-flex items-center gap-2 max-sm:min-h-11 cursor-pointer text-sm font-medium text-ink">
         <input type="checkbox" checked={!!check} onChange={(e) => onSave(e.target.checked, comment)} className="w-5 h-5 accent-[var(--fill)]" />
-        Validation manuelle
+        Écart accepté
       </label>
       {check && (
         <>
@@ -165,7 +73,7 @@ function CheckBox({ check, onSave }: { check?: CaseCheck; onSave: (checked: bool
             onBlur={() => comment !== check.comment && onSave(undefined, comment)}
             onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
             placeholder="Commentaire (facultatif)"
-            aria-label="Commentaire de la validation manuelle"
+            aria-label="Commentaire de l’écart accepté"
             className="field sm:h-8 w-full text-sm"
           />
         </>
@@ -175,7 +83,7 @@ function CheckBox({ check, onSave }: { check?: CaseCheck; onSave: (checked: bool
 }
 
 /** Arbitrage : le membre VPDive sûr, à choisir parmi les homonymes, ou introuvable (recherche à la main). */
-function VpdiveCell({ match, pending, onChoose }: { match: Match; pending: boolean; onChoose: (uct: string | null) => void }) {
+export function VpdiveCell({ match, pending, onChoose }: { match: Match; pending: boolean; onChoose: (uct: string | null) => void }) {
   const [searching, setSearching] = useState(false);
   if (searching) {
     return (
