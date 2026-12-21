@@ -315,7 +315,8 @@ export function aptitudesFromLabels(labels: string[]): Aptitudes {
     // un « 2 étoiles » n'est PAS un N2.
     const isInstructor = has(/moniteur|instructor|instructeur/);
     if (!isInstructor && has(/cmas|etoile|\*/)) {
-      const stars = (s.match(/\*/g) ?? []).length || Number(/\b([123]) etoile/.exec(s)?.[1] ?? 0);
+      // « CMAS 2* » : le chiffre devant l'étoile compte, pas le nombre d'étoiles écrites.
+      const stars = Number(/\b([123]) ?\*/.exec(s)?.[1] ?? 0) || (s.match(/\*/g) ?? []).length || Number(/\b([123]) etoile/.exec(s)?.[1] ?? 0);
       if (stars >= 1) pe = maxDepth(pe, 20);
       if (stars >= 2) pa = maxDepth(pa, 12);
       if (stars >= 3) {

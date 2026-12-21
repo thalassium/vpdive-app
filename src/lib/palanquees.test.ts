@@ -56,6 +56,9 @@ test('libellés réels de VPDive', () => {
   assert.deepEqual([apt('CMAS - P*').pe, apt('CMAS - P*').pa], [20, 0]);
   assert.deepEqual([apt('CMAS - P **').pe, apt('CMAS - P **').pa], [20, 12]);
   assert.deepEqual([apt('CMAS - P ***').pe, apt('CMAS - P ***').pa], [40, 20]);
+  assert.deepEqual([apt('CMAS 1*').pe, apt('CMAS 1*').pa], [20, 0]);
+  assert.deepEqual([apt('CMAS 2*').pe, apt('CMAS 2*').pa], [20, 12]);
+  assert.deepEqual([apt('CMAS 3 *').pe, apt('CMAS 3 *').pa], [40, 20]);
 
   assert.equal(apt('Pass-Découverte').beginner, true);
   assert.equal(apt('P-Pp').beginner, true);
