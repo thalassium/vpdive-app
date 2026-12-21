@@ -118,6 +118,8 @@ export function rosterToDivers(roster: RosterEntry[], settings: DiverSettings = 
       ...(forced ? { original: r.display } : {}),
       minor: r.age !== null && r.age < 18,
       ...aptitudesFromLabels(labels),
+      // Enfant (moins de 14 ans, brevet enfant ou coché hors VPDive) : la prérogative choisie par le DP ne l'efface pas.
+      child: !!r.child || (r.age !== null && r.age < 14) || aptitudesFromLabels(r.levels).child,
     };
   });
 }

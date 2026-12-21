@@ -397,3 +397,20 @@ test('une prépa VPDive ne compte que pour le niveau visé, jamais comme un brev
   assert.equal(gp!.training, 0);
   assert.equal(n2!.training, 2);
 });
+
+test('un enfant reste un enfant : brevet enfant (même avec une prérogative choisie), moins de 14 ans, ou coché hors VPDive', () => {
+  const [bronze, twelve, fourteen, guest] = rosterToDivers(
+    [
+      entry('a', 'BRONZE Bea', ['PBR']),
+      entry('b', 'JEUNE Jo', ['Niveau 1'], '', 12),
+      entry('c', 'ADO Al', ['Niveau 1'], '', 14),
+      { ...entry('d', 'PAPIER Pia', [], '', null), outside: true, child: true },
+    ],
+    { levels: { a: 'PE12' } },
+  );
+  assert.equal(bronze!.child, true);
+  assert.equal(bronze!.pe, 12);
+  assert.equal(twelve!.child, true);
+  assert.equal(fourteen!.child, false);
+  assert.equal(guest!.child, true);
+});

@@ -14,6 +14,7 @@ import {
   trainingLabel,
   typeOf,
   validate,
+  warnings,
   type Diver,
   type Palanquee,
   type PalanqueeType,
@@ -47,6 +48,7 @@ export function PalanqueeCard({
   onDelete: () => void;
 }) {
   const issues = validate(p);
+  const notes = warnings(p);
   const legal = depthOf(p);
   // Qui peut prendre la tête de cette palanquée : un élève (FN#) jamais ; en formation un enseignant qui suffit à ses élèves ; en exploration un N4/GP au moins.
   const eligible = instructors.filter((d) => !d.training && (p.kind === 'teaching' ? canTeach(d, studentsOf(p)) : canGuideExploration(d)));
@@ -121,6 +123,15 @@ export function PalanqueeCard({
       {issues.length > 0 && (
         <ul className="px-4 pb-3.5 space-y-1.5 text-sm text-danger">
           {issues.map((i) => (
+            <li key={i} className="flex items-start gap-1.5">
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" /> {i}
+            </li>
+          ))}
+        </ul>
+      )}
+      {notes.length > 0 && (
+        <ul className="px-4 pb-3.5 space-y-1.5 text-sm text-warn">
+          {notes.map((i) => (
             <li key={i} className="flex items-start gap-1.5">
               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" /> {i}
             </li>

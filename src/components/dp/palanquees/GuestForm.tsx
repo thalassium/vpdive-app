@@ -3,9 +3,9 @@ import { Plus, UserPlus } from 'lucide-react';
 import { newGuest, type Guest } from '../../../lib/outing';
 import { ActionButton } from './ActionButton';
 
-/** Ajouter un plongeur qui n'est pas sur VPDive (baptême, invité) : prénom, nom, baptême, commentaire. */
+/** Ajouter un plongeur qui n'est pas sur VPDive (baptême, invité) : prénom, nom, baptême, enfant, commentaire. */
 export function GuestForm({ onAdd }: { onAdd: (g: Guest) => void }) {
-  const empty = { firstname: '', lastname: '', baptism: false, comment: '' };
+  const empty = { firstname: '', lastname: '', baptism: false, child: false, comment: '' };
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState(empty);
   const guest = newGuest(form);
@@ -38,10 +38,16 @@ export function GuestForm({ onAdd }: { onAdd: (g: Guest) => void }) {
           <input value={form.lastname} onChange={(e) => setForm({ ...form, lastname: e.target.value })} className="field w-full" autoComplete="off" />
         </label>
       </div>
-      <label className="inline-flex items-center gap-2.5 max-sm:min-h-11 cursor-pointer">
-        <input type="checkbox" checked={form.baptism} onChange={(e) => setForm({ ...form, baptism: e.target.checked })} className="w-5 h-5 accent-[var(--fill)]" />
-        <span className="text-ink">Baptême</span>
-      </label>
+      <div className="flex flex-wrap gap-x-6">
+        <label className="inline-flex items-center gap-2.5 max-sm:min-h-11 cursor-pointer">
+          <input type="checkbox" checked={form.baptism} onChange={(e) => setForm({ ...form, baptism: e.target.checked })} className="w-5 h-5 accent-[var(--fill)]" />
+          <span className="text-ink">Baptême</span>
+        </label>
+        <label className="inline-flex items-center gap-2.5 max-sm:min-h-11 cursor-pointer">
+          <input type="checkbox" checked={form.child} onChange={(e) => setForm({ ...form, child: e.target.checked })} className="w-5 h-5 accent-[var(--fill)]" />
+          <span className="text-ink">Enfant</span>
+        </label>
+      </div>
       <label className="block">
         <span className="label block mb-1">Commentaire</span>
         <input value={form.comment} onChange={(e) => setForm({ ...form, comment: e.target.value })} className="field w-full" placeholder="Niveau, ami de…, matériel…" autoComplete="off" />

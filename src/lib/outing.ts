@@ -103,6 +103,8 @@ export interface Guest {
   firstname: string;
   lastname: string;
   baptism: boolean;
+  /** Plongeur enfant : avertissement, placé à la main. */
+  child?: boolean;
   comment: string;
 }
 
@@ -171,7 +173,7 @@ export function newGuest(input: Omit<Guest, 'id'>, id = `ext-${Date.now().toStri
   const firstname = input.firstname.trim();
   const lastname = input.lastname.trim();
   if (!firstname && !lastname) return null;
-  return { id, firstname, lastname, baptism: input.baptism, comment: input.comment.trim() };
+  return { id, firstname, lastname, baptism: input.baptism, ...(input.child ? { child: true } : {}), comment: input.comment.trim() };
 }
 
 /** Le plongeur hors VPDive tel que l'écran DP lit un inscrit ; un baptême part débutant. */
@@ -190,6 +192,7 @@ export function guestEntry(g: Guest): RosterEntry {
     comment: g.comment,
     medical: { until: null, valid: false },
     outside: true,
+    ...(g.child ? { child: true as const } : {}),
   };
 }
 

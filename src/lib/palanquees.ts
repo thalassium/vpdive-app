@@ -663,6 +663,10 @@ export const extraLabel = (d: Aptitudes): string => instructorCode(d) || '?';
 /** Élèves d'une palanquée de formation : les moniteurs qui plongent avec eux ne comptent pas, les encadrants supplémentaires (hors `members`) non plus. */
 export const studentsOf = (p: Palanquee): Diver[] => p.members.filter((m) => m.training || !isInstructor(m));
 
+/** Ce que le DP doit vérifier lui-même, sans bloquer la validation : les conditions de pratique des enfants. */
+export const warnings = (p: Palanquee): string[] =>
+  [p.guide, ...p.extras, ...p.members].filter((m) => m?.child).map((m) => `${m!.name} : plongeur enfant, conditions de pratique enfants à vérifier.`);
+
 /** Ce qui rend une palanquée non conforme. Liste vide = conforme. */
 export function validate(p: Palanquee, outingMax: Depth = 60): string[] {
   // Une palanquée vide n'a qu'un défaut : la remplir ou la supprimer.
@@ -670,9 +674,6 @@ export function validate(p: Palanquee, outingMax: Depth = 60): string[] {
   const issues: string[] = [];
   if (p.depth && p.depth > (depthOf(p, outingMax) || 0)) {
     issues.push(`${p.depth} m dépasse la prérogative de la palanquée (${depthOf(p, outingMax) || 0} m).`);
-  }
-  for (const m of [p.guide, ...p.extras, ...p.members]) {
-    if (m?.child) issues.push(`${m.name} : plongeur enfant, conditions de pratique enfants à vérifier.`);
   }
   // Ancienne composition : le plongeur supplémentaire d'une exploration n'existe plus, il est signalé sans être retiré.
   if (p.kind !== 'teaching') for (const x of p.extras) issues.push(`${x.name} : pas d’encadrant supplémentaire en exploration, placez-le comme plongeur ou en formation.`);

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { acceptsExtra, aptitudesFromLabels, canAssist, chosenDepth, depthOf, extraLabel, guideLabel, kindLabel, lowestTeacher, memberLabel, minTeachFor, normalizePalanquee, normalizePlan, plungesAutonomous, studentsOf, trainingLabel, settleKind, toTeaching, prerogativeCode, prerogativeLabel, proposePalanquees, validate, type Diver, type Palanquee, type Plan } from './palanquees';
+import { acceptsExtra, aptitudesFromLabels, canAssist, chosenDepth, depthOf, extraLabel, guideLabel, kindLabel, lowestTeacher, memberLabel, minTeachFor, normalizePalanquee, normalizePlan, plungesAutonomous, studentsOf, trainingLabel, settleKind, toTeaching, prerogativeCode, prerogativeLabel, proposePalanquees, validate, warnings, type Diver, type Palanquee, type Plan } from './palanquees';
 
 let n = 0;
 const diver = (name: string, ...labels: string[]): Diver => ({ id: `d${++n}`, name, labels, ...aptitudesFromLabels(labels) });
@@ -487,9 +487,11 @@ test('formation qui perd son enseignant : un membre qui suffit est promu, sinon 
   assert.equal(memberLabel(e2, swapped), 'E2');
 });
 
-test('un enfant est signalé', () => {
-  const child = { ...diver('Bronze', 'PBR'), minor: true };
-  assert.ok(validate({ id: 'c', kind: 'guided', guide: diver('G2', 'N4'), extras: [], members: [child] }).some((i) => /enfant/.test(i)));
+test('un enfant est signalé par un avertissement, sans bloquer la validation', () => {
+  const child = { ...diver('Bronze', 'PBR', 'PE12'), minor: true };
+  const p: Palanquee = { id: 'c', kind: 'guided', guide: diver('G2', 'N4'), extras: [], members: [child] };
+  assert.deepEqual(validate(p), []);
+  assert.ok(warnings(p).some((i: string) => /plongeur enfant/.test(i)));
 });
 
 test('proposition : un GP seul assiste la formation comme encadrant supplémentaire, hors des élèves', () => {

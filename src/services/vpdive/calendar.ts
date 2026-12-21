@@ -116,6 +116,8 @@ export interface RosterEntry {
   licences?: { number: string; until: string | null; valid: boolean }[];
   /** Plongeur hors VPDive, ajouté par le DP dans l'appli (lib/outing.ts, `guests`). */
   outside?: true;
+  /** Enfant coché par le DP pour un plongeur hors VPDive. */
+  child?: true;
   /** Membre VPDive ajouté par le DP sans s'être inscrit (lib/outing.ts, `members`). */
   added?: true;
   /**
