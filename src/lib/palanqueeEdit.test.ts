@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { aptitudesFromLabels, depthOf, proposePalanquees, validate, type Diver, type Plan } from './palanquees';
 import { NO_TRAINING, PREROGATIVE_OPTIONS, addPalanquee, assignGuide, composePalanquee, buddyPairs, deletePalanquee, moveDiver, refreshDivers, removeGuide, setDiverChoice, planToText, rosterToDivers, setDepth, addExtra, setType, trainingMenuFor } from './palanqueeEdit';
+import { guestEntry, newGuest } from './outing';
 import type { RosterEntry } from '../services/vpdive';
 
 const entry = (id: string, name: string, levels: string[], comment = '', age: number | null = 30): RosterEntry => ({
@@ -404,7 +405,7 @@ test('un enfant reste un enfant : brevet enfant (même avec une prérogative cho
       entry('a', 'BRONZE Bea', ['PBR']),
       entry('b', 'JEUNE Jo', ['Niveau 1'], '', 12),
       entry('c', 'ADO Al', ['Niveau 1'], '', 14),
-      { ...entry('d', 'PAPIER Pia', [], '', null), outside: true, child: true },
+      guestEntry(newGuest({ firstname: 'Pia', lastname: 'Papier', baptism: false, child: true, comment: '' })!),
     ],
     { levels: { a: 'PE12' } },
   );
