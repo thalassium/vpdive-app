@@ -207,6 +207,15 @@ export const WIND_SCALE: [number, string][] = [
   [40, '#8e3fa6'],
 ];
 
+/**
+ * Force du vent en trois paliers, pour les écrans sur l'eau (météo) où l'échelle
+ * ci-dessus serait trop vive : soutenu (≥ 20 nd), frais (≥ 15 nd), maniable.
+ * Rend la teinte de la charte (jetons --wind-* de src/index.css).
+ */
+export function windTone(kn: number): string {
+  return kn >= 20 ? 'var(--wind-strong)' : kn >= 15 ? 'var(--wind-fresh)' : 'var(--wind-calm)';
+}
+
 /** Couleur d'un vent en nœuds, interpolée entre les paliers de WIND_SCALE. */
 export function windColor(kn: number): string {
   const s = WIND_SCALE;

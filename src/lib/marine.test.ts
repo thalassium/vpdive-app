@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { beaufort, compass, dayWeather, level, metres, outingWeather, outingWindow, preferModels, toSlots, windColor, worstIn, type Slot } from './marine';
+import { beaufort, compass, dayWeather, level, metres, outingWeather, outingWindow, preferModels, toSlots, windColor, windTone, worstIn, type Slot } from './marine';
 
 test('compass : rose des 16 directions en français', () => {
   assert.equal(compass(0), 'N');
@@ -124,4 +124,11 @@ test('outingWeather : le pire créneau des heures de la sortie, null hors prévi
   const slots = [s('2026-10-11T08:00', 25, 32), s('2026-10-11T09:00', 10, 14), s('2026-10-11T11:00', 17, 20), s('2026-10-11T14:00', 30, 38)];
   assert.deepEqual(outingWeather(slots, '2026-10-11 09:00:00', '2026-10-11 12:00:00', false), { wind: 17, gusts: 20, dir: 'SO', waves: 0.4, level: 'jaune' });
   assert.equal(outingWeather(slots, '2026-10-20 09:00:00', '2026-10-20 12:00:00', false), null);
+});
+
+test('windTone : trois paliers, 15 et 20 nd compris dans le palier du dessus', () => {
+  assert.equal(windTone(14), 'var(--wind-calm)');
+  assert.equal(windTone(15), 'var(--wind-fresh)');
+  assert.equal(windTone(19), 'var(--wind-fresh)');
+  assert.equal(windTone(20), 'var(--wind-strong)');
 });

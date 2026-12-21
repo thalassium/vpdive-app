@@ -3,7 +3,7 @@ import { Wind } from 'lucide-react';
 import { vpdive, isSessionLost, type CalendarEvent } from '../../services/vpdive';
 import { ymd } from '../../lib/dates';
 import { SPOTS, forecastAt, type Spot } from '../../services/marineWeather';
-import { SEUILS, beaufort, compass, level, metres, outingWindow, worstIn, type Level, type Slot } from '../../lib/marine';
+import { SEUILS, beaufort, compass, level, metres, outingWindow, windTone, worstIn, type Level, type Slot } from '../../lib/marine';
 import { GabianLoader } from '../Gabian';
 import { message } from '../../lib/errors';
 import { Dialog, DialogHeader } from '../Dialog';
@@ -38,8 +38,6 @@ function Dot({ lvl }: { lvl: Level | null }) {
   );
 }
 
-/** Force du vent en trois teintes claires, lisibles sur l'eau : soutenu (≥ 20 nd), frais (≥ 15 nd), maniable. */
-const windTone = (kn: number) => (kn >= 20 ? 'var(--wind-strong)' : kn >= 15 ? 'var(--wind-fresh)' : 'var(--wind-calm)');
 
 /** Vitesse soulignée de la couleur du vent : « 14 ». */
 function WindPill({ kn, className = '' }: { kn: number; className?: string }) {
@@ -86,7 +84,7 @@ function SlotRow({ s, active, onSelect }: { s: Slot; active: boolean; onSelect: 
         }`}
       >
         <span className={`justify-self-start inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-sm tabular-nums ${active ? 'bg-accent text-on-accent font-semibold' : 'bg-surface text-ink'}`}>
-          {active && <span aria-hidden className="w-[5px] h-[5px] rounded-full bg-fill" />}
+          {active && <span aria-hidden className="active-dot" />}
           {s.time.slice(11, 13)}h
         </span>
 
