@@ -320,6 +320,29 @@
 @utility card {
   @apply rounded-2xl bg-surface border border-line shadow-card;
 }
+/* Papier : un bloc clair sur l'eau, pour lire du texte long (discussions, messages). Mêmes rôles qu'à l'impression. */
+@utility paper {
+  color-scheme: light;
+  --surface: #ffffff;
+  --raised: #f0f3f8;
+  --tint: #e8edf6;
+  --field: #ffffff;
+  --field-border: #7a879e;
+  --line: #d5dbe5;
+  --ink: #0b1b33;
+  --muted: #3d4555;
+  --brand: #012362;
+  --accent-soft: #e8edf6;
+  --ok: #0e766a;
+  --ok-soft: #e0f3ef;
+  --warn: #9a4800;
+  --warn-soft: #fbf0e6;
+  --danger: #b42318;
+  --danger-soft: #fcebea;
+  --focus: #012362;
+  background-color: #ffffff;
+  color: var(--ink);
+}
 /* Fenêtre ou menu : ce qui flotte au-dessus de la page, opaque pour rester lisible. */
 @utility panel {
   @apply rounded-2xl bg-sheet border border-line shadow-lift;

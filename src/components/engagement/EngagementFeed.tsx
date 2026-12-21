@@ -69,7 +69,7 @@ export function EngagementFeed({
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
       <section>
         <h2 className="label mb-2">Événements</h2>
-        <Tile list={events} error={eventsError} empty="Aucun événement à venir.">
+        <Tile tone="[--surface:var(--sheet)]" list={events} error={eventsError} empty="Aucun événement à venir.">
           {events?.map((e) => (
             <li key={e.id}>
               <button type="button" onClick={() => onOpenEvent(e)} className="w-full text-left px-4 py-3 flex items-center gap-3 hover:bg-raised">
@@ -91,7 +91,7 @@ export function EngagementFeed({
       </section>
       <section>
         <h2 className="label mb-2">Discussions</h2>
-        <Tile list={shown} error={chatsError} empty="Aucune discussion dans vos projets.">
+        <Tile tone="paper" list={shown} error={chatsError} empty="Aucune discussion dans vos projets.">
           {shown?.map(({ group, last }) => (
             <li key={group.id}>
               <button type="button" onClick={() => onOpenGroup(group)} className="w-full text-left px-4 py-3 flex items-center gap-3 hover:bg-raised">
@@ -111,9 +111,9 @@ export function EngagementFeed({
   );
 }
 
-function Tile({ list, error, empty, children }: { list: unknown[] | null; error: string | null; empty: string; children: React.ReactNode }) {
-  if (error) return <p className="card px-4 py-3 text-sm text-danger">{error}</p>;
-  if (!list) return <p className="card px-4 py-3 text-sm text-muted">Chargement…</p>;
-  if (!list.length) return <p className="card px-4 py-3 text-sm text-muted">{empty}</p>;
-  return <ul className="card divide-y divide-line overflow-hidden">{children}</ul>;
+function Tile({ tone, list, error, empty, children }: { tone: string; list: unknown[] | null; error: string | null; empty: string; children: React.ReactNode }) {
+  if (error) return <p className={`card ${tone} px-4 py-3 text-sm text-danger`}>{error}</p>;
+  if (!list) return <p className={`card ${tone} px-4 py-3 text-sm text-muted`}>Chargement…</p>;
+  if (!list.length) return <p className={`card ${tone} px-4 py-3 text-sm text-muted`}>{empty}</p>;
+  return <ul className={`card ${tone} divide-y divide-line overflow-hidden`}>{children}</ul>;
 }

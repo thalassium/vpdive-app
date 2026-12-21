@@ -532,7 +532,7 @@ export function MessagesView({
                   </div>
                 )}
 
-                <div ref={scrollRef} className="flex-1 py-4 space-y-4 md:min-h-0 md:overflow-y-auto md:overscroll-contain md:px-5">
+                <div ref={scrollRef} className="paper flex-1 py-4 px-3 rounded-2xl md:rounded-none space-y-4 md:min-h-0 md:overflow-y-auto md:overscroll-contain md:px-5">
                   {!thread ? (
                     chat.loading && <p className="text-sm text-muted">Chargement de la conversation…</p>
                   ) : shown.length === 0 ? (
