@@ -17,11 +17,11 @@ function clearSessionCaches() {
       if (k && SESSION_CACHE_PREFIXES.some((p) => k.startsWith(p))) keys.push(k);
     }
     keys.forEach((k) => sessionStorage.removeItem(k));
-    // Listes d'inscrits gardées pour les statistiques (sur l'appareil, d'une session à l'autre).
+    // Listes d'inscrits gardées pour les statistiques et brouillons de sortie (sur l'appareil, d'une session à l'autre).
     const kept: string[] = [];
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i);
-      if (k?.startsWith('stats-roster:')) kept.push(k);
+      if (k?.startsWith('stats-roster:') || k?.startsWith('outing-draft:')) kept.push(k);
     }
     kept.forEach((k) => localStorage.removeItem(k));
   } catch {
