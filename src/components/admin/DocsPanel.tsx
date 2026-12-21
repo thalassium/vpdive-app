@@ -85,7 +85,6 @@ export function DocsPanel({ me, onClose }: Props) {
   // en plein envoi), sinon le panneau (jamais en pleine écriture dans VPDive).
   // useDialog relit ses fonctions à chaque appel : `relance.reminder` y est toujours celui du dernier rendu.
   const { confirm, confirmDialog } = useConfirm();
-  /** Identifiants des onglets et de leurs panneaux. */
   const tabsId = useId();
   const tabId = (key: Tab) => `${tabsId}-tab-${key}`;
   const panelId = (key: Tab) => `${tabsId}-panel-${key}`;

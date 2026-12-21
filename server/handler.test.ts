@@ -458,6 +458,7 @@ test('arbitrage : case cochée par un admin (qui, quand, commentaire), commentai
   await post({ key: gap, checked: false });
   const member = caller({ uct: PLAIN, email: 'plain@club.fr' });
   assert.equal((await handleWith(req('GET', 'action=arbitrage_checks'), deps(store, member))).status, 403);
+  assert.equal((await handleWith(req('GET', 'action=vpdive_index'), deps(store, member))).status, 403);
   const link = await handleWith(req('POST', 'action=member_links', JSON.stringify({ key: 'ha:petit tom|2012-05-05', uct: OTHER, relation: 'parent' })), deps(store, admin));
   assert.equal(((await link.json()) as { links: Record<string, { relation?: string }> }).links['ha:petit tom|2012-05-05']?.relation, 'parent');
   // Journal des écritures VPDive.

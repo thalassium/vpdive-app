@@ -97,13 +97,7 @@ export function WriteBar({ data, selected, onPickAll, refreshButton, onLog }: { 
             <button type="button" onClick={onLog} className="btn btn-quiet sm:h-9 text-sm" title="Les fiches écrites par les corrections rapides, avec la fiche d’avant">
               <ScrollText className="w-4 h-4" /> Journal
             </button>
-            <span className="text-sm text-muted">
-              {progress
-                ? 'Lecture des fiches VPDive en cours : le bouton s’active quand elle est finie.'
-                : !selected.length
-                  ? 'Cochez les corrections à écrire.'
-                  : 'Chaque fiche est relue après l’écriture, et le lot s’arrête au premier problème. La fiche d’avant est gardée dans le journal.'}
-            </span>
+            {progress && <span className="text-sm text-muted">Lecture des fiches VPDive…</span>}
           </>
         )}
       </div>

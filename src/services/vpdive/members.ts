@@ -166,7 +166,7 @@ export function infoOf(u: Json): MemberInfo {
     honorabilityAt: day(u.honorability_authorized_at),
     memberSince: day(uct.dateConfirmation) || day(uct.createdAt),
     // Les deux listes que VPDive tient, comme l'écriture (lib/memberWrite rawSeasons) : sinon une saison n'est vue que d'un côté.
-    seasons: [...new Set([uct.yearsUserConfirmation, uct.yearsConfirmation].flatMap((y) => (Array.isArray(y) ? y.map(String) : [])))].sort().reverse(),
+    seasons: [...new Set([uct.yearsUserConfirmation, uct.yearsConfirmation].flatMap((y) => (Array.isArray(y) ? y.map(Number).filter((n) => Number.isInteger(n) && n > 1900).map(String) : [])))].sort().reverse(),
     licences: (Array.isArray(u.licenses) ? u.licenses : []).map(obj).filter((l): l is Json => !!l && !!str(l.number)).map((l) => ({
       number: str(l.number).trim(),
       organization: str(obj(l.organization)?.name).trim(),

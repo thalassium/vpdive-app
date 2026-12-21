@@ -82,7 +82,7 @@ export function AcceptBox({ check, onSave }: { check?: CaseCheck; onSave: (check
   );
 }
 
-/** Arbitrage : le membre VPDive sûr, à choisir parmi les homonymes, ou introuvable (recherche à la main). */
+/** Le membre VPDive sûr, à choisir parmi les homonymes, ou introuvable (recherche à la main). */
 export function VpdiveCell({ match, pending, onChoose }: { match: Match; pending: boolean; onChoose: (uct: string | null) => void }) {
   const [searching, setSearching] = useState(false);
   if (searching) {

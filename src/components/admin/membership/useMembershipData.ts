@@ -46,7 +46,7 @@ interface Options {
   onCounts?: (open: number) => void;
   /** Écriture dans VPDive en cours ou finie : le panneau ne se ferme pas pendant. */
   onWriting?: (busy: boolean) => void;
-  /** Rempli ici : à appeler après une validation (étape 1), la fiche de ce membre est relue. */
+  /** Rempli ici : à appeler après une validation dans « À traiter », la fiche de ce membre est relue. */
   forgetRef?: { current: ((uct: string) => void) | null };
 }
 
@@ -103,7 +103,7 @@ export function useMembershipData({ onCounts, onWriting, forgetRef }: Options) {
     });
   }, []);
 
-  // Une lecture : le compteur de l'onglet 3 en a besoin (une correction de brevets sans niveau à cocher ne compte pas).
+  // Une lecture : les identifiants des niveaux à cocher pour les brevets.
   useEffect(() => {
     vpdive.capacities().then(setCatalog, (e) => isSessionLost(e) || setLoadError(message(e)));
   }, []);
@@ -236,7 +236,7 @@ export function useMembershipData({ onCounts, onWriting, forgetRef }: Options) {
       const fixes = quickFixes(p, match, record, season, lackingBrevets(p, record, brevets, brevetMap));
       const family = match.status === 'missing' && !match.why ? kin : [];
       const cases = arbitrageCases(p, match, record, view, season, family);
-      const gaps = gapsOf({ p, view, fixes, cases });
+      const gaps = gapsOf({ p, match, view, fixes, cases });
       const status = statusOf(gaps, (g) => !!acceptanceOf(p, g as Gap, season, checks).check);
       return { p, match, record, view, fixes, family, cases, gaps, status, pending: cands.some((m) => !records[m.id]) || (!!match.member && !record) };
     });
@@ -249,7 +249,7 @@ export function useMembershipData({ onCounts, onWriting, forgetRef }: Options) {
     if (f.kind === 'licence' && !f.licenceId) return 'licence sans identifiant VPDive : à faire à la main';
     if (f.kind !== 'brevets') return null;
     if (!catalog) return 'lecture du référentiel des niveaux…';
-    return targets(f).some((t) => t.level) ? null : 'niveau VPDive à choisir dans la correspondance des brevets (roue crantée, étape 2)';
+    return targets(f).some((t) => t.level) ? null : 'niveau VPDive à choisir dans la correspondance des brevets (roue crantée)';
   };
   const openCount = rows.filter((r) => r.status === 'link' || r.status === 'fix').length;
   useEffect(() => {

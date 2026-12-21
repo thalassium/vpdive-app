@@ -162,9 +162,9 @@ export const appApi = {
   ffessmBrevets: () => call<{ import: FfessmImport<FfessmBrevet> | null }>('action=ffessm&kind=brevets').then((r) => r.import),
   saveFfessmBrevets: (rows: FfessmBrevet[], period: string) =>
     call<{ import: FfessmImport<FfessmBrevet> }>('action=ffessm&kind=brevets', { method: 'POST', body: { rows, period } }).then((r) => r.import),
-  /** Demandes d'inscription au club en attente (ancienne interface VPDive, lue par le serveur). */
   /** Licence, e-mail et naissance de chaque compte VPDive (rapprochement des adhésions). */
   vpdiveIndex: () => call<{ members: VpIndexEntry[] }>('action=vpdive_index').then((r) => r.members),
+  /** Demandes d'inscription au club en attente (ancienne interface VPDive, lue par le serveur). */
   registrationRequests: () => call<{ requests: RegistrationRequest[] }>('action=registration_requests').then((r) => r.requests),
   decideRegistration: (token: string, decision: 'member' | 'guest' | 'refuse') =>
     call<{ requests: RegistrationRequest[] }>('action=registration_requests', { method: 'POST', body: { token, decision } }).then((r) => r.requests),

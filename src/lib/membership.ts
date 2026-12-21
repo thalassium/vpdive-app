@@ -544,16 +544,17 @@ export function contradiction(p: Pick<Person, 'birthDate'>, r: VpRecord | undefi
   return `né le ${frDate(r.birthday)} selon VPDive`;
 }
 
-/** E-mail propre différent sur la fiche (ni celui de l'adhérent, ni celui du payeur) : un doute pour un rapprochement par le nom seul. */
+/** E-mail propre différent sur la fiche (ni celui de l'adhérent, ni celui du payeur). */
 const otherEmail = (p: Pick<Person, 'email' | 'payerEmail'>, r: VpRecord) => !!r.email && !!p.email && !sameEmail(r.email, p.email) && !sameEmail(r.email, p.payerEmail);
 
 /** Ce qui prouve que ce membre VPDive est bien la personne (jamais s'il y a une preuve contraire). */
 export function evidence(p: Person, m: VpMember, r: VpRecord | undefined): string | null {
   if (!r || contradiction(p, r)) return null;
+  // Dans l'ordre de l'ADR 0001 : licence, e-mail, naissance.
   if (p.ffessm && r.licences.some((l) => flatLicence(l.number) === flatLicence(p.ffessm!.licence))) return 'même n° de licence';
   const close = nameScore(p.name, m.name);
-  if (p.birthDate && r.birthday === p.birthDate && close >= 0.75) return 'même date de naissance';
   if ((sameEmail(r.email, p.email) || sameEmail(r.email, p.payerEmail)) && close >= 0.6) return 'même e-mail';
+  if (p.birthDate && r.birthday === p.birthDate && close >= 0.75) return 'même date de naissance';
   return null;
 }
 
@@ -626,18 +627,7 @@ export function matchPerson(p: Person, directory: VpMember[], records: Record<st
   const candidates = members.length ? members : found;
   const proven = candidates.map((m) => ({ m, why: evidence(p, m, records[m.id]) })).filter((x) => x.why);
   if (proven.length === 1) return { status: 'sure', member: proven[0]!.m, why: proven[0]!.why!, candidates: [] };
-  const allRead = found.every((m) => records[m.id]);
-  // Par le nom seul : seulement si la fiche n'a pas de naissance (ou la même) et pas d'autre e-mail propre.
-  const nameOnly = (m: VpMember) => {
-    const r = records[m.id];
-    return !!r && !contradiction(p, r) && ((!!p.birthDate && r.birthday === p.birthDate) || !otherEmail(p, r));
-  };
-  if (!proven.length && allRead && members.length === 1 && nameScore(p.name, members[0]!.name) >= 0.9 && nameOnly(members[0]!)) {
-    return { status: 'sure', member: members[0]!, why: found.length > 1 ? 'seul compte Membre à ce nom' : 'même nom, compte Membre', candidates: [] };
-  }
-  // Un seul compte au même nom, accents et casse mis à part : c'est la personne.
-  const same = candidates.filter((m) => sameName(p.name, m.name));
-  if (!proven.length && allRead && same.length === 1 && nameOnly(same[0]!)) return { status: 'sure', member: same[0]!, why: 'même nom (accents près)', candidates: [] };
+  // Le nom seul ne fait que proposer (ADR 0001).
   return { status: 'confirm', member: null, why: '', candidates: proven.length ? proven.map((x) => x.m) : candidates };
 }
 
@@ -910,7 +900,7 @@ export function quickFixes(p: Person, match: Match, r: VpRecord | null, season: 
 }
 
 /** Ce qui se décide au cas par cas, à la main (dans l'appli, sur VPDive ou sur Mon Club). */
-export type CaseKind = 'homonym' | 'family' | 'absent' | 'guest' | 'licence-other' | 'not-taken' | 'unpaid' | 'season-unpaid' | 'no-licence' | 'insurance-missing';
+export type CaseKind = 'identity' | 'homonym' | 'family' | 'absent' | 'guest' | 'licence-other' | 'not-taken' | 'unpaid' | 'season-unpaid' | 'no-licence' | 'insurance-missing';
 export interface Case {
   kind: CaseKind;
   text: string;
@@ -927,6 +917,15 @@ export function arbitrageCases(p: Person, match: Match, r: VpRecord | null, v: P
   if (v.licence.ffessm.mark === 'diff') out.push({ kind: 'unpaid', text: 'Licence prise à la FFESSM sans paiement HelloAsso : vérifier si elle n’a pas été prise dans un autre club.' });
   if (!p.ha?.licence && !p.ha?.pass && !p.ffessm && p.ha?.adhesion) out.push({ kind: 'no-licence', text: 'Ni licence ni Pass plongée payés au club : licence prise dans un autre club ?' });
   if (!r) return out;
+  // Nom, naissance, e-mail : VPDive fait foi, l'écart est seulement signalé (ADR 0001).
+  if (match.member) {
+    const diffs = [
+      !sameName(p.name, match.member.name) && nameScore(p.name, match.member.name) < 0.9 ? `nom « ${match.member.name} »` : '',
+      p.birthDate && r.birthday && r.birthday !== p.birthDate ? `né le ${frDate(r.birthday)}` : '',
+      otherEmail(p, r) ? `e-mail ${r.email}` : '',
+    ].filter(Boolean);
+    if (diffs.length) out.push({ kind: 'identity', text: `Dans VPDive : ${diffs.join(', ')}.` });
+  }
   if (!r.member && p.ha?.adhesion) out.push({ kind: 'guest', text: 'Statut Invité dans VPDive : à passer en Membre.' });
   // Seulement face à une ligne FFESSM : sans elle, on ne sait pas quel numéro attendre.
   const lic = ficheLicence(r, p.ffessm?.licence);
@@ -998,7 +997,7 @@ export function linkFor(p: Pick<Person, 'key' | 'haKey'>, links: Record<string, 
 // ── Rapprochement V2 : un écran, un écart par information ──────────
 
 /** Les colonnes de l'écran : le lien avec VPDive, puis une par information. */
-export type Field = 'link' | 'licence' | 'adhesion' | 'insurance' | 'brevets';
+export type Field = 'link' | 'identity' | 'licence' | 'adhesion' | 'insurance' | 'brevets';
 
 /**
  * Un écart et son action : une correction (`fix`, l'appli l'écrit dans VPDive),
@@ -1016,6 +1015,7 @@ export interface Gap {
 
 const FIX_FIELD: Record<FixKind, Field> = { season: 'adhesion', licence: 'licence', 'licence-add': 'licence', insurance: 'insurance', brevets: 'brevets' };
 const CASE_FIELD: Record<CaseKind, Field> = {
+  identity: 'identity',
   homonym: 'link',
   family: 'link',
   absent: 'link',
@@ -1033,15 +1033,20 @@ const isGapCell = (c: Cell) => c.mark === 'missing' || c.mark === 'diff';
 const hash = (s: string) => [...s].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) | 0, 7).toString(36);
 
 /** Les écarts d'une personne, dans l'ordre des colonnes. */
-export function gapsOf(row: { p: Pick<Person, 'key'>; view: PersonView; fixes: Fix[]; cases: Case[] }): Gap[] {
-  const sigOf = (field: Field) => (field === 'link' ? row.p.key : hash(['helloasso', 'ffessm', 'vpdive'].map((s) => row.view[field][s as keyof ItemView].text).join('|')));
+export function gapsOf(row: { p: Pick<Person, 'key'>; match: Pick<Match, 'member' | 'candidates'>; view: PersonView; fixes: Fix[]; cases: Case[] }): Gap[] {
+  const sigOf = (field: Field) =>
+    field === 'link'
+      ? hash([row.match.member?.id ?? '', ...row.match.candidates.map((m) => m.id)].join('|'))
+      : field === 'identity'
+        ? hash(row.cases.filter((c) => c.kind === 'identity').map((c) => c.text).join('|'))
+        : hash(['helloasso', 'ffessm', 'vpdive'].map((s) => row.view[field][s as keyof ItemView].text).join('|'));
   const out: Gap[] = [];
-  for (const field of ['link', ...ITEMS] as Field[]) {
+  for (const field of ['link', 'identity', ...ITEMS] as Field[]) {
     const own: Gap[] = [
       ...row.fixes.filter((f) => FIX_FIELD[f.kind] === field).map((f) => ({ field, kind: `fix-${f.kind}`, fix: f, sig: sigOf(field) })),
       ...row.cases.filter((c) => CASE_FIELD[c.kind] === field).map((c) => ({ field, kind: c.kind, case: c, sig: sigOf(field) })),
     ];
-    if (!own.length && field !== 'link' && (isGapCell(row.view[field].vpdive) || isGapCell(row.view[field].ffessm))) own.push({ field, kind: `gap-${field}`, sig: sigOf(field) });
+    if (!own.length && field !== 'link' && field !== 'identity' && (isGapCell(row.view[field].vpdive) || isGapCell(row.view[field].ffessm))) own.push({ field, kind: `gap-${field}`, sig: sigOf(field) });
     out.push(...own);
   }
   return out;

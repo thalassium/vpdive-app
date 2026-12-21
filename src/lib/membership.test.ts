@@ -233,12 +233,12 @@ test('rapprochement : toujours vers un compte Membre ; un invité homonyme n’e
   ];
   const rec = (over: Partial<VpRecord>): VpRecord => ({ email: '', birthday: '', seasons: [], licences: [], insurance: '', insuranceYear: null, member: true, levels: [], ...over });
   const [st] = buildPeople([item({ firstName: 'Stéphane', lastName: 'SARTORETTO', birthDate: '1967-12-07' })], [], 2027);
+  // Le nom seul propose sans relier (ADR 0001) : le compte Membre seul, pas l'invité.
   const m = matchPerson(st!, dir, { guest: rec({ member: false }), member: rec({}) });
-  assert.equal(m.status, 'sure');
-  assert.equal(m.member?.id, 'member');
-  assert.equal(m.why, 'seul compte Membre à ce nom');
+  assert.equal(m.status, 'confirm');
+  assert.deepEqual(m.candidates.map((c) => c.id), ['member']);
   // La preuve sur l'invité ne l'emporte pas sur le compte Membre.
-  assert.equal(matchPerson(st!, dir, { guest: rec({ member: false, birthday: '1967-12-07' }), member: rec({}) }).member?.id, 'member');
+  assert.deepEqual(matchPerson(st!, dir, { guest: rec({ member: false, birthday: '1967-12-07' }), member: rec({}) }).candidates.map((c) => c.id), ['member']);
   // Deux comptes Membre homonymes, rien pour trancher : à confirmer, sans l'invité.
   const two = matchPerson(st!, [...dir, { id: 'm2', name: 'SARTORETTO Stéphane', picture: '' }], { guest: rec({ member: false }), member: rec({}), m2: rec({}) });
   assert.equal(two.status, 'confirm');
@@ -297,12 +297,12 @@ test('rapprochement : une naissance différente sur la fiche interdit « sûr »
   // Seul compte Membre au même nom, mais né en 2010.
   const homonyme = [{ id: 'j', name: 'DUPONT Jean', picture: '' }];
   assert.equal(matchPerson(jean!, homonyme, { j: rec({ birthday: '2010-06-06' }) }).status, 'confirm');
-  assert.equal(matchPerson(jean!, homonyme, { j: rec({}) }).status, 'sure', 'naissance vide sur la fiche : le nom seul vaut encore');
+  assert.equal(matchPerson(jean!, homonyme, { j: rec({}) }).status, 'confirm', 'naissance vide sur la fiche : le nom seul ne fait que proposer');
   // Même e-mail, mais pas la même personne (le parent qui a donné son e-mail).
   assert.equal(matchPerson(jean!, homonyme, { j: rec({ birthday: '2010-06-06', email: 'jean@ex.org' }) }).status, 'confirm');
   // Un autre e-mail propre, sans naissance : le nom seul ne suffit plus.
   assert.equal(matchPerson(jean!, homonyme, { j: rec({ email: 'autre@ex.org' }) }).status, 'confirm');
-  assert.equal(matchPerson(jean!, homonyme, { j: rec({ email: 'parent@example.org' }) }).status, 'sure', 'e-mail du payeur : pas un doute');
+  assert.equal(matchPerson(jean!, homonyme, { j: rec({ email: 'jean@ex.org' }) }).why, 'même e-mail');
   // Léa / Léa-Marie.
   const [lea] = buildPeople([item({})], [], 2027);
   const leaMarie = [{ id: 'lm', name: 'MARTIN Léa-Marie', picture: '' }];
@@ -457,9 +457,7 @@ test('parents : même nom de famille ou payeur HelloAsso ; un seul compte au mê
   const [adrien] = buildPeople([item({ firstName: 'Adrien', lastName: 'Cheminee', birthDate: '1985-01-01' })], [], 2027);
   const one = [{ id: 'x', name: 'CHEMINÉE Adrien', picture: '' }];
   const rec: VpRecord = { email: '', birthday: '', seasons: [], licences: [], insurance: '', insuranceYear: null, member: false, levels: [] };
-  const m = matchPerson(adrien!, one, { x: rec });
-  assert.equal(m.status, 'sure');
-  assert.equal(m.why, 'même nom (accents près)');
+  assert.equal(matchPerson(adrien!, one, { x: rec }).status, 'confirm', 'même nom, accents près : proposé, pas relié');
 });
 
 test('licence FFESSM : même règle que le suivi des documents (numéro sous toutes ses formes, organisation qui fait foi)', () => {
@@ -474,7 +472,7 @@ test('rapprochement V2 : chaque information en écart porte une action (correcti
   const upToDate: VpRecord = { email: '', birthday: '', seasons: ['2027'], licences: [{ number: 'A-16-733717', organization: 'FFESSM', expires: '2027-12-31', id: 7 }], insurance: 'Assurance Loisir 2', insuranceYear: 2026, member: true, levels: [] };
   const gaps = (r: VpRecord | null, m: Match = sure) => {
     const view = viewOf(lea!, r, 2027, null);
-    return gapsOf({ p: lea!, view, fixes: quickFixes(lea!, m, r, 2027), cases: arbitrageCases(lea!, m, r, view, 2027) });
+    return gapsOf({ p: lea!, match: m, view, fixes: quickFixes(lea!, m, r, 2027), cases: arbitrageCases(lea!, m, r, view, 2027) });
   };
   assert.deepEqual(gaps(upToDate), []);
   // Saison absente, licence ancienne, assurance d'une autre saison : une correction chacune, dans sa colonne.
@@ -517,4 +515,24 @@ test('rapprochement V2 : le compte VPDive trouvé par la licence, puis l’e-mai
   assert.deepEqual(strongCandidates(lea!, index.slice(3)), []);
   // Le même e-mail sur deux comptes (un parent et son enfant) : pas une preuve.
   assert.deepEqual(strongCandidates(lea!, [index[1]!, e('kid', { email: 'lea@example.org' })]), []);
+});
+
+test('rapprochement V2 : nom, naissance et e-mail différents dans VPDive sont signalés ; un lien accepté revient si les candidats changent', () => {
+  const [lea] = buildPeople([item({})], [], 2027);
+  const member = { id: 'u1', name: 'DURAND Léa', picture: '' };
+  const chosen = { status: 'sure' as const, member, why: 'choisi par Lucas', candidates: [] };
+  const r: VpRecord = { email: 'lea.durand@example.org', birthday: '1990-04-03', seasons: ['2027'], licences: [], insurance: '', insuranceYear: null, member: true, levels: [] };
+  const identity = arbitrageCases(lea!, chosen, r, viewOf(lea!, r, 2027, null), 2027).filter((c) => c.kind === 'identity');
+  assert.equal(identity.length, 1);
+  assert.match(identity[0]!.text, /DURAND Léa/);
+  assert.match(identity[0]!.text, /03\/04\/1990/);
+  assert.match(identity[0]!.text, /lea\.durand@example\.org/);
+  const same = { ...r, email: 'lea@example.org', birthday: '1990-04-02' };
+  assert.deepEqual(arbitrageCases(lea!, { ...chosen, member: { ...member, name: 'MARTIN Léa' } }, same, viewOf(lea!, same, 2027, null), 2027).filter((c) => c.kind === 'identity'), []);
+  const sig = (candidates: VpMember[]) => {
+    const m = { status: 'confirm' as const, member: null, why: '', candidates };
+    const view = viewOf(lea!, null, 2027, null);
+    return gapsOf({ p: lea!, match: m, view, fixes: [], cases: arbitrageCases(lea!, m, null, view, 2027) }).find((g) => g.field === 'link')!.sig;
+  };
+  assert.notEqual(sig([member]), sig([member, { id: 'u2', name: 'MARTIN Léa', picture: '' }]));
 });

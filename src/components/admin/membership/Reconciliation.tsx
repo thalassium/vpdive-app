@@ -144,7 +144,7 @@ const EMOJI: Record<Cell['mark'], { sign: string; label: string }> = {
 function PersonRow({ row, data }: { row: Row; data: MembershipData }) {
   const { p, match, view, pending, gaps } = row;
   const { choose } = data;
-  const linkGaps = gaps.filter((g) => g.field === 'link');
+  const linkGaps = gaps.filter((g) => g.field === 'link' || g.field === 'identity');
   return (
     <li className={`card lg:rounded-none lg:last:rounded-b-2xl lg:border-0 lg:shadow-none grid gap-3 lg:gap-4 p-4 lg:px-4 lg:py-3 ${GRID} items-start`}>
       <div className="min-w-0">
