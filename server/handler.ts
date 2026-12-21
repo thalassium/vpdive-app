@@ -570,7 +570,7 @@ export async function handleWith(request: Request, deps: Deps): Promise<Response
     }
 
     // Agenda participatif, groupes de travail, agendas importés (server/communityRoutes.ts).
-    const community = await communityAction(action ?? '', { request, url, store, caller, role, updateShared, parseBody, fetchFeed: deps.fetchFeed, push: deps.push ?? null });
+    const community = await communityAction(action ?? '', { request, url, store, caller, role, known, updateShared, parseBody, fetchFeed: deps.fetchFeed, push: deps.push ?? null });
     if (community) return community;
 
     if (action === 'roles' && request.method === 'GET') {

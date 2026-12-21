@@ -279,10 +279,10 @@ export function chatFields(body: unknown): Pick<WorkGroup, 'name'> {
 }
 
 /** Un membre crée un groupe de discussion avec les personnes choisies, sans validation. */
-export function createChat(doc: GroupsDoc | null, name: unknown, members: unknown, by: Person, now = new Date()): { doc: GroupsDoc; group: WorkGroup } {
+export function createChat(doc: GroupsDoc | null, name: unknown, members: unknown, by: Person, known: Record<string, { name: string }> = {}, now = new Date()): { doc: GroupsDoc; group: WorkGroup } {
   const r = createGroup(doc, { ...chatFields({ name }), description: '', themeId: null }, by, now);
   let next: GroupsDoc = { ...r.doc, [r.group.id]: { ...r.group, chat: true } };
-  for (const p of Array.isArray(members) ? members.slice(0, 50) : []) next = addMember(next, r.group.id, p, by, false);
+  for (const p of Array.isArray(members) ? members.slice(0, 50) : []) next = addMember(next, r.group.id, p, by, false, known);
   return { doc: next, group: next[r.group.id]! };
 }
 
@@ -322,12 +322,14 @@ export function joinGroup(doc: GroupsDoc | null, id: unknown, who: Person, join:
 }
 
 /** Un membre du projet (ou un admin) y ajoute quelqu'un, sans validation. */
-export function addMember(doc: GroupsDoc | null, id: unknown, person: unknown, by: Person, admin: boolean): GroupsDoc {
+export function addMember(doc: GroupsDoc | null, id: unknown, person: unknown, by: Person, admin: boolean, known: Record<string, { name: string }> = {}): GroupsDoc {
   const g = needGroup(doc, id);
   if (!admin && !isMember(g, by.uct)) throw new Forbidden('Rejoignez le projet pour y ajouter quelqu’un.');
   const p = (person && typeof person === 'object' ? person : {}) as Record<string, unknown>;
-  const name = line(p.name, 120);
-  if (!validUct(p.uct) || !name) throw new InvalidInput('Membre inconnu.');
+  if (!validUct(p.uct)) throw new InvalidInput('Membre inconnu.');
+  // Le nom VPDive de qui a déjà ouvert l'appli prime ; seul celui des autres vient de qui l'ajoute.
+  const name = line(Object.hasOwn(known, p.uct) ? known[p.uct]!.name : '', 120) || line(p.name, 120);
+  if (!name) throw new InvalidInput('Membre inconnu.');
   if (isMember(g, p.uct)) return doc!;
   return { ...doc, [g.id]: { ...g, members: [...g.members, { uct: p.uct, name }] } };
 }

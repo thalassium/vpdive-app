@@ -854,6 +854,21 @@ test('non-lus des groupes : deux groupes ouverts au même instant sur deux appar
   assert.deepEqual([await unread(a), await unread(b)], [0, 0]);
 });
 
+test('groupes : le nom d’un membre ajouté est celui que l’appli connaît, pas celui envoyé par qui l’ajoute', async () => {
+  const store = memStore();
+  const paul = caller({ uct: PLAIN, name: 'Paul', email: 'paul@club.fr' });
+  const zoe = caller({ uct: 'zoe-uct-'.padEnd(24, 'z'), name: 'Zoé Durand', email: 'zoe@club.fr' });
+  const lea = { uct: 'lea-uct-'.padEnd(24, 'l'), name: 'Léa Petit' };
+  const max = caller({ uct: 'max-uct-'.padEnd(24, 'm'), name: 'Max Leroy', email: 'max@club.fr' });
+  const post = (query: string, body: unknown, who: Caller) => handleWith(req('POST', query, JSON.stringify(body)), deps(store, who));
+  await handleWith(req('GET', 'action=my_groups'), deps(store, zoe));
+  await handleWith(req('GET', 'action=my_groups'), deps(store, max));
+  const id = (await (await post('action=groups', { op: 'create_chat', name: 'Bureau', members: [{ uct: zoe.uct, name: 'Faux nom' }, lea] }, paul)).json()).id as string;
+  await post('action=groups', { op: 'add', id, member: { uct: max.uct, name: 'Autre faux nom' } }, paul);
+  const groups = (await (await handleWith(req('GET', 'action=my_groups'), deps(store, paul))).json()).groups as { id: string; members: { name: string }[] }[];
+  assert.deepEqual(groups.find((g) => g.id === id)!.members.map((m) => m.name), ['Paul', 'Zoé Durand', 'Léa Petit', 'Max Leroy'], 'Léa n’a jamais ouvert l’appli : le nom choisi reste');
+});
+
 test('groupes libres : créés depuis la Messagerie avec leurs membres, privés, absents d’Engagement', async () => {
   const store = memStore({ 'club:12:roles': rolesDoc({ superAdmins: [SUPER] }) });
   const paul = caller({ uct: PLAIN, name: 'Paul', email: 'paul@club.fr' });

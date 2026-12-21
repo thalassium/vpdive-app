@@ -109,6 +109,8 @@ export interface CommunityContext {
   store: Store;
   caller: Caller;
   role: Role;
+  /** Membres qui ont ouvert l'appli, avec leur nom VPDive. */
+  known: Record<string, { name: string }>;
   updateShared: <T>(store: Store, key: string, change: (current: T | null) => T) => Promise<T>;
   parseBody: (text: string) => Record<string, unknown> | null;
   /** Lecture d'un agenda importé (remplaçable dans les tests). */
@@ -364,14 +366,14 @@ export async function communityAction(action: string, ctx: CommunityContext): Pr
       ctx.updateShared<GroupsDoc>(store, groupsKey(club), (doc) => {
         if (typeof body.id === 'string' && typeof arriving === 'string' && !isMember(doc?.[body.id], arriving)) out.arriving = arriving;
         if (kind === 'create' || kind === 'create_chat') {
-          const r = kind === 'create' ? createGroup(doc, groupFields(body.group), me) : createChat(doc, body.name, body.members, me);
+          const r = kind === 'create' ? createGroup(doc, groupFields(body.group), me) : createChat(doc, body.name, body.members, me, ctx.known);
           out.group = r.group;
           return r.doc;
         }
         if (kind === 'update') return updateGroup(doc, body.id, body.group);
         if (kind === 'delete') return deleteGroup(doc, body.id);
         if (kind === 'remove') return removeMember(doc, body.id, body.uct);
-        if (kind === 'add') return addMember(doc, body.id, body.member, me, admin);
+        if (kind === 'add') return addMember(doc, body.id, body.member, me, admin, ctx.known);
         if (kind === 'join' || kind === 'leave') return joinGroup(doc, body.id, me, kind === 'join');
         throw new HttpError(400, 'Opération inconnue.');
       }),
