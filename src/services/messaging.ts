@@ -150,11 +150,16 @@ export const messaging = {
     await vpdive.messageStart([socket], text);
     drafts.delete(id);
     const find = (list: ChatSummary[]) => list.find((c) => c.members.some((m) => m.uct === socket))?.id ?? null;
-    // La nouvelle conversation est la plus récente : la première page suffit.
-    const found = find(await messaging.chats(me, { quick: true }));
-    if (found) return found;
-    await wait(1000);
-    return find(await messaging.chats(me, { quick: true }));
+    // Le message est parti : un échec de la relecture ne doit pas le faire renvoyer (null = envoyé, pas encore listé).
+    try {
+      // La nouvelle conversation est la plus récente : la première page suffit.
+      const found = find(await messaging.chats(me, { quick: true }));
+      if (found) return found;
+      await wait(1000);
+      return find(await messaging.chats(me, { quick: true }));
+    } catch {
+      return null;
+    }
   },
 
   /** Conversations non lues (pastille de l'onglet) : d'après la liste si elle est récente, sinon demandé à VPDive. */
