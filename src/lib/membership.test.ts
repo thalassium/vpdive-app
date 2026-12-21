@@ -39,6 +39,7 @@ import {
   checksOf,
   strongCandidates,
   type Gap,
+  shortLevels,
   type Match,
   type Person,
   type HaItem,
@@ -429,7 +430,7 @@ test('assurance payée sur HelloAsso ⇒ dans VPDive : correction rapide si sûr
   // Formule illisible : pas de correction rapide, arbitrage.
   const [odd] = buildPeople([item({}), item({ id: 3, tier: 'Assurance complémentaire' })], [], 2027);
   assert.ok(!quickFixes(odd!, sure, none, 2027).some((f) => f.kind === 'insurance'));
-  assert.deepEqual(arbitrageCases(odd!, sure, none, viewOf(odd!, none, 2027, null), 2027).map((c) => c.kind), ['no-licence', 'insurance-missing']);
+  assert.deepEqual(arbitrageCases(odd!, sure, none, viewOf(odd!, none, 2027, null), 2027).map((c) => c.kind), ['insurance-missing']);
   // Ligne FFESSM « Aucune » : la FFESSM fait foi, pas d'écriture ; arbitrage (à prendre sur Mon Club).
   const row = { licence: 'A-16-733717', name: 'MARTIN Léa', birthDate: '1990-04-02', season: 2027, subscribedAt: '', insurance: 'Aucune', category: '', pricing: 'Normal' };
   const [taken] = buildPeople([item({}), paid], [row], 2027);
@@ -576,4 +577,33 @@ test('rapprochement : son propre e-mail prouve le compte même sous un autre nom
   const [tom] = buildPeople([item({ firstName: 'Tom', lastName: 'Petit', email: 'claire@example.org', payerEmail: 'claire@example.org', payerName: 'Claire Durand' })], [], 2027);
   const claire = [{ id: 'c', name: 'DURAND Claire', picture: '' }];
   assert.equal(matchPerson(tom!, claire, { c: rec({ email: 'claire@example.org' }) }, undefined, claire).status, 'confirm');
+});
+
+test('rapprochement : licence prise ailleurs, licence payée introuvable, e-mail différent, brevets de la fiche', () => {
+  const sure: Match = { status: 'sure', member: { id: 'u1', name: 'MARTIN Léa', picture: '' }, why: '', candidates: [] };
+  const fiche: VpRecord = { email: '', birthday: '1990-04-02', seasons: ['2027'], licences: [], insurance: '', insuranceYear: null, member: true, levels: ['P - Plongeur(se) Niveau 3 (P3-N3)', 'P - Réaction et intervention face à un accident - Plongée'] };
+  const held = { ...fiche, licences: [{ number: 'A-20-1', organization: 'FFESSM', expires: '2027-12-31' }] };
+  const cell = (p: Person, r: VpRecord | null) => checksOf(p, r, viewOf(p, r, 2027, {}), 2027);
+  const kinds = (p: Person, r: VpRecord | null, m = sure) => arbitrageCases(p, m, r, viewOf(p, r, 2027, {}), 2027).map((c) => c.kind);
+  // Adhésion seule : licencié dans un autre club, rien à signaler, avec ou sans licence sur la fiche.
+  const [elsewhere] = buildPeople([item({})], [], 2027);
+  for (const r of [fiche, held]) {
+    assert.deepEqual(kinds(elsewhere!, r), []);
+    assert.deepEqual(cell(elsewhere!, r).fedLicence, { mark: 'none', text: 'Autre club' });
+  }
+  assert.equal(cell(elsewhere!, fiche).fedBrevets.text, 'VPDive : P3, RIFA');
+  // Un deuxième prénom n'est pas un autre nom.
+  assert.deepEqual(kinds(elsewhere!, fiche, { ...sure, member: { ...sure.member!, name: 'MARTIN Léa Aline Rose' } }), []);
+  assert.deepEqual(kinds(elsewhere!, fiche, { ...sure, member: { ...sure.member!, name: 'MARTIN Paul' } }), ['identity']);
+  assert.equal(cell(elsewhere!, null).haAdhesion.text, 'payée le 15/09/2026');
+  // Licence payée, absente de l'export : signalée sauf si la fiche en porte une de la saison.
+  const [paid] = buildPeople([item({}), item({ id: 2, tier: 'Licence FFESSM ADULTE (+ de 16ans)' })], [], 2027);
+  assert.deepEqual(kinds(paid!, fiche), ['not-taken']);
+  assert.equal(cell(paid!, fiche).fedLicence.mark, 'bad');
+  assert.deepEqual(kinds(paid!, held), []);
+  assert.equal(cell(paid!, held).fedLicence.mark, 'ok');
+  assert.deepEqual(kinds(paid!, null), [], 'fiche pas encore lue');
+  // E-mail différent, même nom et même naissance : pas un écart.
+  assert.deepEqual(kinds(elsewhere!, { ...fiche, email: 'autre@example.org' }), []);
+  assert.deepEqual(shortLevels(['P-Plongeur Niveau 4 (P4-N4)', 'P - Plongeur(se) Niveau 4 (P4-N4) (P4)', 'P - Enseignant 1 - Initiateur (Directeur de bassin)', 'Plongeur(se) Niveau 4 (P4-N4 - Guide de palanquée)', 'Plongeur encadré à 40m', 'Plongeur Or']), ['P4', 'E1', 'PE40', 'Plongeur Or']);
 });

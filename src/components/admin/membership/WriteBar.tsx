@@ -49,10 +49,11 @@ export function WriteResults({ data }: { data: MembershipData }) {
   );
 }
 
-/** La barre du bas : les corrections des personnes cochées, puis l'avancement de l'écriture. */
-export function WriteBar({ data, selected, onWrite }: { data: MembershipData; selected: Row[]; onWrite: () => void }) {
-  const { progress, writing, setPicked, stopAfterCurrent } = data;
-  if (!writing && !selected.length) return null;
+/** La barre du bas : écrire les corrections des personnes cochées (sans coche, de toutes), puis l'avancement de l'écriture. */
+export function WriteBar({ data, rows, onWrite }: { data: MembershipData; /** Personnes que l'appli peut corriger. */ rows: Row[]; onWrite: (rows: Row[]) => void }) {
+  const { progress, writing, picked, stopAfterCurrent } = data;
+  const checked = rows.filter((r) => picked.has(r.p.key));
+  const list = checked.length ? checked : rows;
   return (
     <div className="sticky bottom-4 z-10 rounded-2xl px-4 py-3 bg-bar text-on-bar border border-line shadow-lift flex flex-wrap items-center gap-3" aria-live="polite">
       {writing ? (
@@ -66,17 +67,9 @@ export function WriteBar({ data, selected, onWrite }: { data: MembershipData; se
           </button>
         </>
       ) : (
-        <>
-          <span className="text-sm font-medium tabular-nums">
-            {selected.length} personne{selected.length > 1 ? 's' : ''}
-          </span>
-          <button type="button" disabled={!!progress} onClick={onWrite} className="btn btn-primary">
-            Mettre à jour VPDive
-          </button>
-          <button type="button" onClick={() => setPicked(new Set())} className="btn btn-quiet sm:h-9 text-sm">
-            Tout décocher
-          </button>
-        </>
+        <button type="button" disabled={!!progress || !list.length} onClick={() => onWrite(list)} className="btn btn-primary">
+          {list.length ? `Mettre à jour ${list.length} fiche${list.length > 1 ? 's' : ''} VPDive` : 'Rien à écrire dans VPDive'}
+        </button>
       )}
     </div>
   );

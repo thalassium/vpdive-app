@@ -28,6 +28,7 @@ export function LinkPicker({ row, onChoose }: { row: Row; onChoose: (uct: string
     <div className="flex flex-wrap items-center gap-2 text-sm">
       {match.obsolete && <p className="basis-full text-warn">{match.obsolete}</p>}
       {pending && <span className="text-muted">Lecture des fiches…</span>}
+      {!pending && !match.candidates.length && !family.length && <span className="basis-full text-muted">Aucun compte VPDive trouvé</span>}
       {match.candidates.map((m) => (
         <Candidate key={m.id} member={m} action="C’est lui" onPick={() => onChoose(m.id)} />
       ))}

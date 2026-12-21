@@ -1,9 +1,10 @@
 import { Fragment, useState } from 'react';
 import { Check as CheckIcon, ChevronDown, X } from 'lucide-react';
 import { frDate } from '../../../lib/dates';
-import { acceptanceOf, isElsewhere, seasonLabel, type Cell, type Check, type Column, type Gap, type ItemView } from '../../../lib/membership';
+import { acceptanceOf, isElsewhere, seasonLabel, type Cell, type Check, type Column, type Gap, type GapTab, type ItemView } from '../../../lib/membership';
 import { MemberSheetButton } from '../../member/MemberLink';
-import { GapLine, VpdiveLink } from './GapLine';
+import { GapLine, MonClubLink, VpdiveLink } from './GapLine';
+import { LinkPicker } from './pickers';
 import { FIELD_LABEL, type Row } from './shared';
 import type { MembershipData } from './useMembershipData';
 
@@ -20,13 +21,14 @@ const edge = (c: Column) => (c === 'haAdhesion' || c === 'fedLicence' ? EDGE : '
 
 /**
  * Le tableau de contrôle : une ligne par personne, un bloc de colonnes par base
- * de référence, un signe par case (VPDive conforme ou non), l'action à droite.
+ * de référence, un signe par case (VPDive conforme ou non) et la valeur, l'action
+ * de l'onglet à droite.
  * Le détail (valeurs de chaque base, écart par écart) s'ouvre sous la ligne.
  */
-export function CheckTable({ rows, data, onWrite }: { rows: Row[]; data: MembershipData; onWrite: (row: Row, gaps: Gap[]) => void }) {
+export function CheckTable({ tab, rows, data, onWrite }: { tab: GapTab; rows: Row[]; data: MembershipData; onWrite: (row: Row, gaps: Gap[]) => void }) {
   const { season, picked, setPicked, writable, writing } = data;
   const [opened, setOpened] = useState<string | null>(null);
-  const pickable = rows.filter((r) => writable(r).length).map((r) => r.p.key);
+  const pickable = rows.filter((r) => tab === 'fix' && writable(r).length).map((r) => r.p.key);
   const all = pickable.length > 0 && pickable.every((k) => picked.has(k));
   const toggle = (keys: string[], on: boolean) => setPicked((s) => new Set(on ? [...s, ...keys] : [...s].filter((k) => !keys.includes(k))));
   return (
@@ -73,6 +75,7 @@ export function CheckTable({ rows, data, onWrite }: { rows: Row[]; data: Members
           {rows.map((r) => (
             <PersonRow
               key={r.p.key}
+              tab={tab}
               row={r}
               data={data}
               open={opened === r.p.key}
@@ -87,16 +90,19 @@ export function CheckTable({ rows, data, onWrite }: { rows: Row[]; data: Members
   );
 }
 
-function PersonRow({ row, data, open, onOpen, onPick, onWrite }: { row: Row; data: MembershipData; open: boolean; onOpen: () => void; onPick: (on: boolean) => void; onWrite: (row: Row, gaps: Gap[]) => void }) {
+function PersonRow({ tab, row, data, open, onOpen, onPick, onWrite }: { tab: GapTab; row: Row; data: MembershipData; open: boolean; onOpen: () => void; onPick: (on: boolean) => void; onWrite: (row: Row, gaps: Gap[]) => void }) {
   const { season, checks, picked, writable, writing, progress, saveCheck } = data;
   const { p, match, view, columns, pending } = row;
   const ignored = (g: Gap) => !!acceptanceOf(p, g, season, checks).check;
-  const todo = row.gaps.filter((g) => g.field !== 'link' && !isElsewhere(g) && !ignored(g));
-  const fixes = writable(row);
-  const identity = todo.find((g) => g.field === 'identity');
-  const ignoreAll = async () => {
-    for (const g of todo) await saveCheck(acceptanceOf(p, g, season, checks).key, true, '', g.sig);
+  /** Les écarts que cet onglet montre. */
+  const shown = row.gaps.filter((g) => g.field !== 'link' && (ignored(g) ? tab === 'ignored' : tab === (isElsewhere(g) ? 'elsewhere' : 'fix')));
+  const fixes = tab === 'fix' ? writable(row) : [];
+  const uct = match.member?.id;
+  const setIgnored = async (on: boolean) => {
+    for (const g of shown) await saveCheck(acceptanceOf(p, g, season, checks).key, on, '', on ? g.sig : undefined);
   };
+  /** « Pas dans VPDive » : une décision sur le compte, défaite avec le reste. */
+  const aside = tab === 'ignored' && !match.member && !match.parent && !!match.why;
   return (
     <Fragment>
       <tr onClick={(e) => !(e.target as Element).closest('button, a, input') && onOpen()} className={`border-t border-line cursor-pointer hover:bg-raised ${open ? 'bg-raised' : ''}`}>
@@ -108,7 +114,13 @@ function PersonRow({ row, data, open, onOpen, onPick, onWrite }: { row: Row; dat
             <ChevronDown aria-hidden className={`w-4 h-4 mt-0.5 shrink-0 text-muted transition-transform ${open ? '' : '-rotate-90'}`} />
             <span className="min-w-0 break-words">{p.name}</span>
           </button>
-          {identity && <p className="pl-5.5 text-warn break-words">{identity.case!.text}</p>}
+          {tab === 'link' && <p className="pl-5.5 text-muted break-words">{[p.birthDate && `né le ${frDate(p.birthDate)}`, p.email].filter(Boolean).join(' · ')}</p>}
+          {aside && <p className="pl-5.5 text-muted break-words first-letter:uppercase">{match.why}</p>}
+          {shown.map((g) => g.case && (
+            <p key={g.kind} className="pl-5.5 text-warn break-words">
+              {g.case.text}
+            </p>
+          ))}
         </th>
         {COLUMNS.map((c) => (
           <td key={c.key} className={`px-3 py-2.5 align-top ${edge(c.key)}`}>
@@ -116,19 +128,33 @@ function PersonRow({ row, data, open, onOpen, onPick, onWrite }: { row: Row; dat
           </td>
         ))}
         <td className={`px-3 py-2 align-top ${EDGE}`}>
-          {todo.length > 0 && (
-            <div className="grid 2xl:grid-cols-[1.35fr_1fr] gap-1.5">
-              {fixes.length > 0 ? (
-                <button type="button" disabled={!!writing || !!progress} onClick={() => onWrite(row, fixes)} className="btn btn-primary sm:h-9 px-3 text-sm">
-                  Mettre à jour VPDive{fixes.length > 1 && ` (${fixes.length})`}
+          {tab === 'link' ? (
+            <LinkPicker row={row} onChoose={(id, relation) => void data.choose(p, id, relation)} />
+          ) : tab === 'ignored' ? (
+            <button type="button" onClick={() => {
+                if (aside) void data.choose(p, null);
+                void setIgnored(false);
+              }}
+              className="btn btn-quiet sm:h-9 text-sm">
+              Reproposer
+            </button>
+          ) : (
+            shown.length > 0 && (
+              <div className="grid 2xl:grid-cols-[1.35fr_1fr] gap-1.5">
+                {fixes.length > 0 ? (
+                  <button type="button" disabled={!!writing || !!progress} onClick={() => onWrite(row, fixes)} className="btn btn-primary sm:h-9 px-3 text-sm">
+                    Mettre à jour VPDive{fixes.length > 1 && ` (${fixes.length})`}
+                  </button>
+                ) : tab === 'elsewhere' ? (
+                  <MonClubLink />
+                ) : (
+                  uct && <VpdiveLink uct={uct} className="px-3" />
+                )}
+                <button type="button" onClick={() => void setIgnored(true)} className="btn btn-quiet sm:h-9 px-3 text-sm">
+                  Ne plus proposer
                 </button>
-              ) : (
-                match.member && <VpdiveLink uct={match.member.id} className="px-3" />
-              )}
-              <button type="button" onClick={() => void ignoreAll()} className="btn btn-quiet sm:h-9 px-3 text-sm">
-                Ne plus proposer
-              </button>
-            </div>
+              </div>
+            )
           )}
         </td>
       </tr>
@@ -145,12 +171,15 @@ function PersonRow({ row, data, open, onOpen, onPick, onWrite }: { row: Row; dat
 }
 
 function CheckCell({ check, pending }: { check: Check; pending: boolean }) {
-  if (check.mark === 'none') return <span className="text-muted">{pending ? '…' : '–'}</span>;
-  if (check.mark === 'ok') return <CheckIcon role="img" aria-label="conforme" className="w-5 h-5 text-ok" />;
+  const text = check.text || (pending ? '…' : '–');
+  if (check.mark === 'none') return <span className="text-muted line-clamp-2" title={check.text}>{text}</span>;
+  const [Icon, tone, label] = check.mark === 'ok' ? [CheckIcon, 'text-ok', 'conforme'] : [X, 'text-danger', 'en écart'];
   return (
-    <span className="flex items-start gap-1.5 text-danger">
-      <X role="img" aria-label="en écart" className="w-5 h-5 shrink-0" />
-      <span className="min-w-0 break-words text-ink">{check.text}</span>
+    <span className="flex items-start gap-1.5">
+      <Icon role="img" aria-label={label} className={`w-5 h-5 shrink-0 ${tone}`} />
+      <span className="min-w-0 break-words text-ink line-clamp-3" title={check.text}>
+        {text}
+      </span>
     </span>
   );
 }
@@ -178,6 +207,12 @@ function Detail({ row, data, view, onWrite }: { row: Row; data: MembershipData; 
           ) : null}
           {m && <MemberSheetButton member={{ uct: m.id, name: m.name, picture: m.picture }} className="-my-2" />}
         </dd>
+        {record && (
+          <>
+            <dt className="text-muted">Niveaux VPDive</dt>
+            <dd className="text-ink">{record.levels.join(', ') || 'aucun'}</dd>
+          </>
+        )}
       </dl>
       <table className="w-full table-fixed text-left">
         <thead className="text-muted">

@@ -15,6 +15,14 @@ export function VpdiveLink({ uct, className = '' }: { uct: string; className?: s
   );
 }
 
+export function MonClubLink() {
+  return (
+    <a href={MON_CLUB} target="_blank" rel="noreferrer" className="btn btn-quiet sm:h-9 text-sm">
+      Mon Club <ExternalLink className="w-4 h-4" />
+    </a>
+  );
+}
+
 /** Un écart et ses gestes : l'écrire ou aller le régler, ne plus le proposer ; ignoré : qui, quand, pourquoi, et le reproposer. */
 export function GapLine({ row, gap, data, onWrite }: { row: Row; gap: Gap; data: MembershipData; onWrite?: (row: Row, gaps: Gap[]) => void }) {
   const { season, checks, saveCheck, blocked, targets, writing, progress } = data;
@@ -44,9 +52,7 @@ export function GapLine({ row, gap, data, onWrite }: { row: Row; gap: Gap; data:
       ) : (
         <>
           {isElsewhere(gap) ? (
-            <a href={MON_CLUB} target="_blank" rel="noreferrer" className="btn btn-quiet sm:h-9 text-sm">
-              Mon Club <ExternalLink className="w-4 h-4" />
-            </a>
+            <MonClubLink />
           ) : gap.fix && !why && onWrite ? (
             <button type="button" disabled={!!writing || !!progress} onClick={() => onWrite(row, [gap])} className="btn btn-quiet sm:h-9 text-sm">
               Mettre à jour

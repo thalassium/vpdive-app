@@ -23,6 +23,9 @@ VPDive est le fichier maître des membres, mais il est tenu à la main. HelloAss
 - **Un seul écran** (`#adhesions`, admins, sur ordinateur). VPDive, la base contrôlée, n'a pas de colonne : une ligne par Personne, un bloc de colonnes par base de référence (HelloAsso, FFESSM), un signe par case, les actions à droite, le détail sous la ligne.
 - **Des onglets par travail à faire** : À relier / À corriger (dans VPDive) / À régler ailleurs (Mon Club, ou avec la personne) / Ignorés / À jour. Une Personne peut être dans plusieurs.
 - **HelloAsso et la FFESSM se contredisent sur l'assurance** : celle de la FFESSM est écrite dans VPDive, et la contradiction va dans À régler ailleurs.
+- **Un adhérent sans licence payée au club est licencié « Autre club »** : c'est normal, et son numéro ne se compare pas (en attendant l'API FFESSM). On signale l'inverse : une licence payée sur HelloAsso, ni dans l'export FFESSM, ni valable pour la saison sur la fiche.
+- **Un e-mail différent n'est pas un écart à lui seul** ; il n'est dit qu'avec un nom ou une naissance qui diffère.
+- **Brevets** : l'export FFESSM ne dit que ceux passés au club sur sa période. Sans brevet dans l'export, l'écran montre les niveaux de la fiche, sans juger.
 - **Saison en cours seulement.** Pas d'annulation automatique : le journal garde la fiche d'avant chaque écriture.
 
 ## Conséquences

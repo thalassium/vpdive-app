@@ -1,11 +1,9 @@
 import { useState, type ReactNode } from 'react';
 import { useConfirm } from '../../../hooks/useConfirm';
-import { acceptanceOf, isElsewhere, type Gap, type GapTab } from '../../../lib/membership';
+import { sameName, type Gap, type GapTab } from '../../../lib/membership';
 import { GabianLoader } from '../../Gabian';
 import { CheckTable } from './CheckTable';
-import { GapLine } from './GapLine';
-import { LinkPicker } from './pickers';
-import { gapText, jobsFor, type Row } from './shared';
+import { FIELD_LABEL, gapText, jobsFor, type Row } from './shared';
 import type { MembershipData } from './useMembershipData';
 import { WriteBar, WriteResults } from './WriteBar';
 
@@ -19,27 +17,26 @@ const TABS: { key: GapTab; label: string }[] = [
 
 /**
  * Le rapprochement : les personnes de la saison, rangées par ce qu'il y a à
- * faire. VPDive se corrige dans le tableau ; relier, régler ailleurs et ignorés
- * sont des listes, sans rien à comparer.
+ * faire ; le même tableau partout, avec l'action de l'onglet.
  */
 export function Reconciliation({ data, matches, tools }: { data: MembershipData; matches: (r: Row) => boolean; tools: ReactNode }) {
-  const { season, checks, rows, loading, haError, loadError, picked, writable, targets, writeJobs, choose } = data;
+  const { rows, loading, haError, loadError, writable, writing, targets, writeJobs } = data;
   const { confirm, confirmDialog } = useConfirm();
   const [chosen, setChosen] = useState<GapTab | null>(null);
   const count = (t: GapTab) => rows.filter((r) => r.tabs.includes(t)).length;
   // Tant que l'admin n'a pas choisi : le premier onglet où il y a à faire.
   const tab = chosen ?? (['link', 'fix', 'elsewhere'] as const).find(count) ?? 'ok';
   const shown = rows.filter((r) => r.tabs.includes(tab) && matches(r));
-  const selected = rows.filter((r) => picked.has(r.p.key) && writable(r).length);
-  const ignored = (r: Row, g: Gap) => !!acceptanceOf(r.p, g, season, checks).check;
 
   /** Demande, puis écrit dans VPDive : une personne (ses corrections écrites en toutes lettres) ou les personnes cochées. */
   const write = async (list: { r: Row; gaps: Gap[] }[]) => {
     const fixes = list.flatMap(({ r, gaps }) => gaps.flatMap((g) => (g.fix ? [{ r, f: g.fix }] : [])));
     const one = list.length === 1 ? list[0]! : null;
+    // La fiche visée est nommée quand elle porte un autre nom : un lien choisi par erreur se voit avant d'écrire.
+    const who = (r: Row) => (sameName(r.p.name, r.match.member!.name) ? r.p.name : `${r.p.name} (fiche « ${r.match.member!.name} »)`);
     const ok = await confirm({
-      title: one ? `Mettre à jour la fiche VPDive de ${one.r.match.member!.name} ?` : `Mettre à jour ${list.length} fiches VPDive ?`,
-      message: one ? one.gaps.map((g) => gapText(one.r, g)).join('\n') : `${fixes.length} corrections : ${list.map(({ r }) => r.p.name).join(', ')}`,
+      title: one ? `Mettre à jour la fiche VPDive de ${who(one.r)} ?` : `Mettre à jour ${list.length} fiches VPDive ?`,
+      message: one ? one.gaps.map((g) => gapText(one.r, g)).join('\n') : list.map(({ r, gaps }) => `${who(r)} : ${gaps.map((g) => FIELD_LABEL[g.field]).join(', ')}`).join('\n'),
       confirmLabel: 'Mettre à jour VPDive',
     });
     if (ok) await writeJobs(jobsFor(fixes, targets));
@@ -61,39 +58,10 @@ export function Reconciliation({ data, matches, tools }: { data: MembershipData;
       </div>
       {shown.length === 0 ? (
         <p className="py-10 text-center text-muted">{rows.length ? 'Personne dans cet onglet.' : 'Aucune adhésion ni licence pour cette saison.'}</p>
-      ) : tab === 'fix' || tab === 'ok' ? (
-        <CheckTable rows={shown} data={data} onWrite={(r, gaps) => void write([{ r, gaps }])} />
       ) : (
-        <ul className="card divide-y divide-line">
-          {shown.map((r) => (
-            <li key={r.p.key} className="px-4 py-2 grid gap-x-4 lg:grid-cols-[16rem_minmax(0,1fr)] items-start">
-              <p className="py-3 font-semibold text-ink break-words">{r.p.name}</p>
-              {tab === 'link' ? (
-                <div className="py-1">
-                  <LinkPicker row={r} onChoose={(uct, relation) => void choose(r.p, uct, relation)} />
-                </div>
-              ) : (
-                <ul className="divide-y divide-line">
-                  {tab === 'ignored' && r.match.status === 'missing' && r.match.why && !r.match.parent && (
-                    <li className="flex flex-wrap items-center gap-3 py-2 text-sm">
-                      <span className="flex-1 min-w-64 text-ink first-letter:uppercase">{r.match.why}</span>
-                      <button type="button" onClick={() => void choose(r.p, null)} className="btn btn-quiet sm:h-9 text-sm">
-                        Reproposer
-                      </button>
-                    </li>
-                  )}
-                  {r.gaps
-                    .filter((g) => (tab === 'ignored' ? ignored(r, g) : isElsewhere(g) && !ignored(r, g)))
-                    .map((g) => (
-                      <GapLine key={g.kind} row={r} gap={g} data={data} />
-                    ))}
-                </ul>
-              )}
-            </li>
-          ))}
-        </ul>
+        <CheckTable tab={tab} rows={shown} data={data} onWrite={(r, gaps) => void write([{ r, gaps }])} />
       )}
-      <WriteBar data={data} selected={selected} onWrite={() => void write(selected.map((r) => ({ r, gaps: writable(r) })))} />
+      {(tab === 'fix' || writing) && <WriteBar data={data} rows={rows.filter((r) => writable(r).length)} onWrite={(list) => void write(list.map((r) => ({ r, gaps: writable(r) })))} />}
       {confirmDialog}
     </div>
   );
