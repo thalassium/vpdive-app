@@ -5,7 +5,7 @@ import { Failure } from '../Feedback';
 import { GabianLoader } from '../Gabian';
 import { Dialog, DialogHeader } from '../Dialog';
 import { Tab, TabList, TabPanel } from '../Tabs';
-import { GROUPS, RARITY, photoUrl, rarities, searchSpecies, type Group, type Rarity, type Species, type SpeciesData } from '../../lib/species';
+import { BBOX, GROUPS, RARITY, photoUrl, rarities, searchSpecies, type Group, type Rarity, type Species, type SpeciesData } from '../../lib/species';
 import { message } from '../../lib/errors';
 // Fichier à part (empreinte dans le nom, gardé en cache par le navigateur) : lu à l'ouverture de l'écran seulement.
 import speciesUrl from '../../data/species.json?url';
@@ -262,10 +262,23 @@ function SpeciesSheet({ species: s, family, rarity, onClose }: { species: Specie
               Voir sur iNaturalist <ExternalLink className="w-4 h-4" />
             </a>
           </div>
-          <p className="text-sm text-muted">
-            {rarity && `${RARITY[rarity.letter]} · `}
-            {s.obs.toLocaleString('fr-FR')} observations sur iNaturalist
-          </p>
+          <div className="flex items-center gap-3 pt-1 text-sm text-muted">
+            {rarity && (
+              <>
+                <span aria-hidden className="relative w-16 h-2 shrink-0 rounded-full bg-raised border border-line overflow-hidden">
+                  <span className="absolute inset-y-0 left-0 bg-fill" style={{ width: `${rarity.level * 100}%` }} />
+                </span>
+                <span>
+                  <b className="text-ink">{rarity.letter}</b> {RARITY[rarity.letter]}
+                </span>
+                <span aria-hidden>·</span>
+              </>
+            )}
+            {/* Mêmes filtres que le compte de species-build : zone, observations validées avec photo. */}
+            <a href={`https://www.inaturalist.org/observations?taxon_id=${s.id}&${BBOX}&quality_grade=research&photos=true`} target="_blank" rel="noreferrer" className="underline underline-offset-2">
+              {s.obs.toLocaleString('fr-FR')} observations
+            </a>
+          </div>
         </div>
       </div>
     </Dialog>

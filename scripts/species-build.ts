@@ -14,13 +14,11 @@
  */
 import { writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { groupOf, type Species, type SpeciesData } from '../src/lib/species';
+import { BBOX, groupOf, type Species, type SpeciesData } from '../src/lib/species';
 
 const MIN_OBS = 5;
 const OUT = join(resolve(import.meta.dirname, '..'), 'src', 'data', 'species.json');
 const INAT = 'https://api.inaturalist.org/v1';
-// Côte méditerranéenne française et Corse ; la terre comprise est écartée par le croisement avec OBIS.
-const BBOX = 'swlat=41.3&swlng=3.0&nelat=43.6&nelng=9.6';
 const OPEN_PHOTOS = 'https://inaturalist-open-data.s3.amazonaws.com/photos/';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));

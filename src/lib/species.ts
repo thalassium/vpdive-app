@@ -5,6 +5,9 @@
  */
 import { normalizeName } from './fuzzy';
 
+/** Côte méditerranéenne française et Corse, la zone d'iNaturalist ; la terre est écartée par le croisement avec OBIS. */
+export const BBOX = 'swlat=41.3&swlng=3.0&nelat=43.6&nelng=9.6';
+
 export const GROUPS = ['Poissons', 'Mollusques', 'Cnidaires', 'Éponges', 'Crustacés', 'Échinodermes', 'Vers', 'Ascidies', 'Algues et plantes', 'Autres'] as const;
 export type Group = (typeof GROUPS)[number];
 
