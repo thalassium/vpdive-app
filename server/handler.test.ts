@@ -703,6 +703,22 @@ test('agendas importés : lus, filtrés sur la période, adresse jamais renvoyé
   assert.equal(other.external.length, 0);
 });
 
+test('agenda importé en panne : l’échec est gardé quelques minutes, l’agenda n’est pas relu à chaque chargement', async () => {
+  const store = memStore({ 'club:12:roles': rolesDoc({ superAdmins: [SUPER] }) });
+  const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'END:VCALENDAR'].join('\r\n');
+  let reads = 0;
+  let down = false;
+  const d: Deps = { ...deps(store), fetchFeed: async () => (reads++, down ? Promise.reject(new Error('timeout')) : ics) };
+  await handleWith(req('POST', 'action=calendar_feeds', JSON.stringify({ op: 'add', name: 'Google du club', url: 'https://calendar.google.com/calendar/ical/x/basic.ics' })), d);
+  down = true;
+  reads = 0;
+  for (let i = 0; i < 2; i++) {
+    const r = await (await handleWith(req('GET', 'action=club_events&from=2027-03-01&to=2027-03-31'), d)).json();
+    assert.deepEqual(r.failed, ['Google du club']);
+  }
+  assert.equal(reads, 1);
+});
+
 test('mes groupes : les projets dont on est membre, avec leur dernier message raccourci, sans lire chaque fil', async () => {
   const store = memStore();
   const paul = caller({ uct: PLAIN, name: 'Paul', email: 'paul@club.fr' });

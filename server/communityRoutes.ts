@@ -133,6 +133,7 @@ const tokenKey = (club: string, uct: string) => `club:${club}:ical-token:${uct}`
 const secretKey = (token: string) => `ical:${token}`;
 
 const FEED_CACHE_S = 900;
+const FEED_FAILED_S = 300;
 const OUTINGS_TTL_S = 90 * 86_400;
 const MAX_FEED_BYTES = 4_000_000;
 const MAX_BODY = 60_000;
@@ -173,10 +174,18 @@ function cacheWindow(now = new Date()): [Date, Date] {
 }
 
 async function feedEvents(store: Store, club: string, feed: CalendarFeed, read: (url: string) => Promise<string>): Promise<IcsEvent[]> {
-  const cached = await store.get<IcsEvent[]>(feedCacheKey(club, feed.id));
+  const cached = await store.get<IcsEvent[] | 'failed'>(feedCacheKey(club, feed.id));
+  if (cached === 'failed') throw new HttpError(502, 'Agenda injoignable.');
   if (cached) return cached;
   const [from, to] = cacheWindow();
-  const events = parseIcs(await read(feed.url), from, to);
+  let events: IcsEvent[];
+  try {
+    events = parseIcs(await read(feed.url), from, to);
+  } catch (e) {
+    // Un agenda en panne n'impose pas son attente (jusqu'à 8 s) à chaque chargement.
+    await store.set(feedCacheKey(club, feed.id), 'failed', { ex: FEED_FAILED_S });
+    throw e;
+  }
   await store.set(feedCacheKey(club, feed.id), events, { ex: FEED_CACHE_S });
   return events;
 }
