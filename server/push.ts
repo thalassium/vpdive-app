@@ -49,10 +49,22 @@ export function pushService(env = process.env): PushService | null {
 
 const b64url = (v: unknown, max: number): v is string => typeof v === 'string' && v.length > 0 && v.length <= max && /^[A-Za-z0-9_-]+=*$/.test(v);
 
-/** Un abonnement venu du navigateur : adresse https du service de notification et clés. */
+// Le serveur POSTe vers l'adresse donnée : seulement les services de notification des navigateurs.
+const PUSH_HOST = /^(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|([a-z0-9-]+\.)*push\.apple\.com|([a-z0-9-]+\.)*notify\.windows\.com)$/;
+
+const pushUrl = (s: string) => {
+  try {
+    const u = new URL(s);
+    return u.protocol === 'https:' && !u.username && !u.password && !u.port && PUSH_HOST.test(u.hostname);
+  } catch {
+    return false;
+  }
+};
+
+/** Un abonnement venu du navigateur : adresse https d'un service de notification connu et clés. */
 export function validSub(v: unknown): PushSub | null {
   const o = (v && typeof v === 'object' ? v : {}) as { endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unknown } };
-  if (typeof o.endpoint !== 'string' || o.endpoint.length > 1000 || !o.endpoint.startsWith('https://')) return null;
+  if (typeof o.endpoint !== 'string' || o.endpoint.length > 1000 || !pushUrl(o.endpoint)) return null;
   if (!b64url(o.keys?.p256dh, 200) || !b64url(o.keys?.auth, 100)) return null;
   return { endpoint: o.endpoint, keys: { p256dh: o.keys.p256dh, auth: o.keys.auth } };
 }

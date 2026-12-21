@@ -866,30 +866,34 @@ test('notifications : chaque message de groupe prévient les autres membres sur 
   const max = caller({ uct: 'max-uct-'.padEnd(24, 'm'), name: 'Max', email: 'max@club.fr' });
   const run = (method: 'GET' | 'POST', query: string, body: unknown, who: Caller) =>
     handleWith(req(method, query, body === undefined ? undefined : JSON.stringify(body)), { ...deps(store, who), push });
-  const device = (name: string) => ({ endpoint: `https://push.example/${name}`, keys: { p256dh: 'BKey_abc-123', auth: 'auth_456' } });
+  const device = (name: string) => ({ endpoint: `https://fcm.googleapis.com/fcm/send/${name}`, keys: { p256dh: 'BKey_abc-123', auth: 'auth_456' } });
 
   assert.equal((await (await handleWith(req('GET', 'action=push'), deps(store, paul))).json()).publicKey, null, 'sans clés, coupées');
   assert.equal((await (await run('GET', 'action=push', undefined, paul)).json()).publicKey, 'BPublic');
   assert.equal((await run('POST', 'action=push', { op: 'subscribe', subscription: { endpoint: 'http://x', keys: {} } }, paul)).status, 400);
+  for (const endpoint of ['https://169.254.169.254/latest', 'https://evil.example/fcm.googleapis.com', 'https://fcm.googleapis.com.evil.example/x', 'https://user@evil.example/x'])
+    assert.equal((await run('POST', 'action=push', { op: 'subscribe', subscription: { ...device('x'), endpoint } }, paul)).status, 400, `${endpoint} : hors des services de notification`);
+  for (const endpoint of ['https://updates.push.services.mozilla.com/wpush/v2/a', 'https://web.push.apple.com/QK', 'https://wns2-par02p.notify.windows.com/w/?token=a'])
+    assert.equal((await run('POST', 'action=push', { op: 'subscribe', subscription: { ...device('x'), endpoint } }, zoe)).status, 200, endpoint);
   for (const [who, name] of [[paul, 'paul-phone'], [paul, 'paul-pc'], [zoe, 'zoe-phone'], [max, 'max-phone']] as const)
     assert.equal((await run('POST', 'action=push', { op: 'subscribe', subscription: device(name) }, who)).status, 200);
 
   const id = (await (await run('POST', 'action=groups', { op: 'create_chat', name: 'Bureau', members: [{ uct: zoe.uct, name: 'Zoé Durand' }] }, paul)).json()).id as string;
   await run('POST', 'action=thread', { op: 'post', id, text: 'Réunion\n jeudi' }, zoe);
-  assert.deepEqual(sent.map((s) => s.endpoint).sort(), ['https://push.example/paul-pc', 'https://push.example/paul-phone'], 'ni l’auteure, ni qui n’est pas du groupe');
+  assert.deepEqual(sent.map((s) => s.endpoint).sort(), ['https://fcm.googleapis.com/fcm/send/paul-pc', 'https://fcm.googleapis.com/fcm/send/paul-phone'], 'ni l’auteure, ni qui n’est pas du groupe');
   assert.deepEqual(sent[0]!.payload, { title: 'Bureau', body: 'Zoé : Réunion jeudi', group: id });
 
   // Le téléphone de Paul a désinstallé l'appli : oublié au premier refus.
   sent.length = 0;
-  gone.add('https://push.example/paul-phone');
+  gone.add('https://fcm.googleapis.com/fcm/send/paul-phone');
   await run('POST', 'action=thread', { op: 'post', id, text: 'Rappel' }, zoe);
   gone.clear();
   sent.length = 0;
   await run('POST', 'action=thread', { op: 'post', id, text: 'Dernier rappel' }, zoe);
-  assert.deepEqual(sent.map((s) => s.endpoint), ['https://push.example/paul-pc']);
+  assert.deepEqual(sent.map((s) => s.endpoint), ['https://fcm.googleapis.com/fcm/send/paul-pc']);
 
   // Désabonné (interrupteur coupé ou déconnexion) : plus rien sur cet appareil.
-  await run('POST', 'action=push', { op: 'unsubscribe', endpoint: 'https://push.example/paul-pc' }, paul);
+  await run('POST', 'action=push', { op: 'unsubscribe', endpoint: 'https://fcm.googleapis.com/fcm/send/paul-pc' }, paul);
   sent.length = 0;
   await run('POST', 'action=thread', { op: 'post', id, text: 'Encore' }, zoe);
   assert.deepEqual(sent, []);
@@ -905,7 +909,7 @@ test('sourdine : un membre qui coupe un groupe n’en reçoit plus les notificat
   const run = (method: 'GET' | 'POST', query: string, body: unknown, who: Caller) =>
     handleWith(req(method, query, body === undefined ? undefined : JSON.stringify(body)), { ...deps(store, who), push });
   for (const [who, name] of [[paul, 'paul'], [max, 'max']] as const)
-    await run('POST', 'action=push', { op: 'subscribe', subscription: { endpoint: `https://push.example/${name}`, keys: { p256dh: 'BKey_abc-123', auth: 'auth_456' } } }, who);
+    await run('POST', 'action=push', { op: 'subscribe', subscription: { endpoint: `https://fcm.googleapis.com/fcm/send/${name}`, keys: { p256dh: 'BKey_abc-123', auth: 'auth_456' } } }, who);
   const members = [{ uct: zoe.uct, name: 'Zoé Durand' }, { uct: max.uct, name: 'Max' }];
   const id = (await (await run('POST', 'action=groups', { op: 'create_chat', name: 'Bureau', members }, paul)).json()).id as string;
   const other = (await (await run('POST', 'action=groups', { op: 'create_chat', name: 'Sortie', members }, paul)).json()).id as string;
@@ -916,10 +920,10 @@ test('sourdine : un membre qui coupe un groupe n’en reçoit plus les notificat
   assert.equal((await run('POST', 'action=push', { op: 'mute', id, muted: true }, outsider)).status, 403, 'réservé aux membres');
 
   await run('POST', 'action=thread', { op: 'post', id, text: 'Réunion' }, zoe);
-  assert.deepEqual(sent, ['https://push.example/max'], 'Paul en sourdine, Max prévenu');
+  assert.deepEqual(sent, ['https://fcm.googleapis.com/fcm/send/max'], 'Paul en sourdine, Max prévenu');
   sent.length = 0;
   await run('POST', 'action=thread', { op: 'post', id: other, text: 'Départ 8 h' }, zoe);
-  assert.deepEqual(sent.sort(), ['https://push.example/max', 'https://push.example/paul'], 'la sourdine ne vaut que pour son groupe');
+  assert.deepEqual(sent.sort(), ['https://fcm.googleapis.com/fcm/send/max', 'https://fcm.googleapis.com/fcm/send/paul'], 'la sourdine ne vaut que pour son groupe');
 
   const mine = (await (await run('GET', 'action=my_groups', undefined, paul)).json()).groups as { id: string; muted?: true; unread: number }[];
   assert.deepEqual(mine.find((g) => g.id === id), { ...mine.find((g) => g.id === id), muted: true, unread: 1 });
@@ -928,5 +932,5 @@ test('sourdine : un membre qui coupe un groupe n’en reçoit plus les notificat
   await run('POST', 'action=push', { op: 'mute', id, muted: false }, paul);
   sent.length = 0;
   await run('POST', 'action=thread', { op: 'post', id, text: 'Rappel' }, zoe);
-  assert.deepEqual(sent.sort(), ['https://push.example/max', 'https://push.example/paul'], 'sourdine levée');
+  assert.deepEqual(sent.sort(), ['https://fcm.googleapis.com/fcm/send/max', 'https://fcm.googleapis.com/fcm/send/paul'], 'sourdine levée');
 });
