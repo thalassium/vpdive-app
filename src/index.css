@@ -343,11 +343,6 @@
   background-color: #ffffff;
   color: var(--ink);
 }
-/* Bords fondus : le bloc se perd dans l'eau au lieu d'être découpé. */
-@utility fade-edges {
-  mask-image: linear-gradient(to bottom, transparent, #000 1.25rem, #000 calc(100% - 1.25rem), transparent), linear-gradient(to right, transparent, #000 0.75rem, #000 calc(100% - 0.75rem), transparent);
-  mask-composite: intersect;
-}
 /* Fenêtre ou menu : ce qui flotte au-dessus de la page, opaque pour rester lisible. */
 @utility panel {
   @apply rounded-2xl bg-sheet border border-line shadow-lift;
