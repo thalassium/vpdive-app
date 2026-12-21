@@ -108,3 +108,7 @@ test('pagination : limite au 1er janvier de l’année précédente, pages fusio
   // Sans date lisible : gardée.
   assert.equal(mergeConversations([[conv('x', '')]], cutoff).length, 1);
 });
+
+test('htmlToText : entités des descriptions de sorties VPDive', () => {
+  assert.equal(htmlToText('Port &middot; 8 h &rarr; Moyades'), 'Port · 8 h → Moyades');
+});
