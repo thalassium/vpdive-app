@@ -572,7 +572,7 @@ export function EventCard({ ev, today, wind, onClick }: { ev: CalendarEvent; tod
       {ev.registered && !ev.cancelled && <span aria-hidden className="absolute inset-y-0 left-0 w-1.5 bg-ok" />}
 
       {/* La date : jour de la semaine, numéro (sur pastille marine aujourd'hui), vent de la journée */}
-      <span className="w-16 sm:w-24 shrink-0 my-3 flex flex-col items-center justify-center gap-0.5 border-r border-line">
+      <span className="w-[4.75rem] sm:w-24 shrink-0 my-3 flex flex-col items-center justify-center gap-0.5 border-r border-line">
         <span className="text-sm text-muted uppercase leading-none">{d.toLocaleDateString('fr-FR', { weekday: 'short' }).replace('.', '')}</span>
         <span
           className={`text-[1.75rem] font-bold tabular-nums leading-none mt-1 ${today ? 'w-10 h-10 rounded-full bg-fill text-on-fill inline-flex items-center justify-center text-xl' : 'text-brand'}`}
@@ -592,7 +592,7 @@ export function EventCard({ ev, today, wind, onClick }: { ev: CalendarEvent; tod
           {kind && (
             <span className="mt-1.5 inline-flex items-center gap-1.5 max-w-full px-2 py-0.5 rounded-md border border-field-border/45 text-sm text-ink">
               {/* Couleur de l'activité, telle que le club la règle dans VPDive */}
-              <span aria-hidden className={`w-2 h-2 shrink-0 rounded-full ${ev.cancelled ? 'opacity-40' : ''}`} style={{ backgroundColor: ev.color }} />
+              <span aria-hidden className={`w-2 h-2 shrink-0 rounded-full ring-1 ring-field-border ${ev.cancelled ? 'opacity-40' : ''}`} style={{ backgroundColor: ev.color }} />
               <span className="truncate">{kind}</span>
             </span>
           )}

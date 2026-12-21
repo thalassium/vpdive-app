@@ -621,7 +621,7 @@ function TabIcon({ tab, picture, name, large }: { tab: NavId | 'plongee'; pictur
   const cls = large ? 'w-6 h-6' : 'w-5 h-5';
   if (tab === 'agenda') return <CalendarDays className={cls} />;
   if (tab === 'plongee') return <Waves className={cls} />;
-  if (tab === 'environnement') return <Gorgon className={`${cls} text-gorgon`} />;
+  if (tab === 'environnement') return <Gorgon className={cls} />;
   if (tab === 'engagement') return <Handshake className={cls} />;
   if (tab === 'messages') return <MessageCircle className={cls} />;
   // Profil : la photo du membre quand VPDive en a une.

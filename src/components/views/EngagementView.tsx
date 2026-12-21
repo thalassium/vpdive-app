@@ -229,7 +229,7 @@ export function EngagementView({
           <GabianLoader className="py-16" />
         ) : (
           <>
-            <ul className="grid grid-cols-2 sm:grid-cols-3 auto-rows-[5.5rem] sm:auto-rows-[7rem] gap-2">
+            <ul className="grid grid-cols-2 sm:grid-cols-3 auto-rows-[6rem] sm:auto-rows-[7rem] gap-2">
               {allThemes().map((t, i) => {
                 const list = projectsOf(t.id);
                 // Patchwork : le premier thème en grand, le troisième en hauteur, le dernier en largeur sur téléphone.
@@ -241,7 +241,7 @@ export function EngagementView({
                       onClick={() => setOpen(t.id)}
                       className="group relative block w-full h-full rounded-2xl overflow-hidden text-left border border-line focus-visible:outline-2 focus-visible:outline-focus"
                     >
-                      <ThemeCover theme={t.id} cover={coverOf(t.id)} className="absolute inset-0 transition-transform duration-300 group-hover:scale-[1.03]" />
+                      <ThemeCover theme={t.id} cover={coverOf(t.id)} className="absolute inset-0 transition-transform duration-300 group-hover:scale-[1.03]" iconClass={i === 0 ? undefined : 'left-3 top-3 w-6 h-6 sm:w-8 sm:h-8'} />
                       <span aria-hidden className={`absolute inset-0 bg-gradient-to-t ${coverOf(t.id) ? 'from-black/75 via-black/15' : 'from-scrim/60'} to-transparent`} />
                       {list.some(mine) && (
                         <span className="absolute top-2 right-2 inline-flex items-center justify-center w-7 h-7 rounded-full bg-ok text-on-fill" aria-label="J’y participe">

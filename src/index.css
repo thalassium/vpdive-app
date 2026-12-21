@@ -44,7 +44,6 @@
  *   chart / bubble / swell             séries secondaires des graphiques de statistiques
  *   sea-*                              coupe de mer des statistiques, par profondeur
  *   pink / green (@theme)              couleurs du site du club, pour les illustrations
- *   gorgon (@theme)                    turquoise de la gorgone (icône Environnement)
  *   captain (@theme)                   galon doré des menus réservés, éclairci pour l'eau
  *
  * Contrastes : src/palette.test.ts lit ce bloc et compose chaque couleur
@@ -173,7 +172,6 @@
   --color-pink: #f393a8;
   --color-on-pink: #012362;
   --color-green: #2cb763;
-  --color-gorgon: #5fd3e6;
   /* Menus réservés (admins, DP d'une sortie) : galon doré du capitaine. */
   --color-captain: #ffd27a;
 
@@ -531,7 +529,7 @@
     --ok-soft: #e0f3ef;
     --warn: #9a4800;
     --warn-soft: #fbf0e6;
-    --danger: #ffcdb8;
+    --danger: #b42318;
     --danger-soft: #fcebea;
     --fill: #012362;
     --fill-hover: #012362;

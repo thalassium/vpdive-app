@@ -88,3 +88,17 @@ const shapes: [string, string][] = [
 for (const [fg, bg] of shapes) {
   test(`contraste de contour ≥ 3:1 : ${fg} sur ${bg}`, () => assertContrast(fg, bg, 3));
 }
+
+// Impression : les rôles repassent en clair, le papier est blanc.
+const printRoot = /@media print\s*\{\s*:root\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
+const printTokens = new Map([...printRoot.matchAll(/--([\w-]+)\s*:\s*([^;]+);/g)].map((m) => [m[1], (m[2] ?? '').trim()]));
+const paper = parse('#ffffff');
+
+for (const fg of ['ink', 'muted', 'brand', 'ok', 'warn', 'danger']) {
+  test(`impression, contraste texte ≥ 4,5:1 : ${fg} sur papier`, () => {
+    const value = printTokens.get(fg);
+    assert.ok(value, `jeton --${fg} absent du bloc d'impression (src/index.css)`);
+    const got = ratio(over(parse(value), paper), paper);
+    assert.ok(got >= 4.5, `${fg} à l'impression : ${got.toFixed(2)}:1, il faut 4.5:1`);
+  });
+}
