@@ -86,7 +86,11 @@ export function useClubAgenda(
     const key = `${meUct}|${range.join('/')}|${JSON.stringify(items)}`;
     if (key === sent.current) return;
     sent.current = key;
-    communityApi.myOutings(range[0], range[1], items).catch((e) => console.warn('Flux d’abonnement non mis à jour :', e));
+    communityApi.myOutings(range[0], range[1], items).catch((e) => {
+      // Renvoyé à la prochaine lecture plutôt que jamais.
+      if (sent.current === key) sent.current = '';
+      console.warn('Flux d’abonnement non mis à jour :', e);
+    });
   }, [vpdive.events, vpdive.loadedRange, meUct]);
 
   const events = useMemo(() => {
