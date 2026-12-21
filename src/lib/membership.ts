@@ -576,19 +576,18 @@ export function familyCandidates(p: Pick<Person, 'name' | 'lastName' | 'payerNam
   return scored.slice(0, max).map((x) => x.m);
 }
 
-export function matchPerson(p: Person, directory: VpMember[], records: Record<string, VpRecord | undefined>, link?: LinkChoice): Match {
+export function matchPerson(p: Person, directory: VpMember[], records: Record<string, VpRecord | undefined>, link?: LinkChoice, found = candidatesFor(p, directory)): Match {
   if (link) {
     if (link.uct === 'none') return { status: 'missing', member: null, why: `pas dans VPDive, selon ${link.by}`, candidates: [] };
     const member = directory.find((m) => m.id === link.uct);
     if (member && link.relation === 'parent') return { status: 'missing', member: null, why: `rattaché à ${member.name} (parent), selon ${link.by}`, candidates: [], parent: member };
     if (member) return { status: 'sure', member, why: `choisi par ${link.by}`, candidates: [] };
     // Le membre choisi n'est plus dans l'annuaire : on le dit, et le rapprochement automatique ne vaut que proposition.
-    const auto = matchPerson(p, directory, records);
+    const auto = matchPerson(p, directory, records, undefined, found);
     const obsolete = `choix obsolète : le membre choisi par ${link.by} n’est plus dans l’annuaire`;
     if (auto.status === 'sure') return { status: 'confirm', member: null, why: '', candidates: [auto.member!], obsolete };
     return { ...auto, obsolete };
   }
-  const found = candidatesFor(p, directory);
   if (found.length === 0) return { status: 'missing', member: null, why: '', candidates: [] };
   // Comme pour les doublons : on pointe vers un compte « Membre », jamais vers un invité
   // tant qu'un homonyme a le statut Membre.

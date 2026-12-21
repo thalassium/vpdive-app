@@ -118,20 +118,23 @@ export function useMembershipData({ onCounts, onWriting, forgetRef }: Options) {
 
   const people = useMemo(() => (items && ffessm !== undefined ? buildPeople(items, ffessm?.rows ?? [], season) : null), [items, ffessm, season]);
 
+  // Homonymes et famille dans l'annuaire, une fois par personne : pas à chaque fiche lue.
+  const near = useMemo(() => (people && directory ? people.map((p) => ({ found: candidatesFor(p, directory), family: familyCandidates(p, directory) })) : []), [people, directory]);
+
   // Fiches VPDive à lire : le membre choisi, sinon les homonymes possibles.
   const wanted = useMemo(() => {
     if (!people || !directory || !links) return [];
     const ids = new Set<string>();
     const known = new Set(directory.map((m) => m.id));
-    for (const p of people) {
+    for (const [i, p] of people.entries()) {
       const link = linkFor(p, links, season)?.link;
       // Un choix vers un membre sorti de l'annuaire (« choix obsolète ») : on relit les homonymes.
       if (link && (link.uct === 'none' || known.has(link.uct))) {
         if (link.uct !== 'none') ids.add(link.uct);
-      } else for (const m of candidatesFor(p, directory)) ids.add(m.id);
+      } else for (const m of near[i]!.found) ids.add(m.id);
     }
     return [...ids];
-  }, [people, directory, links, season]);
+  }, [people, directory, links, season, near]);
 
   const run = useRef(0);
   /** Lit les fiches ; `fresh` : sans le cache (après des corrections ou des validations). */
@@ -205,19 +208,20 @@ export function useMembershipData({ onCounts, onWriting, forgetRef }: Options) {
 
   const rows = useMemo<Row[]>(() => {
     if (!people || !directory || !links) return [];
-    return people.map((p) => {
+    return people.map((p, i) => {
+      const { found, family: kin } = near[i]!;
       const link = linkFor(p, links, season)?.link;
-      const match = matchPerson(p, directory, records, link);
+      const match = matchPerson(p, directory, records, link, found);
       const record = match.member ? (records[match.member.id] ?? null) : null;
-      const cands = link && !match.obsolete ? [] : candidatesFor(p, directory);
+      const cands = link && !match.obsolete ? [] : found;
       // Mineur rattaché au compte d'un parent : pas de fiche à lire, ce n'est pas un écart.
       const base = viewOf(p, record, season, brevets, brevetMap);
       const view = match.parent ? attachedView(base, match.parent.name) : base;
       const fixes = quickFixes(p, match, record, season, lackingBrevets(p, record, brevets, brevetMap));
-      const family = match.status === 'missing' && !match.why ? familyCandidates(p, directory) : [];
+      const family = match.status === 'missing' && !match.why ? kin : [];
       return { p, match, record, view, fixes, family, cases: arbitrageCases(p, match, record, view, season, family), pending: cands.some((m) => !records[m.id]) || (!!match.member && !record) };
     });
-  }, [people, directory, links, records, season, brevets, brevetMap]);
+  }, [people, directory, links, records, season, brevets, brevetMap, near]);
 
   // Brevets : le niveau VPDive à cocher, quand il n'y en a qu'un possible.
   const targets = (f: Fix) => (f.brevets ?? []).map((b) => ({ brevet: b, level: catalog ? brevetTarget(b, brevetMap, catalog) : null }));
