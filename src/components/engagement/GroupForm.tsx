@@ -3,7 +3,7 @@ import { Lightbulb } from 'lucide-react';
 import { Dialog, DialogHeader } from '../Dialog';
 import { communityApi, type GroupInput, type WorkGroup } from '../../services/communityApi';
 import { message } from '../../lib/errors';
-import { allThemes, type ThemeId } from '../../lib/themes';
+import { allThemes, themeTint, type ThemeId } from '../../lib/themes';
 
 /** Créer ou modifier un projet : thème, nom, description. */
 export function GroupForm({
@@ -65,7 +65,7 @@ export function GroupForm({
                   onClick={() => setThemeId(t.id)}
                   aria-pressed={on}
                   className="h-10 px-3.5 rounded-full border inline-flex items-center gap-2 text-[0.9375rem] font-semibold"
-                  style={on ? { backgroundColor: t.color, borderColor: t.color, color: '#fff' } : { borderColor: `${t.color}66`, color: t.color }}
+                  style={on ? { backgroundColor: t.color, borderColor: '#fff', boxShadow: '0 0 0 1px #fff', color: '#fff' } : { backgroundColor: themeTint(t.color), borderColor: themeTint(t.color), color: t.color }}
                 >
                   <Icon aria-hidden className="w-4 h-4" />
                   {t.name}

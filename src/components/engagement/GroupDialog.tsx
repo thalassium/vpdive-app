@@ -5,7 +5,7 @@ import { Avatar } from '../Avatar';
 import { ThemeCover } from './ThemeCover';
 import { Thread } from './Thread';
 import { MemberSearch } from '../dp/MemberSearch';
-import { themeOf } from '../../lib/themes';
+import { themeOf, themeTint } from '../../lib/themes';
 import { useConfirm } from '../../hooks/useConfirm';
 import { communityApi, type ClubEvent, type Person, type WorkGroup } from '../../services/communityApi';
 import { formatRange } from '../../lib/calendarLinks';
@@ -108,7 +108,7 @@ export function GroupDialog({
           {group.themeId && <ThemeCover theme={group.themeId} cover={themeCover} className="relative h-28 sm:h-36" iconClass="left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-14 h-14" />}
           <div className="h-1" style={{ backgroundColor: theme.color }} />
         </div>
-        <p className="inline-flex items-center gap-2 text-sm font-semibold" style={{ color: theme.color }}>
+        <p className="inline-flex items-center gap-2 h-8 px-3 rounded-full text-sm font-semibold" style={{ color: theme.color, backgroundColor: themeTint(theme.color) }}>
           <theme.icon aria-hidden className="w-4 h-4" /> {theme.name}
         </p>
         {group.description && <p className="whitespace-pre-line text-ink leading-relaxed">{group.description}</p>}

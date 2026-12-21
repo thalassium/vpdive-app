@@ -23,6 +23,9 @@ export const THEMES: Theme[] = [
   { id: 'com', name: 'Communication', color: '#6b3fa0', icon: Megaphone },
 ];
 
+/** Fond clair teinté : la couleur du thème y reste lisible en texte, sur l'eau comme à l'impression. */
+export const themeTint = (color: string): string => `color-mix(in srgb, ${color} 15%, white)`;
+
 const UNSORTED: Theme = { id: 'vie', name: 'Sans thème', color: '#5b6b7f', icon: PartyPopper };
 
 /** Noms choisis par un super-admin (relus avec les thèmes, hooks/useClubAgenda.ts). */
