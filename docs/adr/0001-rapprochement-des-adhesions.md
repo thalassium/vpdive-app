@@ -1,0 +1,29 @@
+# 0001 — Rapprochement des adhésions : VPDive se met à jour sur HelloAsso et la FFESSM
+
+Date : 21/12/2026
+
+## Contexte
+
+VPDive est le fichier maître des membres, mais il est tenu à la main. HelloAsso (paiements) et la FFESSM (licences, brevets, via les exports Mon Club) disent ce qui est vrai pour leur part. La V1 répartissait la comparaison sur trois écrans (Diagnostic, Corrections rapides, Arbitrage) : on ne voyait pas quoi mettre à jour ni où.
+
+## Décision
+
+- **Une seule base est écrite : VPDive.** HelloAsso et la FFESSM sont lues seulement. Un écart côté FFESSM (licence payée, pas prise) est signalé, et se règle à la main sur Mon Club.
+- **Ce qui fait foi, par information :**
+
+  | Information | Fait foi | Écrit dans VPDive |
+  |---|---|---|
+  | Licence (numéro, fin) | FFESSM | oui |
+  | Brevets | FFESSM | oui |
+  | Assurance | FFESSM, sinon HelloAsso | oui, sauf une assurance autre (DAN…) |
+  | Adhésion de la saison | HelloAsso | oui (saison) ; le statut Membre, à la main |
+  | Nom, naissance, e-mail | VPDive | non : écart signalé |
+
+- **Reconnaître une Personne dans VPDive, dans cet ordre :** licence, puis e-mail, puis naissance avec un nom proche. Le nom seul ne fait que proposer.
+- **Un seul écran** : une ligne par Personne, une colonne par information, l'action de chaque écart dans sa case, et des onglets À relier / À corriger / Acceptés / À jour.
+- **Saison en cours seulement.** Pas d'annulation automatique : le journal garde la fiche d'avant chaque écriture.
+
+## Conséquences
+
+- Pas de base de données de membres en plus : une synchro en tâche de fond demanderait de garder sur le serveur les identifiants d'un compte VPDive. Les données VPDive sont lues à l'ouverture, avec la session de l'admin.
+- Les liens choisis à la main ne s'effacent plus d'une saison à l'autre.
