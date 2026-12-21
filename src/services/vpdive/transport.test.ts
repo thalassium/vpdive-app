@@ -127,6 +127,23 @@ test('cache court : gardé pendant sa durée, relu après, ignoré si « fresh �
   assert.equal(b.calls.length, 4);
 });
 
+test('une lecture partie avant un oubli (déconnexion, écriture) ne remplit pas le cache en revenant', async () => {
+  const storage = memoryStorage();
+  const b = bench({ storage });
+  const before = b.transport.call('/e', { ttl: 60_000, persist: true });
+  b.transport.clear();
+  await before;
+  assert.equal(storage.length, 0);
+  await b.transport.call('/e', { ttl: 60_000, persist: true });
+  assert.equal(b.calls.length, 2);
+
+  const touched = b.transport.call('/calendar/list', { ttl: 60_000 });
+  b.transport.invalidate(['/calendar/']);
+  await touched;
+  await b.transport.call('/calendar/list', { ttl: 60_000 });
+  assert.equal(b.calls.length, 4);
+});
+
 test('une erreur n’est pas gardée en cache', async () => {
   const b = bench();
   b.answers.push(() => json({ message: 'Introuvable' }, 404));
