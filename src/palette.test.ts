@@ -1,0 +1,86 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+// Les jetons de rôle sont lus dans la feuille de style elle-même : changer une couleur
+// qui casse un contraste fait échouer ce test, sans copie des valeurs à tenir à jour.
+const css = readFileSync(new URL('./index.css', import.meta.url), 'utf8');
+const root = /:root\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
+const tokens = new Map([...root.matchAll(/--([\w-]+)\s*:\s*([^;]+);/g)].map((m) => [m[1], (m[2] ?? '').trim()]));
+
+type Rgba = [number, number, number, number];
+
+function parse(value: string): Rgba {
+  const hex = /^#([0-9a-f]{6})$/i.exec(value)?.[1];
+  if (hex) {
+    const n = parseInt(hex, 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255, 1];
+  }
+  const rgb = /^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)(?:\s*[/,]\s*([\d.]+)(%?))?\s*\)$/.exec(value);
+  if (rgb) {
+    const a = rgb[4] === undefined ? 1 : Number(rgb[4]) / (rgb[5] ? 100 : 1);
+    return [Number(rgb[1]), Number(rgb[2]), Number(rgb[3]), a];
+  }
+  throw new Error(`couleur illisible : ${value}`);
+}
+
+function token(name: string): Rgba {
+  const value = tokens.get(name);
+  if (!value) throw new Error(`jeton --${name} absent de :root (src/index.css)`);
+  return parse(value);
+}
+
+function over(top: Rgba, below: Rgba): Rgba {
+  const a = top[3];
+  const mix = (t: number, b: number) => t * a + b * (1 - a);
+  return [mix(top[0], below[0]), mix(top[1], below[1]), mix(top[2], below[2]), 1];
+}
+
+function luminance([r, g, b]: Rgba): number {
+  const lin = (c: number) => {
+    const s = c / 255;
+    return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+}
+
+function ratio(a: Rgba, b: Rgba): number {
+  const [x, y] = [luminance(a), luminance(b)];
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+}
+
+// Pire cas pour du texte clair : le haut du dégradé d'eau, le point le plus clair du fond.
+const water = token('water-top');
+
+// Fond d'un rôle tel qu'il se voit : translucide, il est composé sur l'eau ; opaque, il la cache.
+const ground = (name: string) => (name === 'canvas' ? water : over(token(name), water));
+
+function assertContrast(fg: string, bg: string, min: number) {
+  const back = ground(bg);
+  const got = ratio(over(token(fg), back), back);
+  assert.ok(got >= min, `${fg} sur ${bg} : ${got.toFixed(2)}:1, il faut ${min}:1`);
+}
+
+const text: [string, string][] = [
+  ...['ink', 'muted'].flatMap((fg) => ['canvas', 'surface', 'raised', 'tint'].map((bg): [string, string] => [fg, bg])),
+  ...['ok', 'warn', 'danger'].flatMap((fg) => ['surface', 'raised'].map((bg): [string, string] => [fg, bg])),
+  ['on-fill', 'fill'],
+  ['on-accent', 'accent'],
+  ['brand', 'surface'],
+  ['ink', 'sheet'],
+  ['muted', 'sheet'],
+];
+
+for (const [fg, bg] of text) {
+  test(`contraste texte ≥ 4,5:1 : ${fg} sur ${bg}`, () => assertContrast(fg, bg, 4.5));
+}
+
+const shapes: [string, string][] = [
+  ['field-border', 'field'],
+  ['field-border', 'surface'],
+  ['focus', 'canvas'],
+];
+
+for (const [fg, bg] of shapes) {
+  test(`contraste de contour ≥ 3:1 : ${fg} sur ${bg}`, () => assertContrast(fg, bg, 3));
+}

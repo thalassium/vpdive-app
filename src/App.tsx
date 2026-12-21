@@ -272,7 +272,7 @@ function SignedIn({ session, onLogout }: { session: Session; onLogout: () => voi
     <MemberSheetProvider canOpen={canOpenMember(role)}>
     <PageTitleSlot value={titleSlot}>
     <div className="min-h-dvh text-ink flex flex-col font-sans">
-      <SeaBackdrop boat />
+      <SeaBackdrop />
       <header className={`sticky top-0 z-30 bg-surface border-b border-line ${printPanel}`}>
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-14 sm:h-16 gap-3">

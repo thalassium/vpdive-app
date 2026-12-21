@@ -5,7 +5,7 @@
     <link rel="icon" type="image/png" href="/favicon.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <meta name="theme-color" content="#ffffff" />
+    <meta name="theme-color" content="#0b5f8a" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <title>Gabian · Septentrion Environnement</title>
     <meta name="description" content="Gabian, l’appli des sorties de Septentrion Environnement : agenda, inscriptions VPDive, palanquées. Pointe Rouge, Marseille." />
@@ -13,8 +13,8 @@
     <meta property="og:description" content="Gabian, l’appli des sorties de Septentrion Environnement : agenda, inscriptions VPDive, palanquées. Pointe Rouge, Marseille." />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
-    <!-- Police auto-hébergée (public/fonts, @font-face dans src/index.css) : le sous-ensemble latin sert à presque tout le texte. -->
-    <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <!-- Police auto-hébergée (public/fonts, @font-face dans src/index.css) : le sous-ensemble latin de Jost sert à presque tout le texte. -->
+    <link rel="preload" href="/fonts/jost-latin.woff2" as="font" type="font/woff2" crossorigin />
     <script>
       // Page gardée d'une ancienne version : ses fichiers (assets/) n'existent plus
       // depuis la mise en ligne et l'appli resterait blanche. Tant que rien n'est
@@ -44,7 +44,7 @@
       );
     </script>
   </head>
-  <body class="bg-canvas text-ink font-sans antialiased selection:bg-fill selection:text-white">
+  <body class="bg-canvas text-ink font-sans antialiased selection:bg-fill selection:text-on-fill">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

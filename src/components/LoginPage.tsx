@@ -16,7 +16,7 @@ interface LoginPageProps {
 export function LoginPage({ onLoginSuccess, notice }: LoginPageProps) {
   return (
     <div className="relative min-h-dvh flex flex-col">
-      <SeaBackdrop rose="center" />
+      <SeaBackdrop />
 
       <div className="h-8" />
 

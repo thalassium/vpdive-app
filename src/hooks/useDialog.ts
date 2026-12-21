@@ -45,20 +45,17 @@ const dialogState = (s: unknown): DialogState | null =>
   s && typeof s === 'object' && typeof (s as DialogState).dialog === 'string' ? (s as DialogState) : null;
 
 // Verrou de défilement partagé : la page ne défile plus tant qu'au moins un dialogue est ouvert.
-// <html data-dialog-open> le signale à la feuille de style (les bulles du fond s'arrêtent).
 let locks = 0;
 let overflowBefore = '';
 function lockScroll() {
   if (locks++ === 0) {
     overflowBefore = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    document.documentElement.setAttribute('data-dialog-open', '');
   }
 }
 function unlockScroll() {
   if (--locks === 0) {
     document.body.style.overflow = overflowBefore;
-    document.documentElement.removeAttribute('data-dialog-open');
   }
 }
 

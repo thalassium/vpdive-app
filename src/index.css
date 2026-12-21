@@ -1,54 +1,82 @@
 @import "tailwindcss";
 
 /*
- * Charte graphique (déc. 2026) : marine #012362 du club, sur fonds gris-bleu
- * très clairs, formes arrondies (cartes 16 px, pilules, boutons ronds), et un
- * vert d'eau #0e766a pour « inscrit ». Le rose du site du club (#f393a8) ne
- * sert plus qu'aux illustrations (gabian).
+ * Charte « Immersion, lumière diffuse » (3A, déc. 2026) : tout l'écran est sous
+ * l'eau, comme sur le site du club. Un seul thème, sombre : pas de bascule ni
+ * de préférence système.
  *
- * Le marine est l'encre (titres, heures, codes de prérogative) et l'accent :
- * en APLAT il dit « vous êtes ici » et « un nouveau bloc commence » (onglet et
- * filtre choisis, bandeau des titres de section, « Aujourd'hui », numéro de
- * palanquée), toujours avec du blanc dessus (14,8:1). Aucune
- * zone de saisie n'est posée sur du marine. Jamais pour dire un état : ok /
- * warn / danger restent sémantiques.
+ * Le fond est un dégradé d'eau profonde (water-top → water-mid → water-deep,
+ * du bleu de surface au marine #012362 du club), traversé de deux ou trois
+ * faisceaux de lumière très atténués (SeaBackdrop), sans bulles ni animation.
+ * Le contenu est posé sur du verre dépoli : blanc translucide à filet blanc,
+ * SANS backdrop-filter (fluidité au défilement sur téléphone). Ce qui flotte
+ * (fenêtres, feuilles, menus) est opaque (sheet), pour qu'on ne lise jamais
+ * du texte par-dessus le contenu de derrière.
+ *
+ * Le texte est blanc. Le rose du club (#f393a8) marque ce qui est actif :
+ * bouton principal et bouton flottant (« + » marine dessus), point de l'onglet
+ * actif, pastille de compteur. Les états gardent chacun une couleur claire :
+ * ok / warn / danger restent sémantiques, jamais décoratifs.
  *
  * Les couleurs sont nommées par rôle (surface, brand, fill…) et non par
- * teinte. Un seul thème, clair : pas de mode sombre (retiré en déc. 2026).
+ * teinte : les écrans ne connaissent pas la charte.
  *
- *   canvas / surface / raised / tint   fonds : page, cartes, zones discrètes, sélection
- *   field / field-border               champs de saisie et menus : toujours distincts de leur fond
+ *   water-top / -mid / -deep           le dégradé du fond, de haut en bas
+ *   canvas                             couleur pleine de repli du fond (marine)
+ *   surface / raised / tint            verre : carte, zone discrète, sélection
+ *   sheet                              fond opaque de ce qui flotte (fenêtre, feuille, menu)
+ *   field / field-border               champs de saisie : verre léger, bord ≥ 3:1 (WCAG 1.4.11)
  *   ink / muted / line                 texte, texte secondaire, filets
- *   brand                              marine en TEXTE et bordures
- *   fill / on-fill                     marine en APLAT (bouton principal, bulle de mes messages) et
- *                                      le texte posé dessus (14,8:1)
- *   band / on-band                     le pied de page, seule grande surface marine, et son texte
- *   scrim                              voile derrière les fenêtres ; sans flou, la carte marine reste visible
- *   focus                              anneau de focus des champs
- *   accent / on-accent                 le marine en APLAT (titres de section, onglet choisi) et le blanc
- *                                      posé dessus (14,8:1)
- *   accent-soft                        teinte marine très pâle : survol d'un onglet, ligne choisie d'une liste
- *                                      (texte brand ou ink dessus : ≥ 7,9:1)
+ *   brand                              texte d'accent (titres, heures, codes) : blanc
+ *   fill / on-fill                     action principale en APLAT : rose, texte marine
+ *   band / on-band                     le pied de page et la barre de navigation : verre marine
+ *   scrim                              voile sombre derrière les fenêtres
+ *   focus                              anneau de focus des champs : blanc
+ *   accent / on-accent                 onglet, filtre choisi et titre de section : verre clair, texte blanc
+ *   accent-soft                        survol d'un onglet, ligne choisie d'une liste
  *   ok / warn / danger                inscrit, alerte (peu de places, vent), erreur : en texte, filet,
- *                                      jauge et teinte douce (-soft) ; ok ≥ 4,5:1 sur tous les fonds
- *                                      clairs (4,68 sur tint)
- *   pink / green (@theme)              couleurs du site du club, pour les illustrations seulement
- *   gorgon (@theme)                    turquoise de la gorgone (icône Environnement), entre la mer de la charte et le vert d’eau ; 4,1:1 sur blanc, 3,7:1 sur marine
- *   deep / chart / bubble              fond « carte marine » (SeaBackdrop) : eau profonde,
- *   coast-far / coast-near / swell     traits de carte, bulles, îles, calanques, houle
+ *                                      jauge et teinte douce (-soft)
+ *   pink / green (@theme)              couleurs du site du club, pour les illustrations
+ *   gorgon (@theme)                    turquoise de la gorgone (icône Environnement)
+ *   captain (@theme)                   galon doré des menus réservés, éclairci pour l'eau
  *
- * Police : une seule, Inter (sans empattement, chiffres nets pour les heures
- * et les dates), chargée pour tous les appareils. Les codes de prérogative
- * (PE40, E3, GP) sont en gras : c'est le motif typographique du site
- * (utilitaire `code`). Le gras sert aussi aux titres, aux heures et à
- * l'onglet choisi, pour qu'ils se lisent d'un coup d'œil.
+ * Contrastes : src/palette.test.ts lit ce bloc et compose chaque couleur
+ * translucide sur water-top, le point le plus clair du fond (pire cas pour du
+ * texte blanc). Il exige 4,5:1 pour ink et muted sur canvas, surface, raised,
+ * tint et sheet, ok / warn / danger sur surface et raised, on-fill sur fill,
+ * on-accent sur accent, brand sur surface ; 3:1 pour field-border et focus.
+ * D'où des états plus pâles que ceux de la maquette (#7ee0c8, #ffc46b,
+ * #ff9a8a, lisibles seulement sous le milieu du dégradé), qui restent ceux des
+ * jauges et des barres de vent, et un muted à 92 % de blanc.
  *
- * Elle est servie par l'appli elle-même (public/fonts, licence SIL OFL 1.1,
- * fichiers variables 400 à 700 de Google Fonts) : aucun appel à Google, et la
+ * Police : Jost (proche de la Gill Sans Nova du site), Jost 300 en capitales
+ * espacées pour les titres d'écran (utilitaire `display`). Les codes de
+ * prérogative (PE40, E3, GP) sont en gras : c'est le motif typographique du
+ * site (utilitaire `code`). Jost n'a pas de chiffres tabulaires : les heures,
+ * dates et codes (`tabular-nums`) restent en Inter.
+ *
+ * Les deux sont servies par l'appli elle-même (public/fonts, licence SIL OFL
+ * 1.1, fichiers variables de Google Fonts) : aucun appel à Google, et la
  * politique de sécurité n'autorise que nos propres polices. Le sous-ensemble
- * latin est préchargé par index.html ; latin-ext ne sert qu'aux noms accentués
- * rares (ő, ł…), téléchargé seulement s'il y en a un à l'écran.
+ * latin de Jost est préchargé par index.html ; latin-ext ne sert qu'aux noms
+ * accentués rares (ő, ł…), téléchargé seulement s'il y en a un à l'écran.
  */
+@font-face {
+  font-family: 'Jost';
+  font-style: normal;
+  font-weight: 300 700;
+  font-display: swap;
+  src: url('/fonts/jost-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Jost';
+  font-style: normal;
+  font-weight: 300 700;
+  font-display: swap;
+  src: url('/fonts/jost-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
 @font-face {
   font-family: 'Inter';
   font-style: normal;
@@ -67,50 +95,54 @@
 }
 
 :root {
-  color-scheme: light;
-  --canvas: #f3f5f9;
-  --surface: #ffffff;
-  --raised: #f0f3f8;
-  --tint: #e8edf6;
-  --field: #f6f8fb;
-  /* Contraste ≥ 3:1 (WCAG 1.4.11) sur blanc, field, canvas, raised et tint : de 3,09 (tint) à 3,63 (blanc). */
-  --field-border: #7a879e;
-  --line: #e1e5ec;
-  --ink: #1a2233;
-  --muted: #5c6577;
-  --brand: #012362;
-  --fill: #012362;
-  --fill-hover: #0c2d69;
-  --on-fill: #ffffff;
-  --band: #012362;
+  color-scheme: dark;
+  --water-top: #0b5f8a;
+  --water-mid: #07447a;
+  --water-deep: #012362;
+  --canvas: #012362;
+  --surface: rgb(255 255 255 / 0.12);
+  --raised: rgb(255 255 255 / 0.08);
+  --tint: rgb(255 255 255 / 0.14);
+  --sheet: #0b3f74;
+  --field: rgb(255 255 255 / 0.08);
+  --field-border: rgb(255 255 255 / 0.62);
+  --line: rgb(255 255 255 / 0.22);
+  --ink: #ffffff;
+  --muted: rgb(255 255 255 / 0.92);
+  --brand: #ffffff;
+  --fill: #f393a8;
+  --fill-hover: #f7adbd;
+  --on-fill: #012362;
+  --band: rgb(1 35 98 / 0.55);
   --on-band: #ffffff;
-  --scrim: rgb(1 35 98 / 0.45);
-  --focus: rgb(1 35 98 / 0.22);
-  --accent: #012362;
+  --scrim: rgb(0 14 40 / 0.6);
+  --focus: rgb(255 255 255 / 0.6);
+  --accent: rgb(255 255 255 / 0.18);
   --on-accent: #ffffff;
-  --accent-soft: #e8edf6;
-  --ok: #0e766a;
-  --ok-soft: #e0f3ef;
-  --warn: #9a4800;
-  --warn-soft: #fbf0e6;
-  --danger: #b3261e;
-  --danger-soft: #fcebea;
-  /* Jauge de places de l'agenda (décorative, les chiffres sont en warn / danger) : ambre, corail. */
-  --gauge-mid: #f2b233;
-  --gauge-high: #f2674f;
-  --shadow-near: rgb(1 35 98 / 0.08);
-  --shadow-far: rgb(1 35 98 / 0.18);
-  --deep: #e2e9f3;
-  --chart: #a9b9d3;
-  --bubble: #7f98c2;
-  --coast-far: #dbe3ef;
-  --coast-near: #d0daea;
-  --swell: #c9d5e7;
-  /* Part de la couleur du vent dans le fond d'une ligne de prévision. */
-  --wind-mix: 62%;
+  --accent-soft: rgb(255 255 255 / 0.1);
+  --ok: #cff6ec;
+  --ok-soft: rgb(126 224 200 / 0.16);
+  --warn: #ffeac9;
+  --warn-soft: rgb(255 196 107 / 0.16);
+  --danger: #ffe8e3;
+  --danger-soft: rgb(255 154 138 / 0.18);
+  /* Jauge de places de l'agenda et force du vent (décoratives, les chiffres sont en warn / danger) : les teintes de la maquette. */
+  --gauge-mid: #ffc46b;
+  --gauge-high: #ff9a8a;
+  --wind-strong: #ffb27a;
+  --wind-fresh: #ffe08a;
+  --wind-calm: #7ee0c8;
+  --shadow-near: rgb(0 10 32 / 0.2);
+  --shadow-far: rgb(0 10 32 / 0.45);
+  --deep: #012362;
+  --chart: rgb(255 255 255 / 0.4);
+  --bubble: rgb(255 255 255 / 0.6);
+  --coast-far: rgb(255 255 255 / 0.1);
+  --coast-near: rgb(255 255 255 / 0.16);
+  --swell: rgb(255 255 255 / 0.22);
   /* Coupe de mer des statistiques : l'eau fonce avec la profondeur (6, 12, 20, 40, 60 m). */
-  --sea-top: #eaf5fb;
-  --sea-bottom: #c4d8ec;
+  --sea-top: #2a86b4;
+  --sea-bottom: #0b3f74;
   --sea-6: #9bd6ea;
   --sea-12: #66bde0;
   --sea-20: #3b97cd;
@@ -120,39 +152,19 @@
 
 
 @theme {
-  --font-sans: 'Inter', system-ui, sans-serif;
+  --font-sans: 'Jost', 'Inter', system-ui, sans-serif;
+  --font-figures: 'Inter', system-ui, sans-serif;
 
   --color-pink: #f393a8;
   --color-on-pink: #012362;
   --color-green: #2cb763;
-  --color-gorgon: #0c8aa3;
+  --color-gorgon: #5fd3e6;
   /* Menus réservés (admins, DP d'une sortie) : galon doré du capitaine. */
-  --color-captain: #8c6100;
+  --color-captain: #ffd27a;
 
   --animate-fade: fade 0.2s ease-out both;
   --animate-sheet: sheet 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both;
   --animate-pop: pop 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) both;
-  --animate-bubble: bubble 30s linear infinite;
-
-  @keyframes bubble {
-    0% {
-      transform: translate(0, 0);
-      opacity: 0;
-    }
-    10% {
-      opacity: 0.8;
-    }
-    50% {
-      transform: translate(10px, -55vh);
-    }
-    85% {
-      opacity: 0.5;
-    }
-    100% {
-      transform: translate(-6px, -110vh);
-      opacity: 0;
-    }
-  }
 
   @keyframes fade {
     from {
@@ -177,6 +189,7 @@
   --color-surface: var(--surface);
   --color-raised: var(--raised);
   --color-tint: var(--tint);
+  --color-sheet: var(--sheet);
   --color-field: var(--field);
   --color-field-border: var(--field-border);
   --color-line: var(--line);
@@ -201,14 +214,13 @@
   --color-danger-soft: var(--danger-soft);
   --color-gauge-mid: var(--gauge-mid);
   --color-gauge-high: var(--gauge-high);
+  --color-wind-strong: var(--wind-strong);
+  --color-wind-fresh: var(--wind-fresh);
+  --color-wind-calm: var(--wind-calm);
   --color-deep: var(--deep);
   --color-chart: var(--chart);
-  --color-bubble: var(--bubble);
-  --color-coast-far: var(--coast-far);
-  --color-coast-near: var(--coast-near);
-  --color-swell: var(--swell);
 
-  /* Ce qui flotte (menus, fenêtres) : shadow-lift. Les cartes : une bordure et une ombre à peine posée. */
+  /* Ce qui flotte (menus, fenêtres) : shadow-lift. Les cartes : une ombre à peine posée. */
   --shadow-lift: 0 2px 4px var(--shadow-near), 0 18px 36px -16px var(--shadow-far);
   --shadow-card: 0 1px 2px var(--shadow-near), 0 4px 12px -6px var(--shadow-near);
 }
@@ -219,9 +231,9 @@
  * boutons icône) et ce qui est rond (avatar, point d'état).
  */
 
-/* Champ de saisie, ou déclencheur de menu qui en tient lieu : toujours plus foncé que son fond. */
+/* Champ de saisie, ou déclencheur de menu qui en tient lieu : verre léger, bord net sur l'eau. */
 @utility field {
-  @apply h-11 px-3.5 rounded-[10px] bg-field border border-field-border text-ink placeholder:text-muted focus:outline-none focus:border-brand focus:ring-4 focus:ring-focus;
+  @apply h-11 px-3.5 rounded-[10px] bg-field border border-field-border text-ink placeholder:text-muted focus:outline-none focus:border-brand focus:ring-2 focus:ring-focus;
 }
 
 /*
@@ -251,6 +263,18 @@
   @apply w-11 h-11 shrink-0 inline-flex items-center justify-center rounded-full border border-field-border/45 bg-surface text-brand hover:bg-raised transition-colors;
 }
 
+/*
+ * Chiffres alignés (heures, dates, codes) : Jost n'a pas de chiffres tabulaires, ils
+ * passent en Inter. S'ajoute à l'utilitaire de Tailwind du même nom.
+ */
+@utility tabular-nums {
+  font-family: var(--font-figures);
+}
+/* Titre d'écran : Jost 300 en capitales espacées, comme sur le site du club. */
+@utility display {
+  @apply font-light uppercase tracking-[0.14em];
+}
+
 /* Code de prérogative (PE40, E3, GP, P1) : le motif du site, la seule chose en gras. */
 @utility code {
   @apply font-bold tabular-nums text-brand;
@@ -269,8 +293,8 @@
  *
  * Le pavillon Alpha (« plongeur en immersion, tenez-vous à distance ») donne
  * sa queue fourchue aux repères : « Aujourd'hui », numéro de palanquée,
- * message non lu, en marine ; la forme dit le club. L'onglet actif, lui, est
- * la pilule marine (tab-pill).
+ * message non lu ; la forme dit le club. L'onglet actif, lui, est la pilule de
+ * verre claire (tab-pill).
  */
 @utility alpha {
   /* Encoche de profondeur fixe (0,55 em), et autant de réserve à droite : le texte n'est jamais entamé, quelle que soit la largeur. */
@@ -278,48 +302,38 @@
   padding-right: 1em;
 }
 
-/*
- * L'isobathe : une courbe de niveau fine, comme sur la carte marine du fond,
- * sous les titres de page à la place d'un trait droit. Couleur : bg-* (masque).
- */
-@utility isobath {
-  height: 8px;
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='8' viewBox='0 0 120 8'%3E%3Cpath d='M0 4 C 15 0.5, 30 0.5, 45 4 S 75 7.5, 90 4 S 110 1, 120 4' fill='none' stroke='black' stroke-width='1.5'/%3E%3C/svg%3E") repeat-x left center / 120px 8px;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='8' viewBox='0 0 120 8'%3E%3Cpath d='M0 4 C 15 0.5, 30 0.5, 45 4 S 75 7.5, 90 4 S 110 1, 120 4' fill='none' stroke='black' stroke-width='1.5'/%3E%3C/svg%3E") repeat-x left center / 120px 8px;
-}
-
 @utility card {
   @apply rounded-2xl bg-surface border border-line shadow-card;
 }
-/* Fenêtre ou menu : ce qui flotte au-dessus de la page. */
+/* Fenêtre ou menu : ce qui flotte au-dessus de la page, opaque pour rester lisible. */
 @utility panel {
-  @apply rounded-2xl bg-surface shadow-lift;
+  @apply rounded-2xl bg-sheet border border-line shadow-lift;
 }
 
 /*
- * L'accent marine : où l'on est, où commence un bloc, où commence un item.
+ * L'accent : où l'on est, où commence un bloc, où commence un item.
  *
- *   section-title        titre de section : bandeau marine plein, texte blanc en gras (14,8:1),
+ *   section-title        titre de section : bandeau de verre (surface), texte blanc en gras,
  *                        44 px de haut au moins. C'est lui qui sépare les blocs d'un
  *                        écran (« Qui plonge ? », « Membres à valider », un groupe d'arbitrage).
  *                        Composant SectionTitle (numéro, compteur, actions) ; les coins (rounded-lg)
  *                        sont posés par le composant, droits dans une carte. À l'impression : pas
  *                        de fond, texte marine et filet dessous.
  *   section-title-bleed  le même, d'un bord à l'autre de la zone (écran DP : marge de 20, puis 24 px).
- *   step-dot             numéro d'étape : disque de la couleur des cartes, chiffre et liseré marine ;
- *                        lisible sur le bandeau marine comme sur une carte.
- *   tab-pill             onglet : discret (texte muted, ≥ 5,4:1 ; survol en teinte marine) ; l'onglet
- *                        choisi est une pilule marine pleine, texte blanc en gras. L'état vient des
+ *   step-dot             numéro d'étape : disque de verre, chiffre et liseré blancs ;
+ *                        lisible sur le bandeau comme sur une carte.
+ *   tab-pill             onglet : discret (texte muted ; survol en verre léger) ; l'onglet
+ *                        choisi est une pilule de verre claire (accent), texte blanc en semi-gras. L'état vient des
  *                        attributs ARIA (aria-selected, aria-current="page", aria-checked,
  *                        aria-pressed) ou de data-active : rien à calculer dans le composant.
  *                        44 px de haut sur téléphone, 36 au-delà.
  *   item-card            un item d'une liste à traiter (une personne, un cas) : une carte par item,
  *                        les cartes en `space-y-2` plutôt qu'une liste à filets.
  *   zebra                tableau dense : une ligne sur deux sur fond raised (décoratif ; les
- *                        couleurs d'état gardent ≥ 4,5:1 sur raised, 4,8 pour ok en clair).
+ *                        couleurs d'état gardent ≥ 4,5:1 sur raised, cf. src/palette.test.ts).
  */
 @utility section-title {
-  @apply flex flex-wrap items-center gap-x-3 gap-y-2 min-h-11 py-2 bg-accent text-on-accent font-bold leading-tight;
+  @apply flex flex-wrap items-center gap-x-3 gap-y-2 min-h-11 py-2 bg-surface text-ink font-bold leading-tight;
   padding-inline: var(--section-title-x, 0.875rem);
   @media print {
     background: transparent;
@@ -371,7 +385,7 @@
   &[data-active] {
     background-color: var(--accent);
     color: var(--on-accent);
-    font-weight: 700;
+    font-weight: 600;
   }
 }
 @utility item-card {
@@ -381,16 +395,6 @@
   & > :nth-child(even) {
     background-color: var(--raised);
   }
-}
-
-/*
- * Bulles du fond (SeaBackdrop) en pause tant qu'une fenêtre est ouverte (data-dialog-open,
- * posé par hooks/useDialog) ou que l'onglet est caché (data-page-hidden) : rien à animer
- * qu'on ne voie pas, et la batterie du téléphone en profite.
- */
-:root[data-dialog-open] .animate-bubble,
-:root[data-page-hidden] .animate-bubble {
-  animation-play-state: paused;
 }
 
 /* Le gabian qui crie (GabianLoader) : la mandibule s'ouvre deux fois, puis une pause. */
@@ -465,9 +469,36 @@
 
 /*
  * Impression de la fiche de sécurité : seule la fiche (#print-sheet) sort,
- * en A4 paysage, sans l'agenda ni les fenêtres autour.
+ * en A4 paysage, sans l'agenda ni les fenêtres autour. Le papier est blanc :
+ * l'impression repasse les rôles en clair, encre noire et filets gris.
  */
 @media print {
+  :root {
+    color-scheme: light;
+    --canvas: #ffffff;
+    --surface: #ffffff;
+    --raised: #f0f3f8;
+    --tint: #e8edf6;
+    --sheet: #ffffff;
+    --field: #ffffff;
+    --field-border: #7a879e;
+    --line: #c9d0db;
+    --ink: #000000;
+    --muted: #3d4555;
+    --brand: #012362;
+    --accent: transparent;
+    --on-accent: #012362;
+    --accent-soft: #e8edf6;
+    --ok: #0e766a;
+    --ok-soft: #e0f3ef;
+    --warn: #9a4800;
+    --warn-soft: #fbf0e6;
+    --danger: #b3261e;
+    --danger-soft: #fcebea;
+  }
+  body {
+    background: #ffffff;
+  }
   @page {
     size: A4 landscape;
     margin: 10mm;
