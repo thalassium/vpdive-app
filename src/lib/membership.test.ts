@@ -36,6 +36,7 @@ import {
   haInsurance,
   gapsOf,
   statusOf,
+  strongCandidates,
   type Match,
   type HaItem,
   type VpMember,
@@ -498,4 +499,22 @@ test('rapprochement V2 : onglet de la personne ; un écart accepté revient si l
   const accepted = (x: { sig: string }) => x.sig === 'a';
   assert.equal(statusOf([g('licence')], accepted), 'accepted');
   assert.equal(statusOf([g('licence', 'b')], accepted), 'fix');
+});
+
+test('rapprochement V2 : le compte VPDive trouvé par la licence, puis l’e-mail, puis la naissance avec un nom proche, même sous un autre nom', () => {
+  const row = { licence: 'A-16-733717', name: 'MARTIN Léa', birthDate: '1990-04-02', season: 2027, subscribedAt: '', insurance: 'Aucune', category: '', pricing: 'Normal' };
+  const [lea] = buildPeople([item({})], [row], 2027);
+  const e = (uct: string, over: object) => ({ uct, name: 'X', picture: '', licence: '', email: '', birthday: '', ...over });
+  const index = [
+    e('lic', { name: 'DURAND Léa', licence: 'A16-733717' }),
+    e('mail', { name: 'Léa Durand-Martin', email: 'LEA@example.org' }),
+    e('birth', { name: 'Léa MARTINS', birthday: '1990-04-02' }),
+    e('twin', { name: 'Paul MARTIN', birthday: '1990-04-02' }),
+  ];
+  assert.deepEqual(strongCandidates(lea!, index).map((m) => m.id), ['lic']);
+  assert.deepEqual(strongCandidates(lea!, index.slice(1)).map((m) => m.id), ['mail']);
+  assert.deepEqual(strongCandidates(lea!, index.slice(2)).map((m) => m.id), ['birth']);
+  assert.deepEqual(strongCandidates(lea!, index.slice(3)), []);
+  // Le même e-mail sur deux comptes (un parent et son enfant) : pas une preuve.
+  assert.deepEqual(strongCandidates(lea!, [index[1]!, e('kid', { email: 'lea@example.org' })]), []);
 });

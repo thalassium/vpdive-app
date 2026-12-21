@@ -17,6 +17,7 @@ import {
   brevetsByLicence,
   buildPeople,
   candidatesFor,
+  strongCandidates,
   matchPerson,
   seasonOf,
   viewOf,
@@ -30,6 +31,7 @@ import {
   type LinkChoice,
   type Person,
   type VpMember,
+  type VpIndexEntry,
   type VpRecord,
 } from '../../../lib/membership';
 import { message } from '../../../lib/errors';
@@ -65,6 +67,8 @@ export function useMembershipData({ onCounts, onWriting, forgetRef }: Options) {
   /** Correspondance des brevets choisie par les admins (roue crantée). */
   const [brevetMap, setBrevetMap] = useState<BrevetMap>({});
   const [directory, setDirectory] = useState<VpMember[] | null>(null);
+  /** Licence, e-mail et naissance de chaque compte VPDive, lus en une fois ; [] si l'export a échoué (rapprochement par le nom). */
+  const [index, setIndex] = useState<VpIndexEntry[] | null>(null);
   const [links, setLinks] = useState<Record<string, LinkChoice> | null>(null);
   const [records, setRecords] = useState<Record<string, VpRecord>>({});
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
@@ -92,6 +96,11 @@ export function useMembershipData({ onCounts, onWriting, forgetRef }: Options) {
     appApi.memberLinks().then(setLinks, (e) => isSessionLost(e) || setLoadError(message(e)));
     appApi.arbitrageChecks().then(setChecks, (e) => isSessionLost(e) || setLoadError(message(e)));
     vpdive.fetchMemberDirectory().then(setDirectory, (e) => isSessionLost(e) || setLoadError(message(e)));
+    appApi.vpdiveIndex().then(setIndex, (e) => {
+      if (isSessionLost(e)) return;
+      setIndex([]);
+      setLoadError(`Export des membres VPDive indisponible, rapprochement par le nom seulement : ${message(e)}`);
+    });
   }, []);
 
   // Une lecture : le compteur de l'onglet 3 en a besoin (une correction de brevets sans niveau à cocher ne compte pas).
@@ -122,11 +131,15 @@ export function useMembershipData({ onCounts, onWriting, forgetRef }: Options) {
   const people = useMemo(() => (items && ffessm !== undefined ? buildPeople(items, ffessm?.rows ?? [], season) : null), [items, ffessm, season]);
 
   // Homonymes et famille dans l'annuaire, une fois par personne : pas à chaque fiche lue.
-  const near = useMemo(() => (people && directory ? people.map((p) => ({ found: candidatesFor(p, directory), family: familyCandidates(p, directory) })) : []), [people, directory]);
+  // Le compte trouvé par la licence, l'e-mail ou la naissance (une seule fiche à lire) ; sinon les homonymes de l'annuaire.
+  const near = useMemo(
+    () => (people && directory && index ? people.map((p) => { const strong = strongCandidates(p, index); return { found: strong.length ? strong : candidatesFor(p, directory), family: familyCandidates(p, directory) }; }) : []),
+    [people, directory, index],
+  );
 
   // Fiches VPDive à lire : le membre choisi, sinon les homonymes possibles.
   const wanted = useMemo(() => {
-    if (!people || !directory || !links) return [];
+    if (!people || !directory || !links || !index) return [];
     const ids = new Set<string>();
     const known = new Set(directory.map((m) => m.id));
     for (const [i, p] of people.entries()) {
@@ -137,7 +150,7 @@ export function useMembershipData({ onCounts, onWriting, forgetRef }: Options) {
       } else for (const m of near[i]!.found) ids.add(m.id);
     }
     return [...ids];
-  }, [people, directory, links, season, near]);
+  }, [people, directory, links, index, season, near]);
 
   const run = useRef(0);
   /** Lit les fiches ; `fresh` : sans le cache (après des corrections ou des validations). */
@@ -210,7 +223,7 @@ export function useMembershipData({ onCounts, onWriting, forgetRef }: Options) {
   }, [staleTick, progress, wanted, readRecords]);
 
   const rows = useMemo<Row[]>(() => {
-    if (!people || !directory || !links) return [];
+    if (!people || !directory || !links || !index) return [];
     return people.map((p, i) => {
       const { found, family: kin } = near[i]!;
       const link = linkFor(p, links, season)?.link;
@@ -227,7 +240,7 @@ export function useMembershipData({ onCounts, onWriting, forgetRef }: Options) {
       const status = statusOf(gaps, (g) => !!acceptanceOf(p, g as Gap, season, checks).check);
       return { p, match, record, view, fixes, family, cases, gaps, status, pending: cands.some((m) => !records[m.id]) || (!!match.member && !record) };
     });
-  }, [people, directory, links, records, season, brevets, brevetMap, near, checks]);
+  }, [people, directory, links, index, records, season, brevets, brevetMap, near, checks]);
 
   // Brevets : le niveau VPDive à cocher, quand il n'y en a qu'un possible.
   const targets = (f: Fix) => (f.brevets ?? []).map((b) => ({ brevet: b, level: catalog ? brevetTarget(b, brevetMap, catalog) : null }));
@@ -261,7 +274,7 @@ export function useMembershipData({ onCounts, onWriting, forgetRef }: Options) {
   /** Relit sans cache les fiches des membres reconnus (après corrections ou validations). */
   const refresh = () => void readRecords([...new Set(rows.map((r) => r.match.member?.id).filter((x): x is string => !!x))], true);
 
-  const loading = !people || !directory || !links;
+  const loading = !people || !directory || !links || !index;
 
   /** « Arrêter » la lecture des fiches. */
   const stopReading = () => {

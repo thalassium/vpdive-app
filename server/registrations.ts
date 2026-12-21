@@ -10,8 +10,8 @@
  */
 import { HttpError, VPDIVE_FIREWALL_MESSAGE, isFirewallBlock, vpdiveFetch, type Caller } from './auth.js';
 
-const API = (process.env.VPDIVE_API_BASE ?? 'https://septentrion-env.vpdive.com/api').replace(/\/$/, '');
-const ORIGIN = API.replace(/\/api$/, '');
+export const API = (process.env.VPDIVE_API_BASE ?? 'https://septentrion-env.vpdive.com/api').replace(/\/$/, '');
+export const ORIGIN = API.replace(/\/api$/, '');
 
 export interface RegistrationRequest {
   /** Jeton de la demande (celui des actions accepter / refuser). */
@@ -32,7 +32,7 @@ const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
 const STATES: Record<string, string> = { club_pending: 'En attente de votre réponse' };
 
 /** Un appel à l'API de VPDive au nom de l'admin ; erreurs traduites. */
-async function call(caller: Caller, path: string, body?: Json): Promise<Json> {
+export async function call(caller: Caller, path: string, body?: Json): Promise<Json> {
   const res = await vpdiveFetch(`${API}${path}`, {
     method: body ? 'POST' : 'GET',
     headers: { Accept: 'application/json', ...caller.headers, ...(body ? { 'Content-Type': 'application/json' } : {}) },

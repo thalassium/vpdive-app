@@ -6,7 +6,7 @@
 import { vpdive } from './vpdive';
 import { sessionWatch } from './vpdive/transport';
 import type { OutingDoc } from '../lib/outing';
-import type { CaseCheck, FfessmBrevet, FfessmRow, HaItem, LinkChoice } from '../lib/membership';
+import type { CaseCheck, FfessmBrevet, FfessmRow, HaItem, LinkChoice, VpIndexEntry } from '../lib/membership';
 import type { Fiche, FicheLevel, FicheSession, FicheSummary, ReviewStatus } from '../lib/training';
 import type { SheetFiche } from '../lib/trainingSheets';
 
@@ -163,6 +163,8 @@ export const appApi = {
   saveFfessmBrevets: (rows: FfessmBrevet[], period: string) =>
     call<{ import: FfessmImport<FfessmBrevet> }>('action=ffessm&kind=brevets', { method: 'POST', body: { rows, period } }).then((r) => r.import),
   /** Demandes d'inscription au club en attente (ancienne interface VPDive, lue par le serveur). */
+  /** Licence, e-mail et naissance de chaque compte VPDive (rapprochement des adhésions). */
+  vpdiveIndex: () => call<{ members: VpIndexEntry[] }>('action=vpdive_index').then((r) => r.members),
   registrationRequests: () => call<{ requests: RegistrationRequest[] }>('action=registration_requests').then((r) => r.requests),
   decideRegistration: (token: string, decision: 'member' | 'guest' | 'refuse') =>
     call<{ requests: RegistrationRequest[] }>('action=registration_requests', { method: 'POST', body: { token, decision } }).then((r) => r.requests),

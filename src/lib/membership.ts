@@ -504,6 +504,34 @@ export function candidatesFor(p: Pick<Person, 'name'>, directory: VpMember[], ma
 }
 
 export const flatLicence = (s: string) => s.replace(/[^a-z0-9]/gi, '').toUpperCase();
+
+/** Un compte de l'index VPDive (server/vpdiveMembers.ts) : licence, e-mail, naissance, lus en une fois. */
+export interface VpIndexEntry {
+  uct: string;
+  name: string;
+  picture: string;
+  licence: string;
+  email: string;
+  birthday: string;
+}
+
+/**
+ * Le compte VPDive de la personne, quel que soit le nom sous lequel il est :
+ * même licence, sinon même e-mail (porté par un seul compte), sinon même
+ * naissance et nom proche. Un seul compte, ou aucun : il ne fait que désigner
+ * la fiche à lire, la preuve reste celle de evidence().
+ */
+export function strongCandidates(p: Pick<Person, 'name' | 'email' | 'birthDate' | 'ffessm'>, index: VpIndexEntry[]): VpMember[] {
+  const one = (list: VpIndexEntry[]) => (list.length === 1 ? [{ id: list[0]!.uct, name: list[0]!.name, picture: list[0]!.picture }] : null);
+  const lic = p.ffessm ? flatLicence(p.ffessm.licence) : '';
+  const email = p.email.trim().toLowerCase();
+  return (
+    (lic && one(index.filter((m) => m.licence && flatLicence(m.licence) === lic))) ||
+    (email && one(index.filter((m) => m.email.toLowerCase() === email))) ||
+    (p.birthDate && one(index.filter((m) => m.birthday === p.birthDate && nameScore(p.name, m.name) >= 0.75))) ||
+    []
+  );
+}
 const sameEmail = (a: string, b: string) => !!a && !!b && a.trim().toLowerCase() === b.trim().toLowerCase();
 
 /**

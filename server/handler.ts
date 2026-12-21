@@ -22,6 +22,7 @@
  *   GET  ?action=ffessm&kind=licences|brevets         admin : dernier export FFESSM déposé
  *   POST ?action=ffessm&kind=licences|brevets {rows, period}  admin : déposer un export de Mon Club (lu dans l'appli)
  *   GET  ?action=registration_requests    admin : demandes d'inscription au club en attente (server/registrations.ts)
+ *   GET  ?action=vpdive_index             admin : licence, e-mail, naissance de chaque compte VPDive (server/vpdiveMembers.ts)
  *   POST ?action=registration_requests {token, decision: member|guest|refuse}  admin : y répondre
  *   GET  ?action=brevet_map               admin : correspondance brevets FFESSM → niveaux VPDive
  *   POST ?action=brevet_map {brevet, levels}  admin : la fixer pour un brevet ([] : revenir à la règle automatique)
@@ -88,6 +89,7 @@ import { HttpError, forget, identify, isDpOf, type Caller } from './auth.js';
 import { acquireLock, getStore, type SetOptions, type Store } from './store.js';
 import { helloassoConfigured, membershipItems } from './helloasso.js';
 import { decideRegistration, registrationRequests, type Decision } from './registrations.js';
+import { vpdiveIndex } from './vpdiveMembers.js';
 import { errorFields, log } from './log.js';
 import { santa } from './santa.js';
 import {
@@ -661,6 +663,11 @@ export async function handleWith(request: Request, deps: Deps): Promise<Response
       }
     }
 
+    // Index des membres VPDive (licence, e-mail, naissance) pour le rapprochement des adhésions : lu au nom de l'admin, rien n'est gardé.
+    if (action === 'vpdive_index') {
+      if (role === 'member') throw new HttpError(403, 'Réservé aux admins.');
+      if (request.method === 'GET') return json({ members: await vpdiveIndex(caller) });
+    }
     // Demandes d'inscription au club : API « Profil des membres » de VPDive, appelée au nom de l'admin.
     if (action === 'registration_requests') {
       if (role === 'member') throw new HttpError(403, 'Réservé aux admins.');
