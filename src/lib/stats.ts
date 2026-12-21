@@ -390,9 +390,9 @@ export function presetRange(preset: PresetId, today: Date): { from: string; to: 
   if (preset === 'last-season') return { from: `${season - 2}-09-01`, to: `${season - 1}-08-31` };
   if (preset === 'last-year') return { from: `${y - 1}-01-01`, to: `${y - 1}-12-31` };
   if (preset === '12m') {
-    const from = new Date(today);
-    from.setFullYear(y - 1);
-    from.setDate(from.getDate() + 1);
+    // Lendemain d'abord, puis un an de moins : le 29 février donne le 1er mars, pas le 2.
+    const next = new Date(y, today.getMonth(), today.getDate() + 1);
+    const from = new Date(next.getFullYear() - 1, next.getMonth(), next.getDate());
     return { from: ymd(from), to: ymd(today) };
   }
   return { from: `${y}-01-01`, to: ymd(today) };

@@ -71,6 +71,9 @@ test('périodes : depuis janvier, 12 derniers mois, année précédente', () => 
   assert.deepEqual(presetRange('year', today), { from: '2026-01-01', to: '2026-10-08' });
   assert.deepEqual(presetRange('12m', today), { from: '2025-10-09', to: '2026-10-08' });
   assert.deepEqual(presetRange('last-year', today), { from: '2025-01-01', to: '2025-12-31' });
+  assert.deepEqual(presetRange('12m', new Date(2028, 1, 29)), { from: '2027-03-01', to: '2028-02-29' });
+  assert.deepEqual(presetRange('12m', new Date(2028, 1, 28)), { from: '2027-03-01', to: '2028-02-28' });
+  assert.deepEqual(presetRange('12m', new Date(2026, 11, 31)), { from: '2026-01-01', to: '2026-12-31' });
 });
 
 test('périodes : saison en cours et saison précédente, du 1er septembre au 31 août', () => {
