@@ -5,8 +5,12 @@ import { readFileSync } from 'node:fs';
 // Les jetons de rôle sont lus dans la feuille de style elle-même : changer une couleur
 // qui casse un contraste fait échouer ce test, sans copie des valeurs à tenir à jour.
 const css = readFileSync(new URL('./index.css', import.meta.url), 'utf8');
-const root = /:root\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
-const tokens = new Map([...root.matchAll(/--([\w-]+)\s*:\s*([^;]+);/g)].map((m) => [m[1], (m[2] ?? '').trim()]));
+/** Les jetons `--nom: valeur;` du premier bloc que `opening` ouvre. */
+const tokensOf = (opening: RegExp) => {
+  const body = new RegExp(`${opening.source}\\s*\\{([^}]*)\\}`).exec(css)?.[1] ?? '';
+  return new Map([...body.matchAll(/--([\w-]+)\s*:\s*([^;]+);/g)].map((m) => [m[1], (m[2] ?? '').trim()]));
+};
+const tokens = tokensOf(/:root/);
 
 type Rgba = [number, number, number, number];
 
@@ -89,16 +93,30 @@ for (const [fg, bg] of shapes) {
   test(`contraste de contour ≥ 3:1 : ${fg} sur ${bg}`, () => assertContrast(fg, bg, 3));
 }
 
-// Impression : les rôles repassent en clair, le papier est blanc.
-const printRoot = /@media print\s*\{\s*:root\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
-const printTokens = new Map([...printRoot.matchAll(/--([\w-]+)\s*:\s*([^;]+);/g)].map((m) => [m[1], (m[2] ?? '').trim()]));
-const paper = parse('#ffffff');
+// Fonds clairs : l'impression (rôles repassés en clair sur papier) et le bloc papier sur l'eau.
+// Ce sont deux copies tenues à la main : chacune est vérifiée sur ses propres fonds, opaques.
+const light: [string, RegExp][] = [
+  ['impression', /@media print\s*\{\s*:root/],
+  ['papier', /@utility paper/],
+];
 
-for (const fg of ['ink', 'muted', 'brand', 'ok', 'warn', 'danger']) {
-  test(`impression, contraste texte ≥ 4,5:1 : ${fg} sur papier`, () => {
-    const value = printTokens.get(fg);
-    assert.ok(value, `jeton --${fg} absent du bloc d'impression (src/index.css)`);
-    const got = ratio(over(parse(value), paper), paper);
-    assert.ok(got >= 4.5, `${fg} à l'impression : ${got.toFixed(2)}:1, il faut 4.5:1`);
-  });
+for (const [label, opening] of light) {
+  const set = tokensOf(opening);
+  const value = (name: string) => {
+    const v = set.get(name);
+    assert.ok(v, `jeton --${name} absent du bloc ${label} (src/index.css)`);
+    return parse(v);
+  };
+  const pairs: [string, string][] = [
+    ...['ink', 'muted'].flatMap((fg) => ['surface', 'raised', 'tint'].map((bg): [string, string] => [fg, bg])),
+    ...['ok', 'warn', 'danger'].flatMap((fg) => ['surface', 'raised'].map((bg): [string, string] => [fg, bg])),
+    ['brand', 'surface'],
+  ];
+  for (const [fg, bg] of pairs) {
+    test(`${label}, contraste texte ≥ 4,5:1 : ${fg} sur ${bg}`, () => {
+      const back = value(bg);
+      const got = ratio(over(value(fg), back), back);
+      assert.ok(got >= 4.5, `${label} : ${fg} sur ${bg} : ${got.toFixed(2)}:1, il faut 4.5:1`);
+    });
+  }
 }
