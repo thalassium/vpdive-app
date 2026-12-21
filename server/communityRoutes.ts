@@ -515,11 +515,16 @@ export async function communityAction(action: string, ctx: CommunityContext): Pr
       return json({ token: current });
     }
     if (request.method === 'POST' || request.method === 'GET') {
-      if (request.method === 'POST' && (await readBody(ctx)).op !== 'reset') throw new HttpError(400, 'Opération inconnue.');
-      if (current) await store.del(secretKey(current));
-      const token = newSecret();
+      const reset = request.method === 'POST';
+      if (reset && (await readBody(ctx)).op !== 'reset') throw new HttpError(400, 'Opération inconnue.');
+      // Sous verrou, relu : deux visites simultanées ne créent pas deux jetons, dont un qu'aucun « reset » n'effacerait.
+      let old = current;
+      const token = await ctx.updateShared<string>(store, tokenKey(club, caller.uct), (cur) => {
+        old = cur;
+        return cur && !reset ? cur : newSecret();
+      });
       await store.set(secretKey(token), { clubId: club, uct: caller.uct });
-      await store.set(tokenKey(club, caller.uct), token);
+      if (old && old !== token) await store.del(secretKey(old));
       return json({ token });
     }
   }

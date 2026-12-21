@@ -649,6 +649,16 @@ test('agenda participatif : un membre propose, un admin valide, le flux public l
   assert.equal((await handleWith(new Request(`http://localhost/api/app?action=ical&t=${token}`), noSession)).status, 404);
 });
 
+test('lien « Mes événements » : deux premières visites simultanées donnent le même jeton, aucun lien orphelin', async () => {
+  const base = memoryStore();
+  // Écriture lente du lien : la seconde visite arrive pendant que la première crée le sien.
+  const store: Store = { ...base, set: async (key, value, options) => (key.startsWith('ical:') && (await new Promise((r) => setTimeout(r, 300))), base.set(key, value, options)) };
+  const member = caller({ uct: PLAIN, email: 'plain@club.fr' });
+  const [a, b] = await Promise.all([0, 1].map(async () => (await (await handleWith(req('GET', 'action=ical_link'), deps(store, member))).json()).token));
+  assert.equal(a, b);
+  assert.deepEqual(Object.keys(base.state.values).filter((k) => k.startsWith('ical:')), [`ical:${a}`]);
+});
+
 test('lien « Mes événements » : après une restauration (clé ical:<jeton> perdue), le même lien remarche à la visite suivante', async () => {
   const store = memoryStore();
   const member = caller({ uct: PLAIN, email: 'plain@club.fr' });
