@@ -3,7 +3,7 @@ import { Wind } from 'lucide-react';
 import { vpdive, isSessionLost, type CalendarEvent } from '../../services/vpdive';
 import { ymd } from '../../lib/dates';
 import { SPOTS, forecastAt, type Spot } from '../../services/marineWeather';
-import { SEUILS, beaufort, compass, level, metres, outingWindow, windColor, worstIn, type Level, type Slot } from '../../lib/marine';
+import { SEUILS, beaufort, compass, level, metres, outingWindow, worstIn, type Level, type Slot } from '../../lib/marine';
 import { GabianLoader } from '../Gabian';
 import { message } from '../../lib/errors';
 import { Dialog, DialogHeader } from '../Dialog';
@@ -38,22 +38,22 @@ function Dot({ lvl }: { lvl: Level | null }) {
   );
 }
 
-/** Couleur du vent mêlée au fond (voir --wind-mix). */
-const mix = (c: string, part = 'var(--wind-mix)') => `color-mix(in srgb, ${c} ${part}, transparent)`;
+/** Force du vent en trois teintes claires, lisibles sur l'eau : soutenu (≥ 20 nd), frais (≥ 15 nd), maniable. */
+const windTone = (kn: number) => (kn >= 20 ? 'var(--wind-strong)' : kn >= 15 ? 'var(--wind-fresh)' : 'var(--wind-calm)');
 
-/** Vitesse en pastille de la couleur du vent : « 14 ». */
+/** Vitesse soulignée de la couleur du vent : « 14 ». */
 function WindPill({ kn, className = '' }: { kn: number; className?: string }) {
   return (
-    <span className={`inline-block rounded-md px-1.5 font-semibold tabular-nums text-ink ${className}`} style={{ background: mix(windColor(kn), '75%') }}>
+    <span className={`inline-block border-b-[3px] leading-tight font-semibold tabular-nums text-ink ${className}`} style={{ borderColor: windTone(kn) }}>
       {kn}
     </span>
   );
 }
 
 /** Flèche pleine : pointe vers où va le vent (la direction donnée est celle d'où il vient). */
-function WindArrow({ deg }: { deg: number }) {
+function WindArrow({ deg, color }: { deg: number; color: string }) {
   return (
-    <svg aria-hidden viewBox="0 0 24 24" className="w-7 h-7 shrink-0 text-ink" style={{ transform: `rotate(${deg + 180}deg)` }}>
+    <svg aria-hidden viewBox="0 0 24 24" className="w-7 h-7 shrink-0" style={{ transform: `rotate(${deg + 180}deg)`, color }}>
       <path d="M12 2 19.5 21 12 16.5 4.5 21Z" fill="currentColor" />
     </svg>
   );
@@ -65,11 +65,12 @@ const waveTone = (m: number | null) => (m === null ? 'text-ink' : m >= SEUILS.ro
 const bar = (kn: number) => `${Math.min(kn / 40, 1) * 100}%`;
 
 /**
- * Un créneau, à la manière des sites de vent : le fond prend la couleur du
- * vent, la flèche montre où il va, la barre du bas sa force puis les rafales.
+ * Un créneau, à la manière des sites de vent : la flèche, de la couleur du
+ * vent, montre où il va, la barre du bas sa force puis les rafales. Le créneau
+ * choisi : verre plus clair, heure en semi-gras et point rose.
  */
 function SlotRow({ s, active, onSelect }: { s: Slot; active: boolean; onSelect: () => void }) {
-  const c = windColor(s.wind);
+  const c = windTone(s.wind);
   // « houle 0,9 m du SO » puis « période 5 s » : le temps entre deux crêtes.
   const swell = s.swell === null ? '' : `houle ${metres(s.swell)}` + (s.swellDir !== null ? ` du ${compass(s.swellDir)}` : '');
   const period = s.swell !== null && s.swellPeriod !== null ? `période ${Math.round(s.swellPeriod)} s` : '';
@@ -81,16 +82,16 @@ function SlotRow({ s, active, onSelect }: { s: Slot; active: boolean; onSelect: 
         aria-pressed={active}
         aria-label={`${Number(s.time.slice(11, 13))} h : vent ${s.wind} nœuds de ${compass(s.windDir)}, rafales ${s.gusts}, vagues ${metres(s.waves)}`}
         className={`relative w-full text-left grid grid-cols-[3.25rem_minmax(0,1.2fr)_minmax(0,1fr)] items-center gap-2 sm:gap-3 pl-2 pr-3 pt-2.5 pb-3.5 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus ${
-          active ? 'shadow-[inset_4px_0_0_var(--color-brand)]' : ''
+          active ? 'bg-tint' : ''
         }`}
-        style={{ background: `linear-gradient(90deg, ${mix(c)} 0%, ${mix(c)} 30%, transparent 78%)` }}
       >
-        <span className={`justify-self-start rounded-full px-2 py-0.5 text-sm font-semibold tabular-nums ${active ? 'bg-brand text-surface' : 'bg-surface text-ink'}`}>
+        <span className={`justify-self-start inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-sm tabular-nums ${active ? 'bg-accent text-on-accent font-semibold' : 'bg-surface text-ink'}`}>
+          {active && <span aria-hidden className="w-[5px] h-[5px] rounded-full bg-fill" />}
           {s.time.slice(11, 13)}h
         </span>
 
         <span className="flex items-center gap-2 min-w-0">
-          <WindArrow deg={s.windDir} />
+          <WindArrow deg={s.windDir} color={c} />
           <span className="min-w-0">
             <span className="block text-2xl font-semibold leading-none tabular-nums text-ink">
               {s.wind}
@@ -111,7 +112,7 @@ function SlotRow({ s, active, onSelect }: { s: Slot; active: boolean; onSelect: 
         {/* Force du vent puis rafales, sur une échelle de 0 à 40 nd */}
         <span aria-hidden className="absolute left-0 bottom-0 h-1 w-full flex">
           <span style={{ width: bar(s.wind), background: c }} />
-          <span style={{ width: `calc(${bar(s.gusts)} - ${bar(s.wind)})`, background: windColor(s.gusts), opacity: 0.6 }} />
+          <span style={{ width: `calc(${bar(s.gusts)} - ${bar(s.wind)})`, background: windTone(s.gusts), opacity: 0.6 }} />
         </span>
       </button>
     </li>
@@ -337,8 +338,8 @@ export function WeatherPanel({ onClose }: { onClose: () => void }) {
                       day === d ? 'bg-accent border-accent' : 'bg-surface/60 border-line hover:bg-accent-soft'
                     }`}
                   >
-                    {/* Jour choisi : la pilule marine des onglets, texte blanc en gras. */}
-                    <span className={`block text-sm ${day === d ? 'font-bold text-on-accent' : 'text-muted'}`}>
+                    {/* Jour choisi : la pilule claire des onglets, texte blanc en semi-gras. */}
+                    <span className={`block text-sm ${day === d ? 'font-semibold text-on-accent' : 'text-muted'}`}>
                       {i === 0 ? 'auj.' : `${date.toLocaleDateString('fr-FR', { weekday: 'short' })} ${date.getDate()}`}
                     </span>
                     <span className="block mt-1 h-6">{peak && <WindPill kn={peak.wind} className="text-base" />}</span>
