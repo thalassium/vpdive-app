@@ -45,9 +45,11 @@
  * texte blanc). Il exige 4,5:1 pour ink et muted sur canvas, surface, raised,
  * tint et sheet, ok / warn / danger sur surface et raised, on-fill sur fill,
  * on-accent sur accent, brand sur surface ; 3:1 pour field-border et focus.
- * D'où des états plus pâles que ceux de la maquette (#7ee0c8, #ffc46b,
- * #ff9a8a, lisibles seulement sous le milieu du dégradé), qui restent ceux des
- * jauges et des barres de vent, et un muted à 92 % de blanc.
+ * Le haut du dégradé (#06416f) est plus foncé que celui de la maquette (#0b5f8a) :
+ * c'est ce qui laisse aux états des teintes franches (vert d'eau, ambre, corail)
+ * à 4,5:1 sur le verre — danger sur surface est le plus juste (≈ 4,7:1), muted
+ * (80 % de blanc) sur tint ensuite (≈ 4,8:1). Les teintes de la maquette
+ * (#7ee0c8, #ffc46b, #ff9a8a) restent celles des jauges et des barres de vent.
  *
  * Police : Jost (proche de la Gill Sans Nova du site), Jost 300 en capitales
  * espacées pour les titres d'écran (utilitaire `display`). Les codes de
@@ -97,19 +99,19 @@
 
 :root {
   color-scheme: dark;
-  --water-top: #0b5f8a;
-  --water-mid: #07447a;
+  --water-top: #06416f;
+  --water-mid: #04326a;
   --water-deep: #012362;
   --canvas: #012362;
   --surface: rgb(255 255 255 / 0.12);
   --raised: rgb(255 255 255 / 0.08);
-  --tint: rgb(255 255 255 / 0.14);
+  --tint: rgb(255 255 255 / 0.18);
   --sheet: #0b3f74;
   --field: rgb(255 255 255 / 0.08);
   --field-border: rgb(255 255 255 / 0.62);
   --line: rgb(255 255 255 / 0.22);
   --ink: #ffffff;
-  --muted: rgb(255 255 255 / 0.92);
+  --muted: rgb(255 255 255 / 0.8);
   --brand: #ffffff;
   --fill: #f393a8;
   --fill-hover: #f7adbd;
@@ -121,11 +123,11 @@
   --accent: rgb(255 255 255 / 0.18);
   --on-accent: #ffffff;
   --accent-soft: rgb(255 255 255 / 0.1);
-  --ok: #cff6ec;
+  --ok: #8ff0d6;
   --ok-soft: rgb(126 224 200 / 0.16);
-  --warn: #ffeac9;
+  --warn: #ffd27f;
   --warn-soft: rgb(255 196 107 / 0.16);
-  --danger: #ffe8e3;
+  --danger: #ffbcb1;
   --danger-soft: rgb(255 154 138 / 0.18);
   /* Jauge de places de l'agenda et force du vent (décoratives, les chiffres sont en warn / danger) : les teintes de la maquette. */
   --gauge-mid: #ffc46b;
