@@ -84,6 +84,8 @@ export function cellDate(value: string, seasonStart: number): string {
   const [day, month] = [Number(m[1]), Number(m[2])];
   if (day < 1 || day > 31 || month < 1 || month > 12) return '';
   const y = m[3] ? (m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3])) : month >= 9 ? seasonStart : seasonStart + 1;
+  // 31/02 ou 29/02 hors bissextile : la date recréée glisse au mois suivant.
+  if (new Date(Date.UTC(y, month - 1, day)).getUTCDate() !== day) return '';
   const p = (n: string) => n.padStart(2, '0');
   return `${y}-${p(m[2]!)}-${p(m[1]!)}`;
 }

@@ -122,6 +122,7 @@ test('studentName, cellDate, readSheetExport', () => {
   assert.deepEqual(['46263.0', '16/8/26', '20/09', '10/10/2026', 'hier', ''].map((v) => cellDate(v, 2026)), ['2026-08-29', '2026-08-16', '2026-09-20', '2026-10-10', '', '']);
   // Saison 2026-2027 : septembre à décembre en 2026, janvier à août en 2027 ; date impossible refusée.
   assert.deepEqual(['20/09', '12/03', '31/8', '9/16', '32/01'].map((v) => cellDate(v, 2026)), ['2026-09-20', '2027-03-12', '2027-08-31', '', '']);
+  assert.deepEqual(['31/02', '29/02/2028', '29/02/2027', '31/04/26'].map((v) => cellDate(v, 2026)), ['', '2028-02-29', '', '']);
   assert.equal(readSheetExport({ rien: 1 }), null);
   assert.equal(readSheetExport({ fiches: [{ name: 'A', level: 'N1', sessions: [] }, { name: 'B', level: 'X', sessions: [] }, null] })!.length, 1);
 });
