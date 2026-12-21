@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { groupOf, photoUrl, searchSpecies, type SpeciesData } from './species';
+import { groupOf, photoUrl, rarities, searchSpecies, type SpeciesData } from './species';
 
 test('une espèce de chaque groupe, d’après sa classification OBIS', () => {
   assert.equal(groupOf({ kingdom: 'Animalia', phylum: 'Chordata', class: 'Teleostei' }), 'Poissons'); // girelle
@@ -32,4 +32,12 @@ test('recherche par nom français, scientifique ou famille, sans accents ni cass
   for (const q of ['girelle', 'CORIS', 'labr', 'Labres']) assert.equal(searchSpecies(q, data).length, 1, q);
   assert.equal(searchSpecies('mérou', data).length, 0);
   assert.equal(searchSpecies('  ', data).length, 0);
+});
+
+test('rareté : rang par observations, en tiers, égalités au même rang', () => {
+  const sp = (id: number, obs: number) => ({ id, name: '', fam: 1, group: 'Poissons' as const, obs, photo: '', credit: '' });
+  const r = rarities([sp(1, 40), sp(2, 5), sp(3, 10), sp(4, 5), sp(5, 30), sp(6, 20)]);
+  assert.deepEqual([1, 2, 3, 4, 5, 6].map((id) => r.get(id)!.letter), ['A', 'R', 'C', 'R', 'A', 'C']);
+  assert.equal(r.get(1)!.level, 1);
+  assert.equal(r.get(2)!.level, r.get(4)!.level);
 });

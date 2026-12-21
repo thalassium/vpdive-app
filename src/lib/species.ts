@@ -65,6 +65,23 @@ export const photoUrl = (photo: string, size: 'square' | 'small' | 'medium') => 
   return `https://inaturalist-open-data.s3.amazonaws.com/photos/${id}/${size}.${ext}`;
 };
 
+export const RARITY = { R: 'Rare', C: 'Commun', A: 'Abondant' } as const;
+/** level : part des espèces moins ou autant vues, de 1/n (la moins vue) à 1 (la plus vue). */
+export type Rarity = { level: number; letter: keyof typeof RARITY };
+
+/** Rareté de chaque espèce (par id) : son rang d'observations iNaturalist, en tiers R / C / A. */
+export function rarities(species: Species[]): Map<number, Rarity> {
+  const sorted = [...species].sort((a, b) => a.obs - b.obs);
+  const out = new Map<number, Rarity>();
+  let first = 0;
+  sorted.forEach((s, i) => {
+    if (i && s.obs !== sorted[i - 1]!.obs) first = i; // à égalité d'observations, même rang
+    const n = sorted.length;
+    out.set(s.id, { level: (first + 1) / n, letter: first * 3 < n ? 'R' : first * 3 < 2 * n ? 'C' : 'A' });
+  });
+  return out;
+}
+
 /** Les espèces dont le nom français, le nom scientifique ou la famille contient le texte tapé. */
 export function searchSpecies(typed: string, data: SpeciesData): Species[] {
   const q = normalizeName(typed);

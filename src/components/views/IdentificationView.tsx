@@ -5,7 +5,7 @@ import { Failure } from '../Feedback';
 import { GabianLoader } from '../Gabian';
 import { Dialog, DialogHeader } from '../Dialog';
 import { Tab, TabList, TabPanel } from '../Tabs';
-import { GROUPS, photoUrl, searchSpecies, type Group, type Species, type SpeciesData } from '../../lib/species';
+import { GROUPS, RARITY, photoUrl, rarities, searchSpecies, type Group, type Rarity, type Species, type SpeciesData } from '../../lib/species';
 import { message } from '../../lib/errors';
 // Fichier à part (empreinte dans le nom, gardé en cache par le navigateur) : lu à l'ouverture de l'écran seulement.
 import speciesUrl from '../../data/species.json?url';
@@ -42,6 +42,7 @@ export function IdentificationView({ onBack }: { onBack: () => void }) {
     for (const s of data?.species ?? []) if (s.group === group) by.set(s.fam, [...(by.get(s.fam) ?? []), s]);
     return [...by.entries()].map(([fam, list]) => ({ fam, list, obs: list.reduce((n, s) => n + s.obs, 0) })).sort((a, b) => b.obs - a.obs);
   }, [data, group]);
+  const rarity = useMemo(() => rarities(data?.species ?? []), [data]);
   const results = useMemo(() => (data ? searchSpecies(query, data) : []), [data, query]);
   const famName = (fam: number) => data?.families[fam];
   const current = families.find((f) => f.fam === family);
@@ -75,7 +76,7 @@ export function IdentificationView({ onBack }: { onBack: () => void }) {
         <GabianLoader className="py-16" />
       ) : query.trim() ? (
         <div className="mt-4">
-          {results.length === 0 ? <p className="py-10 text-center text-muted">Aucune espèce ne correspond.</p> : <SpeciesList list={results} famName={famName} onOpen={setOpen} />}
+          {results.length === 0 ? <p className="py-10 text-center text-muted">Aucune espèce ne correspond.</p> : <SpeciesList list={results} famName={famName} rarity={rarity} onOpen={setOpen} />}
         </div>
       ) : (
         <>
@@ -103,7 +104,7 @@ export function IdentificationView({ onBack }: { onBack: () => void }) {
                   {famName(current.fam)?.fr ?? famName(current.fam)?.name} <span className="text-muted font-normal italic">{famName(current.fam)?.fr && famName(current.fam)?.name}</span>
                 </h2>
                 <div className="mt-2">
-                  <SpeciesList list={current.list} famName={famName} onOpen={setOpen} />
+                  <SpeciesList list={current.list} famName={famName} rarity={rarity} onOpen={setOpen} />
                 </div>
               </>
             ) : (
@@ -136,27 +137,54 @@ export function IdentificationView({ onBack }: { onBack: () => void }) {
         </>
       )}
       {data && <p className="mt-6 text-xs text-muted">Photos et noms : contributeurs iNaturalist (licences Creative Commons, crédit sur chaque fiche). Espèces : OBIS.</p>}
-      {open && <SpeciesSheet species={open} family={famName(open.fam)} onClose={() => setOpen(null)} />}
+      {open && <SpeciesSheet species={open} family={famName(open.fam)} rarity={rarity.get(open.id)} onClose={() => setOpen(null)} />}
     </Page>
   );
 }
 
-function SpeciesList({ list, famName, onOpen }: { list: Species[]; famName: (fam: number) => { name: string; fr?: string } | undefined; onOpen: (s: Species) => void }) {
+function SpeciesList({
+  list,
+  famName,
+  rarity,
+  onOpen,
+}: {
+  list: Species[];
+  famName: (fam: number) => { name: string; fr?: string } | undefined;
+  rarity: Map<number, Rarity>;
+  onOpen: (s: Species) => void;
+}) {
   return (
     <ul className="divide-y divide-line">
       {list.map((s) => (
         <li key={s.id}>
           <button type="button" onClick={() => onOpen(s)} className="w-full flex items-center gap-3 py-2 px-1 text-left hover:bg-raised rounded-lg">
             <img src={photoUrl(s.photo, 'square')} alt="" loading="lazy" className="w-14 h-14 shrink-0 rounded-lg object-cover bg-raised" />
-            <span className="min-w-0">
+            <span className="min-w-0 flex-1">
               <span className="block font-semibold text-ink truncate">{s.fr ?? <i>{s.name}</i>}</span>
               {s.fr && <i className="block text-sm text-muted truncate">{s.name}</i>}
               <span className="block text-sm text-muted truncate">{famName(s.fam)?.fr ?? famName(s.fam)?.name}</span>
             </span>
+            <RarityGauge rarity={rarity.get(s.id)} />
           </button>
         </li>
       ))}
     </ul>
+  );
+}
+
+/** Jauge verticale de fréquence d'observation, lettre de rareté dessous. */
+function RarityGauge({ rarity }: { rarity?: Rarity }) {
+  if (!rarity) return null;
+  return (
+    <span className="shrink-0 flex flex-col items-center gap-0.5 w-5">
+      <span aria-hidden className="relative w-2 h-10 rounded-full bg-raised border border-line overflow-hidden">
+        <span className="absolute inset-x-0 bottom-0 bg-fill" style={{ height: `${rarity.level * 100}%` }} />
+      </span>
+      <span aria-hidden className="text-xs font-bold text-muted leading-none">
+        {rarity.letter}
+      </span>
+      <span className="sr-only">{RARITY[rarity.letter]}</span>
+    </span>
   );
 }
 
@@ -178,7 +206,7 @@ const summaryOf = (name: string) => {
   return p;
 };
 
-function SpeciesSheet({ species: s, family, onClose }: { species: Species; family?: { name: string; fr?: string }; onClose: () => void }) {
+function SpeciesSheet({ species: s, family, rarity, onClose }: { species: Species; family?: { name: string; fr?: string }; rarity?: Rarity; onClose: () => void }) {
   const [summary, setSummary] = useState<Summary | null>(null);
   const titleId = useId();
   useEffect(() => {
@@ -234,6 +262,10 @@ function SpeciesSheet({ species: s, family, onClose }: { species: Species; famil
               Voir sur iNaturalist <ExternalLink className="w-4 h-4" />
             </a>
           </div>
+          <p className="text-sm text-muted">
+            {rarity && `${RARITY[rarity.letter]} · `}
+            {s.obs.toLocaleString('fr-FR')} observations sur iNaturalist
+          </p>
         </div>
       </div>
     </Dialog>
