@@ -21,7 +21,7 @@ Module._resolveFilename = function (request, parent, ...rest) {
 const { default: tseslint } = await import('typescript-eslint');
 
 export default defineConfig(
-  { ignores: ['dist', 'node_modules', 'codehelp', 'ressourcedev', 'fixtures', '.claude', '.vercel', '.data'] },
+  { ignores: ['dist', 'node_modules', 'codehelp', 'ressourcedev', 'fixtures', '.claude', '.vercel', '.data', '.playwright-mcp'] },
   js.configs.recommended,
   tseslint.configs.recommended,
   {
