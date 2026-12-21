@@ -9,14 +9,14 @@
  *    (observations validées avec photo), avec nom français, photo sous licence libre et crédit,
  *    puis le nom latin et français de leurs familles.
  *
- * On garde les espèces présentes des deux côtés, observées au moins MIN_OBS fois : une
- * cinquantaine de requêtes en tout, sous la limite d'iNaturalist (60 par minute).
+ * On garde les espèces présentes des deux côtés, observées au moins MIN_OBS fois, avec une photo libre : une
+ * soixantaine de requêtes, une par seconde pour rester sous la limite d’iNaturalist (60 par minute).
  */
 import { writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { groupOf, type Species, type SpeciesData } from '../src/lib/species';
 
-const MIN_OBS = 10;
+const MIN_OBS = 5;
 const OUT = join(resolve(import.meta.dirname, '..'), 'src', 'data', 'species.json');
 const INAT = 'https://api.inaturalist.org/v1';
 // Côte méditerranéenne française et Corse ; la terre comprise est écartée par le croisement avec OBIS.
@@ -33,16 +33,17 @@ async function get<T>(url: string): Promise<T> {
 
 type ObisTaxon = { scientificName: string; taxonRank?: string; kingdom?: string; phylum?: string; class?: string; is_terrestrial?: boolean };
 async function obisSpecies(): Promise<Map<string, ObisTaxon>> {
+  // Une seule page (10 000 au plus) : par pages (skip), OBIS en répète d'une page à l'autre et en saute (le mérou royal).
+  const page = await get<{ total: number; results: ObisTaxon[] }>('https://api.obis.org/v3/checklist?areaid=84&size=10000');
+  if (page.total >= 10_000) throw new Error(`OBIS : ${page.total} taxons, plus qu'une page ; découper par groupe (taxonid)`);
   const out = new Map<string, ObisTaxon>();
-  for (let skip = 0; ; skip += 5000) {
-    const page = await get<{ total: number; results: ObisTaxon[] }>(`https://api.obis.org/v3/checklist?areaid=84&size=5000&skip=${skip}`);
-    // Les plantes du littoral (criste marine, roquette de mer) sont aussi terrestres : écartées.
-    for (const t of page.results) if (t.taxonRank === 'Species' && !t.is_terrestrial) out.set(t.scientificName, t);
-    if (skip + 5000 >= page.total) return out;
-  }
+  // Les plantes du littoral (criste marine, roquette de mer) sont aussi terrestres : écartées.
+  for (const t of page.results) if (t.taxonRank === 'Species' && !t.is_terrestrial) out.set(t.scientificName, t);
+  return out;
 }
 
-type InatTaxon = { id: number; name: string; iconic_taxon_name?: string; preferred_common_name?: string; ancestor_ids: number[]; default_photo?: { url?: string; attribution?: string; license_code?: string | null } };
+type Photo = { url?: string; attribution?: string; license_code?: string | null };
+type InatTaxon = { id: number; name: string; iconic_taxon_name?: string; preferred_common_name?: string; ancestor_ids: number[]; default_photo?: Photo };
 async function inatSpecies(): Promise<{ count: number; taxon: InatTaxon }[]> {
   const out: { count: number; taxon: InatTaxon }[] = [];
   for (let page = 1; ; page++) {
@@ -71,15 +72,29 @@ console.log(`OBIS : ${obis.size} espèces marines en Méditerranée française`)
 const inat = await inatSpecies();
 console.log(`iNaturalist : ${inat.length} espèces observées au moins ${MIN_OBS} fois sur la zone (terre comprise)`);
 
-const marine = inat.flatMap(({ count, taxon }) => {
+/** « 429699.jpg » et le crédit, si la photo est sous licence libre (seules celles-là sont dans inaturalist-open-data). */
+const openPhoto = (p?: Photo) =>
+  p?.url?.startsWith(OPEN_PHOTOS) && p.license_code && p.attribution ? { photo: p.url.slice(OPEN_PHOTOS.length).replace(/\/\w+\./, '.'), credit: p.attribution } : null;
+
+const inSea = inat.flatMap(({ count, taxon }) => {
   const o = obis.get(taxon.name);
   // Quelques espèces OBIS sans classification (Halimeda tuna) : le règne vient d'iNaturalist.
   const group = o && groupOf({ ...o, kingdom: o.kingdom ?? taxon.iconic_taxon_name });
-  const p = taxon.default_photo;
-  // Seules les photos sous licence libre sont dans inaturalist-open-data.
-  if (!group || !p?.url?.startsWith(OPEN_PHOTOS) || !p.license_code || !p.attribution) return [];
-  return [{ count, taxon, group, photo: p.url.slice(OPEN_PHOTOS.length).replace(/\/\w+\./, '.'), credit: p.attribution }];
+  return group ? [{ count, taxon, group }] : [];
 });
+// La photo choisie pour la zone n'est pas toujours libre (castagnole, oursin noir, mérou royal) :
+// on prend alors la première photo libre de la galerie du taxon, 30 taxons par requête.
+const closed = inSea.filter((m) => !openPhoto(m.taxon.default_photo)).map((m) => m.taxon.id);
+const gallery = new Map<number, Photo[]>();
+for (let i = 0; i < closed.length; i += 30) {
+  const r = await get<{ results: { id: number; taxon_photos?: { photo: Photo }[] }[] }>(`${INAT}/taxa/${closed.slice(i, i + 30).join(',')}`);
+  for (const t of r.results) gallery.set(t.id, (t.taxon_photos ?? []).map((p) => p.photo));
+}
+const marine = inSea.flatMap((m) => {
+  const p = openPhoto(m.taxon.default_photo) ?? (gallery.get(m.taxon.id) ?? []).map(openPhoto).find(Boolean);
+  return p ? [{ ...m, ...p }] : [];
+});
+console.log(`${closed.length} photos de zone non libres, cherchées dans la galerie ; ${inSea.length - marine.length} espèces sans aucune photo libre, écartées`);
 const fams = await families([...new Set(marine.flatMap((m) => m.taxon.ancestor_ids))]);
 
 const species: Species[] = marine.flatMap(({ count, taxon, group, photo, credit }) => {
