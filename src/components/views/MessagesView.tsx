@@ -532,7 +532,7 @@ export function MessagesView({
                   </div>
                 )}
 
-                <div ref={scrollRef} className="paper flex-1 py-4 px-3 rounded-2xl md:rounded-none space-y-4 md:min-h-0 md:overflow-y-auto md:overscroll-contain md:px-5">
+                <div ref={scrollRef} className="paper fade-edges text-[0.85rem] flex-1 py-6 px-4 space-y-4 md:min-h-0 md:overflow-y-auto md:overscroll-contain md:px-5">
                   {!thread ? (
                     chat.loading && <p className="text-sm text-muted">Chargement de la conversation…</p>
                   ) : shown.length === 0 ? (
@@ -571,7 +571,7 @@ export function MessagesView({
                 {thread && !thread.canRespond && <p className="py-3 md:px-5 text-sm text-muted border-t border-line">Conversation fermée sur VPDive.</p>}
                 {thread && thread.canRespond && (
                   <form onSubmit={send} className="sticky bottom-[calc(var(--tab-bar)_+_env(safe-area-inset-bottom))] sm:bottom-0 md:static z-10 bg-sheet -mx-4 px-4 sm:mx-0 sm:px-0 md:px-5 py-3">
-                    <div className="flex items-end gap-1.5 rounded-xl border border-field-border bg-field pl-3 pr-1.5 py-1.5 focus-within:border-brand focus-within:ring-4 focus-within:ring-focus">
+                    <div className="paper flex items-end gap-1.5 border border-field-border bg-field pl-3 pr-1.5 py-1.5 focus-within:border-brand focus-within:ring-2 focus-within:ring-focus">
                       <label htmlFor="message-draft" className="sr-only">
                         Votre message
                       </label>
@@ -591,7 +591,7 @@ export function MessagesView({
                         type="submit"
                         disabled={!draft.trim() || chat.locked}
                         aria-label="Envoyer"
-                        className="w-10 h-10 shrink-0 rounded-lg inline-flex items-center justify-center bg-fill text-on-fill hover:bg-fill-hover disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                        className="w-10 h-10 shrink-0 inline-flex items-center justify-center bg-fill text-on-fill hover:bg-fill-hover disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                       >
                         <SendHorizontal className="w-5 h-5" />
                       </button>
