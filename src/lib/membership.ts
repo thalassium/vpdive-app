@@ -553,7 +553,10 @@ export function evidence(p: Person, m: VpMember, r: VpRecord | undefined): strin
   // Dans l'ordre de l'ADR 0001 : licence, e-mail, naissance.
   if (p.ffessm && r.licences.some((l) => flatLicence(l.number) === flatLicence(p.ffessm!.licence))) return 'même n° de licence';
   const close = nameScore(p.name, m.name);
-  if ((sameEmail(r.email, p.email) || sameEmail(r.email, p.payerEmail)) && close >= 0.6) return 'même e-mail';
+  // Son propre e-mail suffit, même sous un autre nom ; pas celui du parent qui paie (et l'inscrit avec).
+  const own = !sameEmail(p.email, p.payerEmail) || !p.payerName || sameName(p.payerName, p.name);
+  if (sameEmail(r.email, p.email) && (own || close >= 0.6)) return 'même e-mail';
+  if (sameEmail(r.email, p.payerEmail) && close >= 0.6) return 'même e-mail';
   if (p.birthDate && r.birthday === p.birthDate && close >= 0.75) return 'même date de naissance';
   return null;
 }

@@ -8,6 +8,7 @@ import { SessionExpiredError, sessionWatch, type ReadOptions } from './transport
 import { obj, str, num, pictureUrl, VPDIVE_ORIGIN, type Json } from './parse';
 import { getSession, request, requestList } from './auth';
 import { frDate } from '../../lib/dates';
+import { rawSeasons, type RawMember } from '../../lib/memberWrite';
 import { isStringArray, sessionCache } from '../../lib/cache';
 
 /** Durée de vie des lectures en cache (transport.ts). */
@@ -165,8 +166,8 @@ export function infoOf(u: Json): MemberInfo {
     insuranceYear: num(u.insurance_year),
     honorabilityAt: day(u.honorability_authorized_at),
     memberSince: day(uct.dateConfirmation) || day(uct.createdAt),
-    // Les deux listes que VPDive tient, comme l'écriture (lib/memberWrite rawSeasons) : sinon une saison n'est vue que d'un côté.
-    seasons: [...new Set([uct.yearsUserConfirmation, uct.yearsConfirmation].flatMap((y) => (Array.isArray(y) ? y.map(Number).filter((n) => Number.isInteger(n) && n > 1900).map(String) : [])))].sort().reverse(),
+    // La règle de l'écriture : sinon une saison n'est vue que d'un côté.
+    seasons: rawSeasons(u as RawMember).map(String),
     licences: (Array.isArray(u.licenses) ? u.licenses : []).map(obj).filter((l): l is Json => !!l && !!str(l.number)).map((l) => ({
       number: str(l.number).trim(),
       organization: str(obj(l.organization)?.name).trim(),

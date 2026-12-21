@@ -4,7 +4,7 @@
  * adhésions), référentiel des niveaux.
  */
 import type { Capacity, VpRecord } from '../../lib/membership';
-import type { RawMember } from '../../lib/memberWrite';
+import { rawIsMember, type RawMember } from '../../lib/memberWrite';
 import { VpDiveError, type CallPace, type ReadOptions } from './transport';
 import { obj, str, num, pictureUrl, VPDIVE_ORIGIN, type Json } from './parse';
 import { request } from './auth';
@@ -148,8 +148,8 @@ export async function memberRecord(uct: string, opts: ReadOptions = {}): Promise
       })),
     insurance: info.insurance,
     insuranceYear: info.insuranceYear,
-    // Comme l'écriture (lib/memberWrite rawIsMember) : les deux orthographes de VPDive.
-    member: (({ allMembers, all_members }) => !!(allMembers ?? all_members))(obj(u.user_club_traceability) ?? {}),
+    // La règle de l'écriture : sinon le statut n'est pas le même des deux côtés.
+    member: rawIsMember(u as RawMember),
     levels: (({ levels, teaching, qualifications }) => [...teaching, ...levels, ...qualifications])(profileOf(u)),
   };
 }

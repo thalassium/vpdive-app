@@ -536,3 +536,18 @@ test('rapprochement V2 : nom, naissance et e-mail différents dans VPDive sont s
   };
   assert.notEqual(sig([member]), sig([member, { id: 'u2', name: 'MARTIN Léa', picture: '' }]));
 });
+
+test('rapprochement : son propre e-mail prouve le compte même sous un autre nom ; l’e-mail du parent qui paie, non', () => {
+  const rec = (over: Partial<VpRecord>): VpRecord => ({ email: '', birthday: '', seasons: [], licences: [], insurance: '', insuranceYear: null, member: true, levels: [], ...over });
+  // Léa Martin (payée par Paul Martin, e-mail à elle) : compte « DURAND Léa » au même e-mail.
+  const [lea] = buildPeople([item({})], [], 2027);
+  const durand = [{ id: 'd', name: 'DURAND Léa', picture: '' }];
+  assert.equal(matchPerson(lea!, durand, { d: rec({ email: 'lea@example.org' }) }, undefined, durand).why, 'même e-mail');
+  // Adulte qui paie pour lui-même : même e-mail que le payeur, mais c'est le sien.
+  const [self] = buildPeople([item({ payerEmail: 'lea@example.org', payerName: 'Léa Martin' })], [], 2027);
+  assert.equal(matchPerson(self!, durand, { d: rec({ email: 'lea@example.org' }) }, undefined, durand).why, 'même e-mail');
+  // Tom, inscrit avec l'e-mail de sa mère qui paie : le compte de la mère n'est pas le sien.
+  const [tom] = buildPeople([item({ firstName: 'Tom', lastName: 'Petit', email: 'claire@example.org', payerEmail: 'claire@example.org', payerName: 'Claire Durand' })], [], 2027);
+  const claire = [{ id: 'c', name: 'DURAND Claire', picture: '' }];
+  assert.equal(matchPerson(tom!, claire, { c: rec({ email: 'claire@example.org' }) }, undefined, claire).status, 'confirm');
+});

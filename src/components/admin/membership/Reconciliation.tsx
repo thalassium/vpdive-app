@@ -144,7 +144,7 @@ const EMOJI: Record<Cell['mark'], { sign: string; label: string }> = {
 function PersonRow({ row, data }: { row: Row; data: MembershipData }) {
   const { p, match, view, pending, gaps } = row;
   const { choose } = data;
-  const linkGaps = gaps.filter((g) => g.field === 'link' || g.field === 'identity');
+  const vpdiveGaps = gaps.filter((g) => g.field === 'link' || g.field === 'identity');
   return (
     <li className={`card lg:rounded-none lg:last:rounded-b-2xl lg:border-0 lg:shadow-none grid gap-3 lg:gap-4 p-4 lg:px-4 lg:py-3 ${GRID} items-start`}>
       <div className="min-w-0">
@@ -158,12 +158,12 @@ function PersonRow({ row, data }: { row: Row; data: MembershipData }) {
       <Block title="Fiche VPDive">
         {match.parent ? (
           <p className="text-sm text-muted">{match.why}</p>
-        ) : linkGaps.some((g) => g.kind === 'family') ? (
+        ) : vpdiveGaps.some((g) => g.kind === 'family') ? (
           <FamilyPicker family={row.family} payer={p.payerName} onPick={(uct) => void choose(p, uct, 'parent')} />
         ) : (
           <VpdiveCell match={match} pending={pending} onChoose={(uct) => void choose(p, uct)} />
         )}
-        {linkGaps.map((g) => (
+        {vpdiveGaps.map((g) => (
           <GapAction key={g.kind} row={row} gap={g} data={data} />
         ))}
       </Block>
