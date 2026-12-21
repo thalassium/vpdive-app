@@ -6,12 +6,12 @@ import { useEffect, useState } from 'react';
  * l'écran précédent au lieu de quitter l'appli.
  *
  * Cinq onglets (NAV) : Agenda, Environnement, Engagement, Messagerie, Profil. Cours et Sites
- * de plongée s'ouvrent depuis le menu Plongée (DIVE_SCREENS).
+ * de plongée s'ouvrent depuis le menu Plongée (DIVE_SCREENS), Identification depuis Environnement.
  */
 const DIVE_SCREENS = ['cours', 'sites'] as const;
 export type DiveScreen = (typeof DIVE_SCREENS)[number];
 export type NavId = 'agenda' | 'environnement' | 'engagement' | 'messages' | 'profil';
-export type Tab = NavId | DiveScreen;
+export type Tab = NavId | DiveScreen | 'identification';
 export const NAV: { id: NavId; label: string }[] = [
   { id: 'agenda', label: 'Agenda' },
   { id: 'environnement', label: 'Environnement' },
@@ -19,7 +19,9 @@ export const NAV: { id: NavId; label: string }[] = [
   { id: 'messages', label: 'Messagerie' },
   { id: 'profil', label: 'Profil' },
 ];
-const SCREENS: readonly Tab[] = [...NAV.map((t) => t.id), ...DIVE_SCREENS];
+const SCREENS: readonly Tab[] = [...NAV.map((t) => t.id), ...DIVE_SCREENS, 'identification'];
+/** L'onglet allumé pour cet écran : Environnement pour Identification. */
+export const navOf = (t: Tab): Tab => (t === 'identification' ? 'environnement' : t);
 export const isDiveScreen = (t: Tab): t is DiveScreen => (DIVE_SCREENS as readonly Tab[]).includes(t);
 
 const tabFromHash = (): Tab => {

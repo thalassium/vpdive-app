@@ -16,6 +16,7 @@ import { ErrorBoundary, PanelError } from './components/ErrorBoundary';
 import { ReconnectDialog } from './components/ReconnectDialog';
 import { PlaceholderView } from './components/views/PlaceholderView';
 import { SitesView } from './components/views/SitesView';
+import { EnvironnementView } from './components/views/EnvironnementView';
 import { Gorgon } from './components/Gorgon';
 import { MenuSheet } from './components/MenuSheet';
 import { vpdive, isSessionLost, type CalendarEvent, type Session } from './services/vpdive';
@@ -28,7 +29,7 @@ import { useDpEvents } from './hooks/useDpEvents';
 import { useViewAs } from './hooks/useViewAs';
 import { useUnread } from './hooks/useUnread';
 import { useTraining } from './hooks/useTraining';
-import { useTab, NAV, isDiveScreen, type NavId } from './hooks/useTab';
+import { useTab, NAV, isDiveScreen, navOf, type NavId } from './hooks/useTab';
 import { useAgenda } from './hooks/useAgenda';
 import { useClubAgenda } from './hooks/useClubAgenda';
 import { ClubEventDialog, ExternalEventDialog } from './components/agenda/ClubEventDialog';
@@ -58,6 +59,7 @@ const screens = {
   groupForm: () => import('./components/engagement/GroupForm'),
   feeds: () => import('./components/admin/CalendarFeedsPanel'),
   profile: () => import('./components/views/ProfileView'),
+  identification: () => import('./components/views/IdentificationView'),
 };
 const DpPanel = lazy(() => screens.dp().then((m) => ({ default: m.DpPanel })));
 const MaterialPanel = lazy(() => screens.material().then((m) => ({ default: m.MaterialPanel })));
@@ -71,13 +73,14 @@ const ProfileView = lazy(() => screens.profile().then((m) => ({ default: m.Profi
 const EngagementView = lazy(() => screens.engagement().then((m) => ({ default: m.EngagementView })));
 const GroupDialog = lazy(() => screens.groups().then((m) => ({ default: m.GroupDialog })));
 const GroupForm = lazy(() => screens.groupForm().then((m) => ({ default: m.GroupForm })));
+const IdentificationView = lazy(() => screens.identification().then((m) => ({ default: m.IdentificationView })));
 const CalendarFeedsPanel = lazy(() => screens.feeds().then((m) => ({ default: m.CalendarFeedsPanel })));
 
 type Screen = keyof typeof screens;
 
 /** Les écrans qu'un rôle peut ouvrir : seuls ceux-là sont préchargés (un membre ne télécharge pas l'administration). */
 function screensFor(role: AppRole, isDp: boolean): Screen[] {
-  const list: Screen[] = ['messages', 'profile', 'engagement', 'groups', 'groupForm'];
+  const list: Screen[] = ['messages', 'profile', 'engagement', 'groups', 'groupForm', 'identification'];
   if (role !== 'member' || isDp) list.push('dp', 'weather');
   if (role !== 'member') list.push('material', 'docs', 'members', 'training', 'feeds');
   if (role === 'superadmin') list.push('stats');
@@ -290,10 +293,10 @@ function SignedIn({ session, onLogout }: { session: Session; onLogout: () => voi
                 id === 'plongee' ? (
                   <HeaderMenu key={id} tab icon={<Waves className="w-5 h-5" />} label={label} active={diveActive} items={diveItems} />
                 ) : (
-                  <button key={id} type="button" onClick={() => goTo(id)} aria-current={tab === id ? 'page' : undefined} className="tab-pill px-3">
+                  <button key={id} type="button" onClick={() => goTo(id)} aria-current={navOf(tab) === id ? 'page' : undefined} className="tab-pill px-3">
                     <TabIcon tab={id} picture={picture} name={displayName} />
                     <span className="hidden md:inline">{label}</span>
-                    {id === 'messages' && unread > 0 && <UnreadBadge count={unread} onAccent={tab === id} />}
+                    {id === 'messages' && unread > 0 && <UnreadBadge count={unread} onAccent={navOf(tab) === id} />}
                   </button>
                 ),
               )}
@@ -383,7 +386,9 @@ function SignedIn({ session, onLogout }: { session: Session; onLogout: () => voi
                 clubError={club.clubError}
               />
             )}
-            {(tab === 'cours' || tab === 'environnement') && <PlaceholderView screen={tab} />}
+            {tab === 'cours' && <PlaceholderView screen={tab} />}
+            {tab === 'environnement' && <EnvironnementView onOpen={goTo} />}
+            {tab === 'identification' && <IdentificationView onBack={() => goTo('environnement')} />}
             {tab === 'sites' && <SitesView />}
             {tab === 'engagement' && (
               <EngagementView
@@ -445,7 +450,7 @@ function SignedIn({ session, onLogout }: { session: Session; onLogout: () => voi
         className={`sm:hidden fixed bottom-[calc(var(--tab-bar-gap)+env(safe-area-inset-bottom))] inset-x-(--tab-bar-gap) z-30 rounded-[22px] bg-band border border-line shadow-lift flex ${printPanel}`}
       >
         {BAR.map((t) => {
-          const current = t.id === 'plongee' ? diveActive : tab === t.id;
+          const current = t.id === 'plongee' ? diveActive : navOf(tab) === t.id;
           return (
           <button
             key={t.id}

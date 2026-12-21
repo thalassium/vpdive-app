@@ -19,7 +19,8 @@
     "restore": "tsx scripts/restore.ts",
     "fiches": "tsx scripts/fiches-classeur.ts",
     "doc:watch": "tsx scripts/vpdive-doc-watch.ts",
-    "sites:build": "tsx scripts/dive-site-build.ts"
+    "sites:build": "tsx scripts/dive-site-build.ts",
+    "species:build": "tsx scripts/species-build.ts"
   },
   "dependencies": {
     "@mapbox/martini": "^0.2.0",
