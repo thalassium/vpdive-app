@@ -1,11 +1,9 @@
-import { AlertTriangle, Check, ScrollText, X } from 'lucide-react';
+import { AlertTriangle, Check, X } from 'lucide-react';
 import { SectionTitle } from '../../SectionTitle';
 import { Spinner } from '../../Spinner';
-import type { Fix } from '../../../lib/membership';
-import { jobsFor, type Row } from './shared';
+import type { Row } from './shared';
 import type { MembershipData } from './useMembershipData';
 import { MemberSheetButton } from '../../member/MemberLink';
-import type { ReactNode } from 'react';
 
 /** Le compte rendu des écritures, fiche par fiche. */
 export function WriteResults({ data }: { data: MembershipData }) {
@@ -51,55 +49,35 @@ export function WriteResults({ data }: { data: MembershipData }) {
   );
 }
 
-/**
- * La barre du bas : écrire les corrections cochées (une fiche après l'autre,
- * arrêt au premier problème), relire les fiches, le journal.
- */
-export function WriteBar({ data, selected, onPickAll, refreshButton, onLog }: { data: MembershipData; selected: { r: Row; f: Fix }[]; onPickAll?: () => void; refreshButton: ReactNode; onLog: () => void }) {
-  const { progress, writing, confirming, setConfirming, writeJobs, stopAfterCurrent, targets } = data;
-  const jobs = jobsFor(selected, targets);
-  const apply = () => writeJobs(jobs);
+/** La barre du bas : les corrections des personnes cochées, puis l'avancement de l'écriture. */
+export function WriteBar({ data, selected, onWrite }: { data: MembershipData; selected: Row[]; onWrite: () => void }) {
+  const { progress, writing, setPicked, stopAfterCurrent } = data;
+  if (!writing && !selected.length) return null;
   return (
-      <div className="sticky -bottom-4 z-10 -mx-3 sm:-mx-5 px-3 sm:px-5 py-3 bg-sheet border-t border-line flex flex-wrap items-center gap-3">
-        {writing ? (
-          <>
-            <Spinner className="text-brand" />
-            <span className="text-sm text-ink tabular-nums">
-              Écriture {writing.done + 1}/{writing.total} : {writing.name}…
-            </span>
-            <button type="button" onClick={stopAfterCurrent} className="btn btn-quiet sm:h-9 text-sm">
-              Arrêter après cette fiche
-            </button>
-          </>
-        ) : confirming ? (
-          <>
-            <span className="text-sm text-ink">
-              Écrire {selected.length} correction{selected.length > 1 ? 's' : ''} sur {jobs.length} fiche{jobs.length > 1 ? 's' : ''} VPDive{'\u00a0'}?
-            </span>
-            <button type="button" onClick={() => void apply()} className="btn btn-primary">
-              Écrire dans VPDive
-            </button>
-            <button type="button" onClick={() => setConfirming(false)} className="btn btn-quiet sm:h-9 text-sm">
-              Annuler
-            </button>
-          </>
-        ) : (
-          <>
-            <button type="button" disabled={!selected.length || !!progress} onClick={() => setConfirming(true)} className="btn btn-primary">
-              Écrire dans VPDive ({selected.length})
-            </button>
-            {onPickAll && (
-              <button type="button" onClick={onPickAll} className="btn btn-quiet sm:h-9 text-sm">
-                Tout cocher
-              </button>
-            )}
-            {refreshButton}
-            <button type="button" onClick={onLog} className="btn btn-quiet sm:h-9 text-sm" title="Les fiches écrites par les corrections rapides, avec la fiche d’avant">
-              <ScrollText className="w-4 h-4" /> Journal
-            </button>
-            {progress && <span className="text-sm text-muted">Lecture des fiches VPDive…</span>}
-          </>
-        )}
-      </div>
+    <div className="sticky bottom-4 z-10 rounded-2xl px-4 py-3 bg-bar text-on-bar border border-line shadow-lift flex flex-wrap items-center gap-3" aria-live="polite">
+      {writing ? (
+        <>
+          <Spinner className="text-brand" />
+          <span className="text-sm tabular-nums">
+            Écriture {writing.done + 1}/{writing.total} : {writing.name}…
+          </span>
+          <button type="button" onClick={stopAfterCurrent} className="btn btn-quiet sm:h-9 text-sm">
+            Arrêter après cette fiche
+          </button>
+        </>
+      ) : (
+        <>
+          <span className="text-sm font-medium tabular-nums">
+            {selected.length} personne{selected.length > 1 ? 's' : ''}
+          </span>
+          <button type="button" disabled={!!progress} onClick={onWrite} className="btn btn-primary">
+            Mettre à jour VPDive
+          </button>
+          <button type="button" onClick={() => setPicked(new Set())} className="btn btn-quiet sm:h-9 text-sm">
+            Tout décocher
+          </button>
+        </>
+      )}
+    </div>
   );
 }

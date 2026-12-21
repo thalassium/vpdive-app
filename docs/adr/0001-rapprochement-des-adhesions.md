@@ -20,7 +20,9 @@ VPDive est le fichier maître des membres, mais il est tenu à la main. HelloAss
   | Nom, naissance, e-mail | VPDive | non : écart signalé |
 
 - **Reconnaître une Personne dans VPDive, dans cet ordre :** licence, puis e-mail, puis naissance avec un nom proche. Le nom seul ne fait que proposer.
-- **Un seul écran** : une ligne par Personne, une colonne par information, l'action de chaque écart dans sa case, et des onglets À relier / À corriger / Acceptés / À jour.
+- **Un seul écran** (`#adhesions`, admins, sur ordinateur). VPDive, la base contrôlée, n'a pas de colonne : une ligne par Personne, un bloc de colonnes par base de référence (HelloAsso, FFESSM), un signe par case, les actions à droite, le détail sous la ligne.
+- **Des onglets par travail à faire** : À relier / À corriger (dans VPDive) / À régler ailleurs (Mon Club, ou avec la personne) / Ignorés / À jour. Une Personne peut être dans plusieurs.
+- **HelloAsso et la FFESSM se contredisent sur l'assurance** : celle de la FFESSM est écrite dans VPDive, et la contradiction va dans À régler ailleurs.
 - **Saison en cours seulement.** Pas d'annulation automatique : le journal garde la fiche d'avant chaque écriture.
 
 ## Conséquences

@@ -1,54 +1,28 @@
 import { useState } from 'react';
-import { AlertTriangle, RefreshCw, Search } from 'lucide-react';
-import { BrevetMapView } from './BrevetMapView';
-import { appApi } from '../../services/appApi';
+import { AlertTriangle, RefreshCw, ScrollText, Search } from 'lucide-react';
 import { normalizeName } from '../../lib/fuzzy';
+import { Exports } from './membership/Exports';
 import { Journal } from './membership/Journal';
 import { Reconciliation } from './membership/Reconciliation';
 import { useMembershipData } from './membership/useMembershipData';
 import type { Row } from './membership/shared';
 
 /**
- * Gestion des adhésions, rapprochement : chaque personne de la saison vue par
- * HelloAsso (ce qui est payé), la FFESSM (exports Mon Club déposés ici) et
- * VPDive (la fiche), sur un seul écran (membership/Reconciliation). Données et
- * lectures : membership/useMembershipData, lues une fois et gardées tant que la
- * fenêtre est ouverte. Les fiches VPDive sont lues une à une (la file du
- * transport les espace) et gardées 6 h ; « Relire les fiches » après des corrections.
+ * Gestion des adhésions : le rapprochement (HelloAsso, exports FFESSM et fiches
+ * VPDive de chaque personne de la saison) et l'onglet des exports FFESSM, sur
+ * les mêmes données (membership/useMembershipData), lues une fois et gardées
+ * tant que l'écran est ouvert. Les fiches VPDive sont lues une à une (la file du
+ * transport les espace) et gardées 6 h.
  */
-export function MembershipTab({
-  onCounts,
-  onWriting,
-  forgetRef,
-}: {
-  /** Personnes à relier ou à corriger. */
-  onCounts?: (open: number) => void;
-  /** Écriture dans VPDive en cours ou finie : le panneau ne se ferme pas pendant. */
-  onWriting?: (busy: boolean) => void;
-  /** Rempli ici : à appeler après une validation (onglet À traiter), la fiche de ce membre est relue. */
-  forgetRef?: { current: ((uct: string) => void) | null };
-}) {
-  const data = useMembershipData({ onCounts, onWriting, forgetRef });
-  const { brevetsImport, brevetMap, setBrevetMap, catalog, progress, readError, loading, haError, loadError, loadHelloasso, refresh, stopReading, resumeReading, busy } = data;
-  const [configOpen, setConfigOpen] = useState(false);
+export function MembershipTab({ view, ...options }: { view: 'reconcile' | 'exports' } & Parameters<typeof useMembershipData>[0]) {
+  const data = useMembershipData(options);
+  const { catalog, progress, readError, loading, haError, loadError, loadHelloasso, refresh, stopReading, resumeReading, busy } = data;
   const [query, setQuery] = useState('');
   /** Journal des écritures ouvert. */
   const [logOpen, setLogOpen] = useState(false);
   const q = normalizeName(query);
   const matches = (r: Row) => !q || normalizeName(`${r.p.name} ${r.match.member?.name ?? ''} ${r.p.ffessm?.licence ?? ''}`).includes(q);
 
-  if (logOpen) return <Journal catalog={catalog} onClose={() => setLogOpen(false)} />;
-
-  if (configOpen) {
-    return (
-      <BrevetMapView
-        brevets={[...new Set((brevetsImport?.rows ?? []).map((r) => r.brevet))]}
-        map={brevetMap}
-        onSave={async (brevet, levels) => setBrevetMap(await appApi.setBrevetMap(brevet, levels))}
-        onClose={() => setConfigOpen(false)}
-      />
-    );
-  }
   const progressBar = (progress || readError) && (
     <div className="flex flex-wrap items-center gap-3 text-sm text-muted" aria-live="polite">
       {progress ? (
@@ -90,29 +64,36 @@ export function MembershipTab({
     </div>
   );
 
-  const refreshButton = (
-    <button type="button" onClick={refresh} disabled={!!progress || loading || busy} className="btn btn-quiet sm:h-9 text-sm" title="Relit les fiches VPDive, sans le cache de la session">
-      <RefreshCw className="w-4 h-4" /> Relire les fiches VPDive
-    </button>
-  );
-
-  const search = (
-    <label className="relative flex-1 min-w-[12rem] max-w-xs ml-auto">
-      <Search className="w-4 h-4 text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-      <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Nom ou n° de licence" aria-label="Chercher" className="field w-full sm:h-9 pl-9" />
-    </label>
-  );
-
   return (
-    <Reconciliation
-      data={data}
-      matches={matches}
-      errors={errors}
-      progressBar={progressBar}
-      refreshButton={refreshButton}
-      search={search}
-      onConfig={() => setConfigOpen(true)}
-      onLog={() => setLogOpen(true)}
-    />
+    <div className="space-y-4">
+      {errors}
+      {view === 'exports' ? (
+        <Exports data={data} />
+      ) : logOpen ? (
+        <Journal catalog={catalog} onClose={() => setLogOpen(false)} />
+      ) : (
+        <>
+          {progressBar}
+          <Reconciliation
+            data={data}
+            matches={matches}
+            tools={
+              <div className="flex-1 flex flex-wrap items-center justify-end gap-2">
+                <label className="relative flex-1 min-w-48 max-w-xs">
+                  <Search className="w-4 h-4 text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Nom ou n° de licence" aria-label="Chercher" className="field w-full sm:h-9 pl-9" />
+                </label>
+                <button type="button" onClick={refresh} disabled={!!progress || loading || busy} className="btn btn-quiet sm:h-9 text-sm" title="Relit les fiches VPDive, sans le cache de la session">
+                  <RefreshCw className="w-4 h-4" /> Relire les fiches VPDive
+                </button>
+                <button type="button" onClick={() => setLogOpen(true)} className="btn btn-quiet sm:h-9 text-sm">
+                  <ScrollText className="w-4 h-4" /> Journal
+                </button>
+              </div>
+            }
+          />
+        </>
+      )}
+    </div>
   );
 }

@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, Plus, RotateCcw, X } from 'lucide-react';
+import { Plus, RotateCcw, X } from 'lucide-react';
 import { vpdive, isSessionLost } from '../../services/vpdive';
-import { automaticLevels, type BrevetMap } from '../../lib/membership';
+import { automaticLevels, type BrevetMap, type Capacity } from '../../lib/membership';
 import { message } from '../../lib/errors';
 import { SectionTitle } from '../SectionTitle';
 
 
 /**
- * Correspondance des brevets (roue crantée de l'onglet Adhésions) : pour chaque
+ * Correspondance des brevets (onglet Exports FFESSM) : pour chaque
  * brevet de l'export FFESSM, les niveaux VPDive qui le valent. Sans choix, la
  * règle automatique s'applique (codes P2/N2, PNC, PA40…) : on la montre pour
  * qu'un admin la confirme ou la remplace. Partagé entre admins.
@@ -16,21 +16,20 @@ export function BrevetMapView({
   brevets,
   map,
   onSave,
-  onClose,
 }: {
   /** Brevets présents dans l'export FFESSM déposé. */
   brevets: string[];
   map: BrevetMap;
   onSave: (brevet: string, levels: string[]) => Promise<void>;
-  onClose: () => void;
 }) {
   const [names, setNames] = useState<string[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   // Référentiel des niveaux VPDive : FFESSM d'abord, puis les autres fédérations.
   useEffect(() => {
-    vpdive.capacityNames().then(
-      (groups) => setNames([...groups.filter((g) => /F\.F\.E\.S\.S\.M\./.test(g.group)), ...groups.filter((g) => !/F\.F\.E\.S\.S\.M\./.test(g.group))].flatMap((g) => g.names)),
+    const ffessm = (c: Capacity) => /F\.F\.E\.S\.S\.M\./.test(c.group);
+    vpdive.capacities().then(
+      (list) => setNames([...new Set([...list.filter(ffessm), ...list.filter((c) => !ffessm(c))].map((c) => c.name))]),
       (e) => isSessionLost(e) || setError(message(e)),
     );
   }, []);
@@ -39,14 +38,7 @@ export function BrevetMapView({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-start gap-3">
-        <button type="button" onClick={onClose} className="btn btn-quiet sm:h-9 text-sm">
-          <ArrowLeft className="w-4 h-4" /> Retour
-        </button>
-        <div className="min-w-0 flex-1 space-y-1.5">
-          <SectionTitle>Correspondance des brevets</SectionTitle>
-        </div>
-      </div>
+      <SectionTitle>Correspondance des brevets</SectionTitle>
       {error && <p className="text-sm text-danger">Niveaux VPDive non lus : {error}</p>}
       {all.length === 0 ? (
         <p className="py-8 text-center text-muted">Déposez d’abord l’export des brevets.</p>

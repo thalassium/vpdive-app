@@ -11,7 +11,9 @@ import { AccountMenu } from './components/AccountMenu';
 import { ROLE_LABEL } from './lib/roleLabels';
 import { Avatar } from './components/Avatar';
 import { CountBadge } from './components/CountBadge';
+import { Failure } from './components/Feedback';
 import { GabianLoader } from './components/Gabian';
+import { Page } from './components/Page';
 import { ErrorBoundary, PanelError } from './components/ErrorBoundary';
 import { ReconnectDialog } from './components/ReconnectDialog';
 import { PlaceholderView } from './components/views/PlaceholderView';
@@ -30,6 +32,7 @@ import { useViewAs } from './hooks/useViewAs';
 import { useUnread } from './hooks/useUnread';
 import { useTraining } from './hooks/useTraining';
 import { useTab, NAV, isDiveScreen, navOf, type NavId } from './hooks/useTab';
+import { usePhone } from './hooks/usePhone';
 import { useAgenda } from './hooks/useAgenda';
 import { useClubAgenda } from './hooks/useClubAgenda';
 import { ClubEventDialog, ExternalEventDialog } from './components/agenda/ClubEventDialog';
@@ -48,7 +51,7 @@ import { canOpenMember } from './lib/memberSheet';
 const screens = {
   dp: () => import('./components/dp/DpPanel'),
   material: () => import('./components/admin/MaterialPanel'),
-  docs: () => import('./components/admin/DocsPanel'),
+  docs: () => import('./components/views/AdhesionsView'),
   stats: () => import('./components/admin/StatsPanel'),
   weather: () => import('./components/admin/WeatherPanel'),
   members: () => import('./components/MembersPanel'),
@@ -63,7 +66,7 @@ const screens = {
 };
 const DpPanel = lazy(() => screens.dp().then((m) => ({ default: m.DpPanel })));
 const MaterialPanel = lazy(() => screens.material().then((m) => ({ default: m.MaterialPanel })));
-const DocsPanel = lazy(() => screens.docs().then((m) => ({ default: m.DocsPanel })));
+const AdhesionsView = lazy(() => screens.docs().then((m) => ({ default: m.AdhesionsView })));
 const StatsPanel = lazy(() => screens.stats().then((m) => ({ default: m.StatsPanel })));
 const WeatherPanel = lazy(() => screens.weather().then((m) => ({ default: m.WeatherPanel })));
 const MembersPanel = lazy(() => screens.members().then((m) => ({ default: m.MembersPanel })));
@@ -133,7 +136,7 @@ function SignedIn({ session, onLogout }: { session: Session; onLogout: () => voi
   const [diveSheet, setDiveSheet] = useState(false);
   /** Téléphone : la place du titre de l'écran dans l'en-tête, à droite du logo. */
   const [titleSlot, setTitleSlot] = useState<HTMLDivElement | null>(null);
-  const [panel, setPanel] = useState<'dp' | 'weather' | 'material' | 'members' | 'docs' | 'stats' | 'training' | 'feeds' | null>(null);
+  const [panel, setPanel] = useState<'dp' | 'weather' | 'material' | 'members' | 'stats' | 'training' | 'feeds' | null>(null);
   /** Agenda participatif : fiche d'un événement du club (par son id) ou d'un agenda importé, formulaire, validation, abonnement. */
   const [clubOpen, setClubOpen] = useState<string | null>(null);
   const [externalOpen, setExternalOpen] = useState<ExternalEvent | null>(null);
@@ -149,7 +152,8 @@ function SignedIn({ session, onLogout }: { session: Session; onLogout: () => voi
   const [fetchedPicture, setFetchedPicture] = useState<string | undefined>(undefined);
   // La photo relue (à l’ouverture du profil) passe avant celle gardée dans la session.
   const picture = fetchedPicture ?? session.picture;
-  const { tab, goTo } = useTab();
+  const { tab: address, goTo } = useTab();
+  const phone = usePhone();
   const { unread, refreshUnread } = useUnread();
   // Groupe à ouvrir dans la Messagerie : touché dans une notification (public/sw.js), appli fermée (?group=) ou ouverte (message).
   const [groupToOpen, setGroupToOpen] = useState<string | null>(() => new URLSearchParams(location.search).get('group'));
@@ -179,6 +183,8 @@ function SignedIn({ session, onLogout }: { session: Session; onLogout: () => voi
   const realRole = me?.role ?? 'member';
   const role = viewAs?.role ?? realRole;
   const isAdmin = role === 'admin' || role === 'superadmin';
+  // #adhesions : aux admins, sur ordinateur ; sinon l'agenda (le rôle se lit d'abord).
+  const tab = address === 'adhesions' && (phone || (me && !isAdmin)) ? 'agenda' : address;
   const dp = useDpEvents(session, me?.role === 'member');
   const club = useClubAgenda(month, { events: vpdiveEvents, loadedRange }, me, isAdmin);
   const events = club.events;
@@ -226,7 +232,7 @@ function SignedIn({ session, onLogout }: { session: Session; onLogout: () => voi
   const training = useTraining(!!me && realRole !== 'member');
   const canTrain = isAdmin;
   // Sur ordinateur seulement : le menu du téléphone (onglet Profil) ne le propose pas.
-  const docsItem: HeaderMenuItem = { icon: <FileWarning className="w-4 h-4" />, label: 'Gestion des adhésions', hint: 'HelloAsso, FFESSM, VPDive, relances', onClick: () => setPanel('docs') };
+  const docsItem: HeaderMenuItem = { icon: <FileWarning className="w-4 h-4" />, label: 'Gestion des adhésions', hint: 'HelloAsso, FFESSM, VPDive, relances', onClick: () => goTo('adhesions') };
   const adminItems: HeaderMenuItem[] = [
     { icon: <Users className="w-4 h-4" />, label: 'Gestion des membres', hint: realRole === 'superadmin' ? 'Rôles et doublons' : 'Doublons', onClick: () => setPanel('members') },
     docsItem,
@@ -318,7 +324,7 @@ function SignedIn({ session, onLogout }: { session: Session; onLogout: () => voi
                   <HeaderMenu
                     icon={<Settings className="w-5 h-5" />}
                     label="Admin"
-                    active={panel === 'members' || panel === 'docs' || panel === 'stats' || panel === 'training' || panel === 'feeds'}
+                    active={tab === 'adhesions' || panel === 'members' || panel === 'stats' || panel === 'training' || panel === 'feeds'}
                     items={adminItems}
                   />
                 </div>
@@ -392,6 +398,16 @@ function SignedIn({ session, onLogout }: { session: Session; onLogout: () => voi
             {tab === 'environnement' && <EnvironnementView onOpen={goTo} />}
             {tab === 'identification' && <IdentificationView onBack={() => goTo('environnement')} />}
             {tab === 'sites' && <SitesView />}
+            {tab === 'adhesions' &&
+              (me ? (
+                <AdhesionsView me={{ uct: me.uct, name: displayName, picture: picture ?? '' }} />
+              ) : meError ? (
+                <Page>
+                  <Failure text={meError} onRetry={retryMe} />
+                </Page>
+              ) : (
+                <GabianLoader className="py-16" />
+              ))}
             {tab === 'engagement' && (
               <EngagementView
                 groups={club.groups}
@@ -597,9 +613,6 @@ function SignedIn({ session, onLogout }: { session: Session; onLogout: () => voi
                 setGroupOpen(id);
               }}
             />
-          )}
-          {panel === 'docs' && isAdmin && me && (
-            <DocsPanel me={{ uct: me.uct, name: displayName, picture: picture ?? '' }} onClose={() => setPanel(null)} />
           )}
         </Suspense>
       </ErrorBoundary>

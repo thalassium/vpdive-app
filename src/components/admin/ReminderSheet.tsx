@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { Mail, MessageCircle, X } from 'lucide-react';
+import { Mail, MessageCircle } from 'lucide-react';
 import { messaging } from '../../services/messaging';
 import { shortDay } from '../../lib/dates';
 import { bulkReminderText, reminderText, seasonOfOuting } from '../../lib/docsCheck';
 import { message } from '../../lib/errors';
 import { plural, type Me, type Row } from './relance';
+import { CloseButton, Dialog } from '../Dialog';
 import { MemberSheetButton } from '../member/MemberLink';
 import { isSessionLost } from '../../services/vpdive';
 
@@ -18,13 +19,11 @@ export function ReminderSheet({
   bulk,
   me,
   onClose,
-  onBusy,
 }: {
   rows: Row[];
   bulk: boolean;
   me: Me;
   onClose: () => void;
-  onBusy: (busy: boolean) => void;
 }) {
   const first = rows[0]!;
   const next = first.concerns[0]!;
@@ -56,7 +55,6 @@ export function ReminderSheet({
     let sent = 0;
     setResult(null);
     setSending({ done: 0, total: rows.length });
-    onBusy(true);
     // Envois l'un après l'autre : la file du transport les espace.
     for (const [i, r] of rows.entries()) {
       if (!r.uct) {
@@ -66,20 +64,19 @@ export function ReminderSheet({
           await messaging.writeTo(r.uct, text);
           sent++;
         } catch (e) {
-          if (isSessionLost(e)) return;
+          if (isSessionLost(e)) return setSending(null);
           errors.push(`${r.name} : ${message(e)}`);
         }
       }
       setSending({ done: i + 1, total: rows.length });
     }
-    onBusy(false);
     setSending(null);
     setResult({ sent, errors });
   };
 
   return (
-    <div className="absolute inset-0 z-20 flex items-end sm:items-center justify-center sm:p-4 bg-scrim animate-fade" onMouseDown={(e) => e.target === e.currentTarget && !sending && onClose()}>
-      <div role="dialog" aria-modal="true" aria-labelledby="reminder-title" className="panel border-t-[3px] border-t-accent w-full sm:max-w-xl max-h-full overflow-y-auto rounded-b-none sm:rounded-2xl p-5 flex flex-col gap-3 animate-sheet sm:animate-pop">
+    <Dialog label="relance" titleId="reminder-title" onClose={onClose} canClose={() => !sending} onBackdrop={sending ? null : onClose} className="sm:max-w-xl max-h-[92vh]">
+      <div className="overflow-y-auto p-5 flex flex-col gap-3">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="flex items-center gap-1">
@@ -94,9 +91,7 @@ export function ReminderSheet({
               </p>
             )}
           </div>
-          <button onClick={onClose} aria-label="Fermer la relance" className="icon-btn -mr-2 -mt-1" disabled={!!sending}>
-            <X className="w-5 h-5" />
-          </button>
+          <CloseButton onClick={onClose} disabled={!!sending} className="-mr-2 -mt-1" />
         </div>
 
         {bulk && (
@@ -151,6 +146,6 @@ export function ReminderSheet({
           </div>
         )}
       </div>
-    </div>
+    </Dialog>
   );
 }

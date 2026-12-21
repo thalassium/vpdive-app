@@ -35,9 +35,12 @@ import {
   attachedView,
   haInsurance,
   gapsOf,
-  statusOf,
+  tabsOf,
+  checksOf,
   strongCandidates,
+  type Gap,
   type Match,
+  type Person,
   type HaItem,
   type VpMember,
   type VpRecord,
@@ -432,7 +435,8 @@ test('assurance payée sur HelloAsso ⇒ dans VPDive : correction rapide si sûr
   const [taken] = buildPeople([item({}), paid], [row], 2027);
   assert.equal(insuranceView(taken!, none, 2027).ffessm.mark, 'diff');
   assert.ok(!quickFixes(taken!, sure, none, 2027).some((f) => f.kind === 'insurance'));
-  assert.match(arbitrageCases(taken!, sure, none, viewOf(taken!, none, 2027, null), 2027).find((c) => c.kind === 'insurance-missing')?.text ?? '', /Mon Club/);
+  // Rien à corriger dans VPDive tant qu'elle n'est pas prise : à régler sur Mon Club seulement.
+  assert.deepEqual(arbitrageCases(taken!, sure, none, viewOf(taken!, none, 2027, null), 2027).map((c) => c.kind).filter((k) => k.startsWith('insurance')), ['insurance-fed']);
   assert.equal(haInsurance('Assurance Formule 3 Top'), 'Loisir 3 Top');
 });
 
@@ -472,7 +476,7 @@ test('rapprochement V2 : chaque information en écart porte une action (correcti
   const upToDate: VpRecord = { email: '', birthday: '', seasons: ['2027'], licences: [{ number: 'A-16-733717', organization: 'FFESSM', expires: '2027-12-31', id: 7 }], insurance: 'Assurance Loisir 2', insuranceYear: 2026, member: true, levels: [] };
   const gaps = (r: VpRecord | null, m: Match = sure) => {
     const view = viewOf(lea!, r, 2027, null);
-    return gapsOf({ p: lea!, match: m, view, fixes: quickFixes(lea!, m, r, 2027), cases: arbitrageCases(lea!, m, r, view, 2027) });
+    return gapsOf({ match: m, view, columns: checksOf(lea!, r, view, 2027), fixes: quickFixes(lea!, m, r, 2027), cases: arbitrageCases(lea!, m, r, view, 2027) });
   };
   assert.deepEqual(gaps(upToDate), []);
   // Saison absente, licence ancienne, assurance d'une autre saison : une correction chacune, dans sa colonne.
@@ -488,15 +492,37 @@ test('rapprochement V2 : chaque information en écart porte une action (correcti
   assert.deepEqual(gaps(null, confirm).map((g) => g.field), ['link']);
 });
 
-test('rapprochement V2 : onglet de la personne ; un écart accepté revient si les valeurs changent', () => {
-  const g = (field: 'link' | 'licence', sig = 'a') => ({ field, kind: field === 'link' ? 'homonym' : 'fix-licence', sig });
+test('rapprochement : les onglets d’une personne ; un écart ignoré revient si les valeurs changent', () => {
+  const g = (kind: Gap['kind'], sig = 'a'): Gap => ({ field: kind === 'homonym' ? 'link' : 'licence', kind, sig });
   const none = () => false;
-  assert.equal(statusOf([], none), 'ok');
-  assert.equal(statusOf([g('licence'), g('link')], none), 'link');
-  assert.equal(statusOf([g('licence')], none), 'fix');
-  const accepted = (x: { sig: string }) => x.sig === 'a';
-  assert.equal(statusOf([g('licence')], accepted), 'accepted');
-  assert.equal(statusOf([g('licence', 'b')], accepted), 'fix');
+  assert.deepEqual(tabsOf([], none), ['ok']);
+  assert.deepEqual(tabsOf([g('homonym'), g('not-taken')], none), ['link', 'elsewhere']);
+  // Un écart à écrire dans VPDive et un autre à régler sur Mon Club : les deux onglets.
+  assert.deepEqual(tabsOf([g('fix-brevets'), g('not-taken')], none), ['fix', 'elsewhere']);
+  assert.deepEqual(tabsOf([g('not-taken')], none), ['elsewhere']);
+  const ignored = (x: Gap) => x.sig === 'a';
+  assert.deepEqual(tabsOf([g('fix-licence')], ignored), ['ignored']);
+  assert.deepEqual(tabsOf([g('fix-licence', 'b')], ignored), ['fix']);
+  assert.deepEqual(tabsOf([g('fix-licence'), g('fix-brevets', 'b')], ignored), ['fix', 'ignored']);
+});
+
+test('rapprochement : VPDive comparé à chaque base, colonne par colonne', () => {
+  const row = { licence: 'A-16-733717', name: 'MARTIN Léa', birthDate: '1990-04-02', season: 2027, subscribedAt: '', insurance: 'Loisir 1', category: '', pricing: 'Normal' };
+  const paid = item({ id: 3, tier: 'Assurance Formule 2' });
+  const fiche: VpRecord = { email: '', birthday: '', seasons: ['2027'], licences: [{ number: 'A-16-733717', organization: 'FFESSM', expires: '2026-12-31', id: 7 }], insurance: 'Assurance Loisir 1', insuranceYear: 2026, member: true, levels: [] };
+  const checks = (p: Person, r: VpRecord | null) => checksOf(p, r, viewOf(p, r, 2027, null), 2027);
+  const marks = (p: Person, r: VpRecord | null) => Object.values(checks(p, r)).map((c) => c.mark);
+  const [lea] = buildPeople([item({}), paid], [row], 2027);
+  // HelloAsso et la FFESSM se contredisent sur l'assurance : VPDive suit la FFESSM, le reste se règle ailleurs.
+  assert.deepEqual(marks(lea!, fiche), ['ok', 'bad', 'bad', 'ok', 'none']);
+  assert.equal(checks(lea!, fiche).fedLicence.text, 'jusqu’au 31/12/2026 → 31/12/2027');
+  const cases = arbitrageCases(lea!, { status: 'sure', member: { id: 'u', name: 'MARTIN Léa', picture: '' }, why: '', candidates: [] }, fiche, viewOf(lea!, fiche, 2027, null), 2027);
+  assert.ok(cases.some((c) => c.kind === 'insurance-fed'));
+  // Sans ligne FFESSM ni assurance payée : rien à comparer ; sans fiche non plus.
+  const [solo] = buildPeople([item({})], [], 2027);
+  assert.deepEqual(marks(solo!, { ...fiche, member: false }), ['bad', 'none', 'none', 'none', 'none']);
+  assert.equal(checks(solo!, { ...fiche, member: false }).haAdhesion.text, 'Invité → Membre');
+  assert.deepEqual(marks(lea!, null), ['none', 'none', 'none', 'none', 'none']);
 });
 
 test('rapprochement V2 : le compte VPDive trouvé par la licence, puis l’e-mail, puis la naissance avec un nom proche, même sous un autre nom', () => {
@@ -532,7 +558,7 @@ test('rapprochement V2 : nom, naissance et e-mail différents dans VPDive sont s
   const sig = (candidates: VpMember[]) => {
     const m = { status: 'confirm' as const, member: null, why: '', candidates };
     const view = viewOf(lea!, null, 2027, null);
-    return gapsOf({ p: lea!, match: m, view, fixes: [], cases: arbitrageCases(lea!, m, null, view, 2027) }).find((g) => g.field === 'link')!.sig;
+    return gapsOf({ match: m, view, columns: checksOf(lea!, null, view, 2027), fixes: [], cases: arbitrageCases(lea!, m, null, view, 2027) }).find((g) => g.field === 'link')!.sig;
   };
   assert.notEqual(sig([member]), sig([member, { id: 'u2', name: 'MARTIN Léa', picture: '' }]));
 });

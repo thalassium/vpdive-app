@@ -14,10 +14,10 @@ const FILTERS: { key: Filter; label: string }[] = [
   { key: 'ignored', label: 'Ignorés' },
 ];
 
-/** Sous les onglets, dans l'en-tête : les compteurs par document et les filtres. */
+/** En haut de l’onglet : les compteurs par document et les filtres. */
 export function RelanceSummary({ relance }: { relance: Relance }) {
   return (
-    <div className="mt-7 flex flex-wrap items-center gap-x-4 gap-y-2">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
       <p className="text-sm text-ink flex flex-wrap items-center gap-x-3 gap-y-1">
         <span className="inline-flex items-center gap-1.5">
           <span aria-hidden className="w-2.5 h-2.5 rounded-full bg-danger" /> {plural(relance.counts.caci, 'CACI manquant', 'CACI manquants')}
@@ -168,7 +168,7 @@ export function RelanceTab({ relance }: { relance: Relance }) {
   );
 }
 
-/** En bas de la fenêtre : la sélection et « Relancer la sélection ». */
+/** En bas de l’écran : la sélection et « Relancer la sélection ». */
 export function RelanceBar({ relance }: { relance: Relance }) {
   return (
     <div className="sticky bottom-0 shrink-0 bg-sheet border-t border-line px-4 sm:px-6 py-3 flex flex-wrap items-center gap-x-3 gap-y-2">

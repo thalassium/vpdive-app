@@ -13,8 +13,8 @@ import { isSessionLost } from '../../../services/vpdive';
 const KIND_LABEL: Record<string, string> = { season: 'saison', licence: 'date de licence', 'licence-add': 'licence ajoutée', insurance: 'assurance', brevets: 'niveaux' };
 
 /**
- * Journal des écritures (étape 3) : chaque fiche écrite par les corrections
- * rapides, la plus récente d'abord, avec la fiche d'avant (de quoi tout
+ * Journal des écritures : chaque fiche écrite depuis le
+ * rapprochement, la plus récente d'abord, avec la fiche d'avant (de quoi tout
  * remettre à la main dans VPDive). Partagé entre admins, lu sur le serveur.
  */
 export function Journal({ catalog, onClose }: { catalog: Capacity[] | null; onClose: () => void }) {

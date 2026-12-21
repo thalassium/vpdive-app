@@ -82,14 +82,6 @@ export async function decideValidation(v: PendingValidation, decision: 'approve'
   if (res.success === false || res.error) throw new VpDiveError(str(res.message) || str(res.error) || 'VPDive a refusé l’opération.', 0);
 }
 
-/** Référentiel des niveaux du club, par activité et fédération (« PLONGEE SCAPHANDRE (F.F.E.S.S.M.) - Pratique » → noms). */
-export async function capacityNames(): Promise<{ group: string; names: string[] }[]> {
-  const res = await request('/user/settings/capacities', { ttl: CAPACITIES_TTL, persist: true });
-  return Object.entries(res)
-    .map(([group, v]) => ({ group, names: Object.keys(obj(v) ?? {}) }))
-    .filter((g) => g.names.length > 0);
-}
-
 /** Référentiel des niveaux avec leurs identifiants (« l_125 »…), ceux qu'attend le bloc niveaux d'une fiche. */
 export async function capacities(): Promise<Capacity[]> {
   const res = await request('/user/settings/capacities', { ttl: CAPACITIES_TTL, persist: true });

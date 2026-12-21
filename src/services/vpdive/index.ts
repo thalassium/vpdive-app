@@ -22,7 +22,7 @@ import { authHeaders, getSession, login, logout, refreshPicture } from './auth';
 import { deleteRegistration, fetchEventDetail, fetchEvents, fetchPricesForRole, fetchRoster, fetchRosterAndStaff, register, switchWaitingList, unregister } from './calendar';
 import { fetchMemberDirectory, memberProfile, memberSheet, myAptitudeLabels, myEmergencyContact, myFile, saveEmergencyContact, searchByName, searchMembers } from './members';
 import { messageGroupMembers, messageGroups, messageList, messageNotifications, messageReply, messageStart, messageThread, recipientSocket, socketOf } from './messaging';
-import { capacities, capacityNames, decideValidation, isClubMember, memberForm, memberRecord, memberStatus, pendingValidations, refreshFfessmLicence, updateMember } from './admin';
+import { capacities, decideValidation, isClubMember, memberForm, memberRecord, memberStatus, pendingValidations, refreshFfessmLicence, updateMember } from './admin';
 
 export const vpdive = {
   // Session
@@ -65,7 +65,6 @@ export const vpdive = {
   isClubMember,
   pendingValidations,
   decideValidation,
-  capacityNames,
   capacities,
   memberForm,
   updateMember,

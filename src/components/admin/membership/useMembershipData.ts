@@ -7,7 +7,8 @@ import {
   brevetTarget,
   acceptanceOf,
   gapsOf,
-  statusOf,
+  checksOf,
+  tabsOf,
   linkFor,
   attachedView,
   familyCandidates,
@@ -24,6 +25,7 @@ import {
   type BrevetMap,
   type CaseCheck,
   type Gap,
+  type GapTab,
   type Capacity,
   type Fix,
   type FfessmBrevet,
@@ -42,21 +44,21 @@ import type { Row } from './shared';
 const MAX_FAILURES = 3;
 
 interface Options {
-  /** Personnes à relier ou à corriger : le compteur de l'onglet. */
-  onCounts?: (open: number) => void;
-  /** Écriture dans VPDive en cours ou finie : le panneau ne se ferme pas pendant. */
+  /** Pour les onglets : personnes à relier ou à corriger, et export FFESSM manquant ou vide pour la saison. */
+  onStatus?: (status: { open: number; exportsMissing: boolean }) => void;
+  /** Écriture dans VPDive en cours ou finie : on ne quitte pas l'écran sans confirmer. */
   onWriting?: (busy: boolean) => void;
   /** Rempli ici : à appeler après une validation dans « À traiter », la fiche de ce membre est relue. */
   forgetRef?: { current: ((uct: string) => void) | null };
 }
 
 /**
- * Données des étapes 2 à 4 de la gestion des adhésions, lues une fois et gardées
- * tant que la fenêtre est ouverte : HelloAsso, exports FFESSM, annuaire et fiches
+ * Données du rapprochement et des exports, lues une fois et gardées
+ * tant que l'écran est ouvert : HelloAsso, exports FFESSM, annuaire et fiches
  * VPDive (une à une, gardées 6 h), rapprochements et validations manuelles. Et
- * l'écriture des corrections rapides, qui continue quand on change d'étape.
+ * l'écriture des corrections, qui continue quand on change d'onglet.
  */
-export function useMembershipData({ onCounts, onWriting, forgetRef }: Options) {
+export function useMembershipData({ onStatus, onWriting, forgetRef }: Options) {
   // Une seule saison : celle en cours (l'export FFESSM déposé est celui de la saison), d'après la date locale.
   const season = useMemo(() => seasonOf(ymd(new Date())), []);
   const [items, setItems] = useState<HaItem[] | null>(null);
@@ -64,7 +66,7 @@ export function useMembershipData({ onCounts, onWriting, forgetRef }: Options) {
   const [ffessm, setFfessm] = useState<FfessmImport | null | undefined>(undefined);
   const [brevetsImport, setBrevetsImport] = useState<FfessmImport<FfessmBrevet> | null | undefined>(undefined);
   const brevets = useMemo(() => (brevetsImport ? brevetsByLicence(brevetsImport.rows) : null), [brevetsImport]);
-  /** Correspondance des brevets choisie par les admins (roue crantée). */
+  /** Correspondance des brevets choisie par les admins (onglet Exports FFESSM). */
   const [brevetMap, setBrevetMap] = useState<BrevetMap>({});
   const [directory, setDirectory] = useState<VpMember[] | null>(null);
   /** Licence, e-mail et naissance de chaque compte VPDive, lus en une fois ; [] si l'export a échoué (rapprochement par le nom). */
@@ -74,15 +76,14 @@ export function useMembershipData({ onCounts, onWriting, forgetRef }: Options) {
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [readError, setReadError] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  /** Corrections cochées (clé : personne + type). */
+  /** Personnes cochées (Person.key) : leurs corrections s'écrivent en un lot. */
   const [picked, setPicked] = useState<Set<string>>(new Set());
-  /** Cas d'arbitrage vérifiés à la main, partagés entre admins. */
+  /** Écarts ignorés, partagés entre admins. */
   const [checks, setChecks] = useState<Record<string, CaseCheck>>({});
   /** Référentiel des niveaux VPDive (identifiants à écrire pour les brevets) : dit aussi quelles corrections sont possibles. */
   const [catalog, setCatalog] = useState<Capacity[] | null>(null);
   /** Écriture en cours dans VPDive, et ce qu'elle a donné fiche par fiche. */
   const [writing, setWriting] = useState<{ done: number; total: number; name: string } | null>(null);
-  const [confirming, setConfirming] = useState(false);
   const [results, setResults] = useState<{ uct: string; name: string; ok: boolean; message: string; warning?: string }[]>([]);
   const stopWriting = useRef(false);
   /** Compte rendu des écritures, ramené à l'écran à la fin du lot. */
@@ -108,7 +109,7 @@ export function useMembershipData({ onCounts, onWriting, forgetRef }: Options) {
     vpdive.capacities().then(setCatalog, (e) => isSessionLost(e) || setLoadError(message(e)));
   }, []);
 
-  // Le panneau ne se ferme pas en pleine écriture ; fermé quand même (démontage), le lot s'arrête après la fiche en cours.
+  // Écran quitté en pleine écriture (démontage) : le lot s'arrête après la fiche en cours.
   const busy = !!writing;
   const writingCb = useRef(onWriting);
   writingCb.current = onWriting;
@@ -236,9 +237,12 @@ export function useMembershipData({ onCounts, onWriting, forgetRef }: Options) {
       const fixes = quickFixes(p, match, record, season, lackingBrevets(p, record, brevets, brevetMap));
       const family = match.status === 'missing' && !match.why ? kin : [];
       const cases = arbitrageCases(p, match, record, view, season, family);
-      const gaps = gapsOf({ p, match, view, fixes, cases });
-      const status = statusOf(gaps, (g) => !!acceptanceOf(p, g as Gap, season, checks).check);
-      return { p, match, record, view, fixes, family, cases, gaps, status, pending: cands.some((m) => !records[m.id]) || (!!match.member && !record) };
+      const columns = checksOf(p, record, view, season);
+      const gaps = gapsOf({ match, view, columns, fixes, cases });
+      const own = tabsOf(gaps, (g) => !!acceptanceOf(p, g, season, checks).check);
+      // « Pas dans VPDive » est une décision, pas une fiche à jour : elle se défait dans Ignorés.
+      const tabs: GapTab[] = match.status === 'missing' && match.why && !match.parent ? [...own.filter((t) => t !== 'ok' && t !== 'ignored'), 'ignored'] : own;
+      return { p, match, record, view, columns, family, gaps, tabs, pending: cands.some((m) => !records[m.id]) || (!!match.member && !record) };
     });
   }, [people, directory, links, index, records, season, brevets, brevetMap, near, checks]);
 
@@ -249,13 +253,14 @@ export function useMembershipData({ onCounts, onWriting, forgetRef }: Options) {
     if (f.kind === 'licence' && !f.licenceId) return 'licence sans identifiant VPDive : à faire à la main';
     if (f.kind !== 'brevets') return null;
     if (!catalog) return 'lecture du référentiel des niveaux…';
-    return targets(f).some((t) => t.level) ? null : 'niveau VPDive à choisir dans la correspondance des brevets (roue crantée)';
+    return targets(f).some((t) => t.level) ? null : 'niveau VPDive à choisir dans l’onglet Exports FFESSM';
   };
-  const openCount = rows.filter((r) => r.status === 'link' || r.status === 'fix').length;
-  useEffect(() => {
-    if (rows.length) onCounts?.(openCount);
-  }, [rows.length, openCount, onCounts]);
+  /** Les écarts que l'appli peut écrire dans VPDive, ni ignorés ni bloqués. */
+  const writable = (r: Row) => r.gaps.filter((g): g is Gap & { fix: Fix } => !!g.fix && !blocked(g.fix) && !acceptanceOf(r.p, g, season, checks).check);
 
+  const open = rows.filter((r) => r.tabs.includes('link') || r.tabs.includes('fix')).length;
+  const exportsMissing = ffessm === null || brevetsImport === null || (!!ffessm && !ffessm.rows.some((r) => r.season === season));
+  useEffect(() => onStatus?.({ open, exportsMissing }), [open, exportsMissing, onStatus]);
 
   const choose = async (p: Person, uct: string | null, relation?: 'parent') => {
     try {
@@ -285,9 +290,8 @@ export function useMembershipData({ onCounts, onWriting, forgetRef }: Options) {
   /** « Reprendre » : les fiches pas encore lues. */
   const resumeReading = () => void readRecords(wanted.filter((u) => !records[u]));
 
-  /** Écrit les corrections cochées, une fiche après l'autre ; s'arrête au premier problème. */
-const writeJobs = async (jobs: WriteJob[]) => {
-    setConfirming(false);
+  /** Écrit les corrections, une fiche après l'autre ; s'arrête au premier problème. */
+  const writeJobs = async (jobs: WriteJob[]) => {
     setResults([]);
     stopWriting.current = false;
     const ids = new Set((catalog ?? []).map((c) => c.id));
@@ -311,7 +315,6 @@ const writeJobs = async (jobs: WriteJob[]) => {
         break;
       }
     }
-    setPicked(new Set());
     setWriting(null);
     requestAnimationFrame(() => resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   };
@@ -320,14 +323,14 @@ const writeJobs = async (jobs: WriteJob[]) => {
     stopWriting.current = true;
   };
 
-/** Accepter un écart (ou le décocher, le commenter) ; `sig` : les valeurs vues, l'écart revient si elles changent. */
-const saveCheck = async (key: string, checked: boolean | undefined, comment: string, sig?: string) => {
-  try {
-    setChecks(await appApi.setArbitrageCheck(key, checked, comment, sig));
-  } catch (e) {
-    if (!isSessionLost(e)) setLoadError(message(e));
-  }
-};
+  /** Ignorer un écart (ou le reproposer, le commenter) ; `sig` : les valeurs vues, l'écart revient si elles changent. */
+  const saveCheck = async (key: string, checked: boolean | undefined, comment: string, sig?: string) => {
+    try {
+      setChecks(await appApi.setArbitrageCheck(key, checked, comment, sig));
+    } catch (e) {
+      if (!isSessionLost(e)) setLoadError(message(e));
+    }
+  };
 
   return {
     season,
@@ -349,6 +352,7 @@ const saveCheck = async (key: string, checked: boolean | undefined, comment: str
     loadHelloasso,
     targets,
     blocked,
+    writable,
     choose,
     refresh,
     saveCheck,
@@ -358,8 +362,6 @@ const saveCheck = async (key: string, checked: boolean | undefined, comment: str
     setPicked,
     writing,
     busy,
-    confirming,
-    setConfirming,
     results,
     setResults,
     resultsRef,

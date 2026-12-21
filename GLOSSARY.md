@@ -18,4 +18,6 @@
 
 **Écart** : une information (Licence, Adhésion, Assurance, Brevets) qui n'est pas la même dans VPDive que dans la base qui fait foi. Chaque écart porte une seule action : une **correction** (l'appli l'écrit dans VPDive), un **cas** (à faire à la main, dans VPDive ou sur Mon Club), ou rien qu'un signalement.
 
-**Écart accepté** : un admin a regardé l'écart et le laisse tel quel, pour la saison. Il revient si une des valeurs change.
+**Écart ignoré** : un admin a regardé l'écart et ne veut plus qu'il soit proposé (« Ne plus proposer »), pour la saison. Il revient si une des valeurs change.
+
+**À régler ailleurs** : un écart que VPDive ne peut pas corriger, entre HelloAsso et la FFESSM (licence payée mais pas prise, ou l'inverse) : à voir sur Mon Club ou avec la personne.

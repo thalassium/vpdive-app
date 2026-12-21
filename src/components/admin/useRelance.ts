@@ -184,9 +184,6 @@ export function useRelance(me: Me) {
     if (outings) checkStatuses(outings, ++run.current);
   };
 
-  /** Envoi de relances en cours : la fenêtre ne se ferme pas. */
-  const reminderBusy = useRef(false);
-
   const rows = useMemo(() => relanceRows(outings ?? [], statuses), [outings, statuses]);
 
   // Les membres ignorés sortent des compteurs, des listes et de la relance groupée.
@@ -255,11 +252,6 @@ export function useRelance(me: Me) {
     toggleAll,
     reminder,
     setReminder,
-    /** Envoi de relances en cours (la fenêtre ne se ferme pas). */
-    reminderSending: () => reminderBusy.current,
-    setReminderSending: (busy: boolean) => {
-      reminderBusy.current = busy;
-    },
   };
 }
 

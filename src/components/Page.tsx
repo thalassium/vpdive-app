@@ -1,8 +1,9 @@
-import { useContext, useSyncExternalStore, type ReactNode } from 'react';
+import { useContext, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { usePhone } from '../hooks/usePhone';
 import { PageTitleSlot } from './pageTitleSlot';
 
-const WIDTH = { narrow: 'max-w-3xl', medium: 'max-w-5xl', wide: 'max-w-6xl' } as const;
+const WIDTH = { narrow: 'max-w-3xl', medium: 'max-w-5xl', wide: 'max-w-6xl', full: 'max-w-none' } as const;
 
 /** Un écran principal (onglet Agenda, Cours, Messagerie, Profil) : largeur, marges, espace du haut. */
 export function Page({ width = 'narrow', className = '', children }: { width?: keyof typeof WIDTH; className?: string; children: ReactNode }) {
@@ -35,7 +36,7 @@ export function PageHeader({
   className?: string;
 }) {
   const slot = useContext(PageTitleSlot);
-  const phone = useSyncExternalStore(subscribePhone, isPhone, () => false);
+  const phone = usePhone();
   const heading = (cls: string) => (
     <h1 aria-live={live ? 'polite' : undefined} className={`display text-brand leading-tight ${cls}`}>
       {title}
@@ -64,11 +65,3 @@ export function PageHeader({
     </div>
   );
 }
-
-const PHONE = '(max-width: 639.98px)';
-function subscribePhone(cb: () => void) {
-  const mq = window.matchMedia(PHONE);
-  mq.addEventListener('change', cb);
-  return () => mq.removeEventListener('change', cb);
-}
-const isPhone = () => window.matchMedia(PHONE).matches;
