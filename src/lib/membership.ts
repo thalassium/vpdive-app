@@ -916,13 +916,15 @@ export interface CaseCheck {
   by: string;
   at: string;
   comment: string;
+  /** Écart accepté : les valeurs vues à ce moment (Gap.sig) ; si elles changent, l'écart revient. */
+  sig?: string;
 }
 /**
  * Clé d'une validation manuelle : la personne, la saison, le cas
  * (« lic:A-16-733717|2027|unpaid »). Une validation vaut pour une saison :
  * l'an prochain, le même cas se revalide.
  */
-export const caseKey = (p: Pick<Person, 'key'>, kind: CaseKind, season: number) => `${p.key}|${season}|${kind}`;
+export const caseKey = (p: Pick<Person, 'key'>, kind: string, season: number) => `${p.key}|${season}|${kind}`;
 
 /** Les clés d'une personne : `lic:` d'abord, puis la clé HelloAsso d'avant l'export FFESSM. */
 const keysOf = (p: Pick<Person, 'key' | 'haKey'>) => (p.haKey && p.haKey !== p.key ? [p.key, p.haKey] : [p.key]);
@@ -934,7 +936,7 @@ const inSeason = (at: string, season: number) => !!at && seasonOf(at.slice(0, 10
  * Lue sous `lic:` puis sous `ha:` ; une validation d'avant les saisons dans la
  * clé (« lic:…|unpaid ») compte si elle a été faite pendant la saison.
  */
-export function checkFor(p: Pick<Person, 'key' | 'haKey'>, kind: CaseKind, season: number, checks: Record<string, CaseCheck>): { key: string; check?: CaseCheck } {
+export function checkFor(p: Pick<Person, 'key' | 'haKey'>, kind: string, season: number, checks: Record<string, CaseCheck>): { key: string; check?: CaseCheck } {
   for (const k of keysOf(p)) {
     const key = `${k}|${season}|${kind}`;
     if (checks[key]) return { key, check: checks[key] };
@@ -957,4 +959,71 @@ export function linkFor(p: Pick<Person, 'key' | 'haKey'>, links: Record<string, 
     return { key, link };
   }
   return null;
+}
+
+// ── Rapprochement V2 : un écran, un écart par information ──────────
+
+/** Les colonnes de l'écran : le lien avec VPDive, puis une par information. */
+export type Field = 'link' | 'licence' | 'adhesion' | 'insurance' | 'brevets';
+
+/**
+ * Un écart et son action : une correction (`fix`, l'appli l'écrit dans VPDive),
+ * un cas (`case`, à faire à la main), ou rien (signalé seulement). `kind` est
+ * sa clé d'acceptation (CaseKind, « fix-… » ou « gap-… »).
+ */
+export interface Gap {
+  field: Field;
+  kind: string;
+  fix?: Fix;
+  case?: Case;
+  /** Les valeurs de l'information au moment présent : un écart accepté revient si elles changent. */
+  sig: string;
+}
+
+const FIX_FIELD: Record<FixKind, Field> = { season: 'adhesion', licence: 'licence', 'licence-add': 'licence', insurance: 'insurance', brevets: 'brevets' };
+const CASE_FIELD: Record<CaseKind, Field> = {
+  homonym: 'link',
+  family: 'link',
+  absent: 'link',
+  guest: 'adhesion',
+  'season-unpaid': 'adhesion',
+  'licence-other': 'licence',
+  'not-taken': 'licence',
+  unpaid: 'licence',
+  'no-licence': 'licence',
+  'insurance-missing': 'insurance',
+};
+const ITEMS = ['licence', 'adhesion', 'insurance', 'brevets'] as const;
+const isGapCell = (c: Cell) => c.mark === 'missing' || c.mark === 'diff';
+/** Empreinte courte (le serveur garde au plus 64 caractères). */
+const hash = (s: string) => [...s].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) | 0, 7).toString(36);
+
+/** Les écarts d'une personne, dans l'ordre des colonnes. */
+export function gapsOf(row: { p: Pick<Person, 'key'>; view: PersonView; fixes: Fix[]; cases: Case[] }): Gap[] {
+  const sigOf = (field: Field) => (field === 'link' ? row.p.key : hash(['helloasso', 'ffessm', 'vpdive'].map((s) => row.view[field][s as keyof ItemView].text).join('|')));
+  const out: Gap[] = [];
+  for (const field of ['link', ...ITEMS] as Field[]) {
+    const own: Gap[] = [
+      ...row.fixes.filter((f) => FIX_FIELD[f.kind] === field).map((f) => ({ field, kind: `fix-${f.kind}`, fix: f, sig: sigOf(field) })),
+      ...row.cases.filter((c) => CASE_FIELD[c.kind] === field).map((c) => ({ field, kind: c.kind, case: c, sig: sigOf(field) })),
+    ];
+    if (!own.length && field !== 'link' && (isGapCell(row.view[field].vpdive) || isGapCell(row.view[field].ffessm))) own.push({ field, kind: `gap-${field}`, sig: sigOf(field) });
+    out.push(...own);
+  }
+  return out;
+}
+
+/** L'onglet d'une personne : à relier, à corriger, écarts tous acceptés, ou à jour. */
+export type GapStatus = 'link' | 'fix' | 'accepted' | 'ok';
+export function statusOf(gaps: Pick<Gap, 'field' | 'sig'>[], accepted: (g: Pick<Gap, 'field' | 'sig'>) => boolean): GapStatus {
+  const open = gaps.filter((g) => !accepted(g));
+  if (open.some((g) => g.field === 'link')) return 'link';
+  if (open.length) return 'fix';
+  return gaps.length ? 'accepted' : 'ok';
+}
+
+/** L'acceptation d'un écart, si elle vaut encore (même saison, mêmes valeurs). */
+export function acceptanceOf(p: Pick<Person, 'key' | 'haKey'>, g: Pick<Gap, 'kind' | 'sig'>, season: number, checks: Record<string, CaseCheck>): { key: string; check?: CaseCheck } {
+  const { key, check } = checkFor(p, g.kind, season, checks);
+  return check && (!check.sig || check.sig === g.sig) ? { key, check } : { key };
 }

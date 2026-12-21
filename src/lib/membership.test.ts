@@ -34,6 +34,8 @@ import {
   insuranceView,
   attachedView,
   haInsurance,
+  gapsOf,
+  statusOf,
   type Match,
   type HaItem,
   type VpMember,
@@ -462,4 +464,38 @@ test('parents : même nom de famille ou payeur HelloAsso ; un seul compte au mê
 test('licence FFESSM : même règle que le suivi des documents (numéro sous toutes ses formes, organisation qui fait foi)', () => {
   for (const number of ['A 26 123456', 'A-26-1234567', 'a261045719']) assert.equal(isFfessmLicence({ organization: '', number }), true, number);
   assert.equal(isFfessmLicence({ organization: 'A.N.M.P.', number: 'A-26-123456' }), false);
+});
+
+test('rapprochement V2 : chaque information en écart porte une action (correction, cas ou signalement), une information conforme aucune', () => {
+  const row = { licence: 'A-16-733717', name: 'MARTIN Léa', birthDate: '1990-04-02', season: 2027, subscribedAt: '', insurance: 'Loisir 2', category: '', pricing: 'Normal' };
+  const [lea] = buildPeople([item({}), item({ id: 2, tier: 'Licence FFESSM ADULTE (+ de 16ans)' })], [row], 2027);
+  const sure = { status: 'sure' as const, member: { id: 'u1', name: 'MARTIN Léa', picture: '' }, why: 'même n° de licence', candidates: [] };
+  const upToDate: VpRecord = { email: '', birthday: '', seasons: ['2027'], licences: [{ number: 'A-16-733717', organization: 'FFESSM', expires: '2027-12-31', id: 7 }], insurance: 'Assurance Loisir 2', insuranceYear: 2026, member: true, levels: [] };
+  const gaps = (r: VpRecord | null, m: Match = sure) => {
+    const view = viewOf(lea!, r, 2027, null);
+    return gapsOf({ p: lea!, view, fixes: quickFixes(lea!, m, r, 2027), cases: arbitrageCases(lea!, m, r, view, 2027) });
+  };
+  assert.deepEqual(gaps(upToDate), []);
+  // Saison absente, licence ancienne, assurance d'une autre saison : une correction chacune, dans sa colonne.
+  const old: VpRecord = { ...upToDate, seasons: ['2026'], licences: [{ ...upToDate.licences[0]!, expires: '2026-12-31' }], insuranceYear: 2025 };
+  assert.deepEqual(gaps(old).map((g) => [g.field, g.kind]), [['licence', 'fix-licence'], ['adhesion', 'fix-season'], ['insurance', 'fix-insurance']]);
+  // Statut Invité : pas de correction possible, un cas à faire à la main.
+  assert.deepEqual(gaps({ ...upToDate, member: false }).map((g) => [g.field, g.kind]), [['adhesion', 'guest']]);
+  // Assurance prise à la FFESSM, une autre (DAN) dans VPDive : l'appli ne la remplace pas, aucun cas ne la couvre : l'écart est signalé.
+  const dan: VpRecord = { ...upToDate, insurance: 'DAN SILVER' };
+  assert.deepEqual(gaps(dan).map((g) => [g.field, g.kind]), [['insurance', 'gap-insurance']]);
+  // Homonymes : à relier.
+  const confirm = { status: 'confirm' as const, member: null, why: '', candidates: [sure.member] };
+  assert.deepEqual(gaps(null, confirm).map((g) => g.field), ['link']);
+});
+
+test('rapprochement V2 : onglet de la personne ; un écart accepté revient si les valeurs changent', () => {
+  const g = (field: 'link' | 'licence', sig = 'a') => ({ field, kind: field === 'link' ? 'homonym' : 'fix-licence', sig });
+  const none = () => false;
+  assert.equal(statusOf([], none), 'ok');
+  assert.equal(statusOf([g('licence'), g('link')], none), 'link');
+  assert.equal(statusOf([g('licence')], none), 'fix');
+  const accepted = (x: { sig: string }) => x.sig === 'a';
+  assert.equal(statusOf([g('licence')], accepted), 'accepted');
+  assert.equal(statusOf([g('licence', 'b')], accepted), 'fix');
 });

@@ -29,7 +29,7 @@
  *   POST ?action=member_links {key, uct, relation?}  admin : choisir (uct, ou 'none' : pas dans VPDive ; relation 'parent' :
  *                                         mineur rattaché au compte d'un parent) ; uct null pour oublier
  *   GET  ?action=arbitrage_checks         admin : cas d'arbitrage vérifiés à la main
- *   POST ?action=arbitrage_checks {key, checked, comment}  admin : cocher / décocher, commenter
+ *   POST ?action=arbitrage_checks {key, checked, comment, sig?}  admin : cocher / décocher, commenter (sig : écart accepté)
  *   GET  ?action=member_writes            admin : journal des écritures de fiches VPDive (corrections rapides)
  *   POST ?action=member_writes {uct, name, kinds, ok, message, before}  admin : une fiche écrite (ou refusée),
  *                                         avec ce qu'elle contenait avant (pour revenir en arrière à la main ; 8 Ko au plus)
@@ -159,7 +159,7 @@ export interface MemberWrite {
   by: string;
   at: string;
 }
-export type ArbitrageChecks = Record<string, { by: string; at: string; comment: string }>;
+export type ArbitrageChecks = Record<string, { by: string; at: string; comment: string; sig?: string }>;
 export type MemberLinks = Record<string, { uct: string; by: string; at: string; relation?: 'parent' }>;
 
 const envSuperAdmins = () =>
@@ -697,15 +697,18 @@ export async function handleWith(request: Request, deps: Deps): Promise<Response
       if (role === 'member') throw new HttpError(403, 'Réservé aux admins.');
       if (request.method === 'GET') return json({ checks: (await store.get<ArbitrageChecks>(checksKey(caller))) ?? {} });
       if (request.method === 'POST') {
-        const body = parseBody(await request.text()) as { key?: unknown; checked?: unknown; comment?: unknown } | null;
+        const body = parseBody(await request.text()) as { key?: unknown; checked?: unknown; comment?: unknown; sig?: unknown } | null;
         const key = String(body?.key ?? '');
         if (!/^(lic|ha):.{1,200}\|[a-z-]{2,20}$/.test(key)) throw new HttpError(400, 'Cas inconnu.');
         const comment = String(body?.comment ?? '').trim().slice(0, 500);
+        // Écart accepté : l'empreinte des valeurs vues (lib/membership Gap.sig).
+        const sig = body?.sig === undefined ? undefined : String(body.sig);
+        if (sig !== undefined && !/^[\w:|. -]{1,64}$/.test(sig)) throw new HttpError(400, 'Empreinte invalide.');
         const checks = await updateShared<ArbitrageChecks>(store, checksKey(caller), (current) => {
           const next = current ?? {};
           if (body?.checked === false) delete next[key];
           else if (next[key] && body?.checked === undefined) next[key] = { ...next[key]!, comment };
-          else next[key] = { by: caller.name || caller.email, at: new Date().toISOString(), comment };
+          else next[key] = { by: caller.name || caller.email, at: new Date().toISOString(), comment, ...(sig ? { sig } : {}) };
           if (Object.keys(next).length > 2000) throw new HttpError(413, 'Trop de cas vérifiés.');
           return next;
         });

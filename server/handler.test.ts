@@ -450,6 +450,12 @@ test('arbitrage : case cochée par un admin (qui, quand, commentaire), commentai
   res = (await (await post({ key, checked: false })).json()) as typeof res;
   assert.deepEqual(res.checks, {});
   assert.equal((await post({ key: 'nimporte', checked: true })).status, 400);
+  // Écart accepté : l'empreinte des valeurs est gardée (l'écart revient si elles changent) ; rien d'autre qu'une empreinte.
+  const gap = 'lic:A-16-733717|2027|gap-insurance';
+  res = (await (await post({ key: gap, checked: true, sig: 'x1y2' })).json()) as typeof res;
+  assert.equal((res.checks[gap] as { sig?: string } | undefined)?.sig, 'x1y2');
+  assert.equal((await post({ key: gap, checked: true, sig: '<script>' })).status, 400);
+  await post({ key: gap, checked: false });
   const member = caller({ uct: PLAIN, email: 'plain@club.fr' });
   assert.equal((await handleWith(req('GET', 'action=arbitrage_checks'), deps(store, member))).status, 403);
   const link = await handleWith(req('POST', 'action=member_links', JSON.stringify({ key: 'ha:petit tom|2012-05-05', uct: OTHER, relation: 'parent' })), deps(store, admin));
