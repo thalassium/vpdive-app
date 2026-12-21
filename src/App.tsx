@@ -225,9 +225,11 @@ function SignedIn({ session, onLogout }: { session: Session; onLogout: () => voi
   // Lues seulement pour eux (un membre aurait un refus) ; « voir comme » un membre les cache (isAdmin).
   const training = useTraining(!!me && realRole !== 'member');
   const canTrain = isAdmin;
+  // Sur ordinateur seulement : le menu du téléphone (onglet Profil) ne le propose pas.
+  const docsItem: HeaderMenuItem = { icon: <FileWarning className="w-4 h-4" />, label: 'Gestion des adhésions', hint: 'HelloAsso, FFESSM, VPDive, relances', onClick: () => setPanel('docs') };
   const adminItems: HeaderMenuItem[] = [
     { icon: <Users className="w-4 h-4" />, label: 'Gestion des membres', hint: realRole === 'superadmin' ? 'Rôles et doublons' : 'Doublons', onClick: () => setPanel('members') },
-    { icon: <FileWarning className="w-4 h-4" />, label: 'Gestion des adhésions', hint: 'HelloAsso, FFESSM, VPDive, relances', onClick: () => setPanel('docs') },
+    docsItem,
     {
       icon: <BookOpenCheck className="w-4 h-4" />,
       label: 'Formations',
@@ -435,7 +437,7 @@ function SignedIn({ session, onLogout }: { session: Session; onLogout: () => voi
                 picture={picture}
                 onPicture={setFetchedPicture}
                 role={realRole}
-                adminItems={isAdmin ? adminItems : undefined}
+                adminItems={isAdmin ? adminItems.filter((it) => it !== docsItem) : undefined}
                 onViewAs={startViewAs}
                 onLogout={onLogout}
               />

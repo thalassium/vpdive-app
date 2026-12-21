@@ -11,6 +11,9 @@ import { sessionCache } from '../lib/cache';
 import { Dialog, DialogHeader } from './Dialog';
 import { MemberSheetButton } from './member/MemberLink';
 import { useMemberSheet } from './member/sheetContext';
+import { RegistrationRequestsTab } from './admin/PendingTabs';
+import { useRegistrationRequests } from './admin/useRegistrationRequests';
+import { SectionTitle } from './SectionTitle';
 
 interface Props {
   me: Me;
@@ -37,6 +40,7 @@ export function MembersPanel({ me, onClose }: Props) {
   const [busy, setBusy] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const { openMember } = useMemberSheet();
+  const pending = useRegistrationRequests();
   const canEdit = me.role === 'superadmin';
 
   /** Annuaire et rôles ; l'état « chargement » est posé par l'appelant (null au départ). `fresh` : sans le cache court de l'annuaire. */
@@ -190,6 +194,23 @@ export function MembersPanel({ me, onClose }: Props) {
               <RefreshCw className="w-4 h-4" /> Réessayer
             </button>
           </div>
+        )}
+        {/* Membres à valider : seulement s'il y en a (ou si la lecture a échoué). Accepter relit l'annuaire. */}
+        {!query.trim() && (!!pending.requests?.length || pending.error) && (
+          <section className="mb-4">
+            <SectionTitle className="mb-3 px-1" count={pending.requests?.length || undefined}>
+              Membres à valider
+            </SectionTitle>
+            <RegistrationRequestsTab
+              requests={pending.requests}
+              error={pending.error}
+              onReload={pending.reload}
+              onChange={(list) => {
+                pending.setRequests(list);
+                void fetchAll(true);
+              }}
+            />
+          </section>
         )}
         {/* Sur téléphone, l'aide sur les rôles défile avec la liste au lieu d'alourdir l'en-tête. */}
         {members && !query.trim() && <Duplicates groups={duplicates} checking={checking} />}

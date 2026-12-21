@@ -3,9 +3,9 @@ import { FileText } from 'lucide-react';
 import { Tab as TabItem, TabList, TabPanel } from '../Tabs';
 import { useConfirm } from '../../hooks/useConfirm';
 import { vpdive, isSessionLost, type PendingValidation } from '../../services/vpdive';
-import { appApi, type RegistrationRequest } from '../../services/appApi';
 import { MembershipTab, type MembershipStep } from './MembershipTab';
 import { PendingDocumentsTab, RegistrationRequestsTab } from './PendingTabs';
+import { useRegistrationRequests } from './useRegistrationRequests';
 import { RelanceBar, RelanceSummary, RelanceTab } from './RelanceTab';
 import { ReminderSheet } from './ReminderSheet';
 import { useRelance } from './useRelance';
@@ -56,32 +56,20 @@ export function DocsPanel({ me, onClose }: Props) {
   const membershipBusy = useRef(false);
   /** Rempli par l'onglet des adhésions : oublie la fiche d'un membre validé à l'étape 1. */
   const forgetMember = useRef<((uct: string) => void) | null>(null);
-  const [requests, setRequests] = useState<RegistrationRequest[] | null>(null);
-  const [requestsError, setRequestsError] = useState<string | null>(null);
+  const { requests, error: requestsError, reload: loadRequests, setRequests } = useRegistrationRequests();
   const [pendingDocs, setPendingDocs] = useState<PendingValidation[] | null>(null);
   const [docsError, setDocsError] = useState<string | null>(null);
-  const fetchRequests = useCallback(() => {
-    appApi.registrationRequests().then(setRequests, (e) => isSessionLost(e) || setRequestsError(message(e)));
-  }, []);
   const fetchPendingDocs = useCallback(() => {
     vpdive.pendingValidations().then(setPendingDocs, (e) => isSessionLost(e) || setDocsError(message(e)));
   }, []);
   /** « Réessayer » : la liste repasse en lecture, puis est relue. */
-  const loadRequests = () => {
-    setRequestsError(null);
-    setRequests(null);
-    fetchRequests();
-  };
   const loadPendingDocs = () => {
     setDocsError(null);
     setPendingDocs(null);
     fetchPendingDocs();
   };
   // À l'ouverture, les listes sont déjà en lecture (null) : il n'y a qu'à les lire.
-  useEffect(() => {
-    fetchRequests();
-    fetchPendingDocs();
-  }, [fetchRequests, fetchPendingDocs]);
+  useEffect(fetchPendingDocs, [fetchPendingDocs]);
   // Tant que l'admin n'a pas choisi d'onglet : le premier qui a quelque chose à traiter, sinon les adhésions
   // (« À traiter » pendant la lecture des deux listes).
   const tab: Tab = chosenTab ?? (requests !== null && pendingDocs !== null && !requests.length && !pendingDocs.length ? 'diagnostic' : 'todo');

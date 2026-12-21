@@ -148,7 +148,8 @@ export async function memberRecord(uct: string, opts: ReadOptions = {}): Promise
       })),
     insurance: info.insurance,
     insuranceYear: info.insuranceYear,
-    member: obj(u.user_club_traceability)?.allMembers === true,
+    // Comme l'écriture (lib/memberWrite rawIsMember) : les deux orthographes de VPDive.
+    member: (({ allMembers, all_members }) => (allMembers ?? all_members) === true)(obj(u.user_club_traceability) ?? {}),
     levels: (({ levels, teaching, qualifications }) => [...teaching, ...levels, ...qualifications])(profileOf(u)),
   };
 }
