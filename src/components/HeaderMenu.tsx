@@ -35,7 +35,8 @@ function sections(items: HeaderMenuItem[]) {
  * déplacer, Échap ou Tab pour refermer. Un écran choisi s'ouvre avec le focus
  * rendu d'abord au bouton du menu : c'est là qu'il revient à sa fermeture.
  */
-export function HeaderMenu({ icon, label, items, active }: { icon: ReactNode; label: string; items: HeaderMenuItem[]; active?: boolean }) {
+/** `tab` : le bouton prend le style des onglets de l'en-tête (tab-pill), pour un menu rangé parmi eux. */
+export function HeaderMenu({ icon, label, items, active, tab }: { icon: ReactNode; label: string; items: HeaderMenuItem[]; active?: boolean; tab?: boolean }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -59,17 +60,20 @@ export function HeaderMenu({ icon, label, items, active }: { icon: ReactNode; la
         aria-controls={open ? menuId : undefined}
         aria-label={label}
         title={label}
-        className={`icon-btn-ring lg:w-auto lg:px-3.5 gap-2 text-sm font-semibold ${active ? 'bg-fill text-on-fill border-fill hover:bg-fill-hover' : open ? 'bg-raised' : ''}`}
+        data-active={tab && active ? '' : undefined}
+        className={
+          tab ? 'tab-pill px-3' : `icon-btn-ring lg:w-auto lg:px-3.5 gap-2 text-sm font-semibold ${active ? 'bg-fill text-on-fill border-fill hover:bg-fill-hover' : open ? 'bg-raised' : ''}`
+        }
       >
         {icon}
-        <span className="hidden lg:inline">{label}</span>
-        <ChevronDown aria-hidden className="hidden lg:block w-4 h-4" />
+        <span className={tab ? 'hidden md:inline' : 'hidden lg:inline'}>{label}</span>
+        {!tab && <ChevronDown aria-hidden className="hidden lg:block w-4 h-4" />}
       </button>
       {open && (
         // Téléphone : toute la largeur sous l'en-tête, le bouton n'étant pas au bord droit ;
         // au-delà, sous le bouton, aligné à sa droite. Le titre est hors du role="menu",
         // qui ne contient que ses éléments.
-        <div className="fixed inset-x-3 top-[5rem] sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[17rem] max-h-[calc(100dvh-6rem)] overflow-y-auto panel border border-field-border border-t-[3px] border-t-brand z-40 animate-fade py-1">
+        <div className={`fixed inset-x-3 top-[5rem] sm:absolute sm:inset-x-auto ${tab ? 'sm:left-0' : 'sm:right-0'} sm:top-full sm:mt-2 sm:w-[17rem] max-h-[calc(100dvh-6rem)] overflow-y-auto panel border border-field-border border-t-[3px] border-t-brand z-40 animate-fade py-1`}>
           <p aria-hidden className="label px-4 pt-1.5 pb-1">
             {label}
           </p>

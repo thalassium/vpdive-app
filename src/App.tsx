@@ -285,13 +285,18 @@ function SignedIn({ session, onLogout }: { session: Session; onLogout: () => voi
             {/* Ordinateur et tablette : les onglets dans l'en-tête, sauf Profil, déjà au menu du compte à droite.
                 L'écran courant est la pilule de verre claire (tab-pill, d'après aria-current). */}
             <nav aria-label="Navigation" className="hidden sm:flex items-center gap-1">
-              {NAV.filter((t) => t.id !== 'profil').map((t) => (
-                <button key={t.id} type="button" onClick={() => goTo(t.id)} aria-current={tab === t.id ? 'page' : undefined} className="tab-pill px-3">
-                  <TabIcon tab={t.id} picture={picture} name={displayName} />
-                  <span className="hidden md:inline">{t.label}</span>
-                  {t.id === 'messages' && unread > 0 && <UnreadBadge count={unread} onAccent={tab === t.id} />}
-                </button>
-              ))}
+              {/* Même ordre que la barre du bas : Plongée, un menu, juste après Agenda. */}
+              {BAR.filter((t) => t.id !== 'profil').map(({ id, label }) =>
+                id === 'plongee' ? (
+                  <HeaderMenu key={id} tab icon={<Waves className="w-5 h-5" />} label={label} active={diveActive} items={diveItems} />
+                ) : (
+                  <button key={id} type="button" onClick={() => goTo(id)} aria-current={tab === id ? 'page' : undefined} className="tab-pill px-3">
+                    <TabIcon tab={id} picture={picture} name={displayName} />
+                    <span className="hidden md:inline">{label}</span>
+                    {id === 'messages' && unread > 0 && <UnreadBadge count={unread} onAccent={tab === id} />}
+                  </button>
+                ),
+              )}
             </nav>
 
             <div className="flex items-center gap-1 sm:gap-2 min-w-0">
@@ -301,10 +306,7 @@ function SignedIn({ session, onLogout }: { session: Session; onLogout: () => voi
                 <span className="sr-only">{vpdiveStatus}</span>
               </span>
 
-              {/* Téléphone : Plongée est dans la barre du bas, le compte dans l'onglet Profil. */}
-              <div className="hidden sm:block">
-                <HeaderMenu icon={<Waves className="w-5 h-5" />} label="Plongée" active={diveActive} items={diveItems} />
-              </div>
+              {/* Téléphone : le compte est dans l'onglet Profil. */}
               {/* Téléphone : le menu Admin est dans l'onglet Profil. */}
               {isAdmin && (
                 <div className="hidden sm:block">
