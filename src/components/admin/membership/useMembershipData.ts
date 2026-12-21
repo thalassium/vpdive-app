@@ -31,7 +31,7 @@ import {
   type VpRecord,
 } from '../../../lib/membership';
 import { message } from '../../../lib/errors';
-import { recordCache } from '../memberCache';
+import { docsStatusCache, recordCache } from '../memberCache';
 import type { Row } from './shared';
 
 /** Erreurs d'affilée avant de s'arrêter ; VPDive indisponible (pare-feu, réseau) : tout de suite. */
@@ -279,6 +279,8 @@ const writeJobs = async (jobs: WriteJob[]) => {
         const res = await applyJob(job, season, ids);
         if (res.after) {
           recordCache.write(job.uct, res.after);
+          // La relance des inscrits relit saisons et licences corrigées, sans attendre l'expiration du cache.
+          docsStatusCache.forget(job.uct);
           setRecords((rs) => ({ ...rs, [job.uct]: res.after! }));
         }
         setResults((rs) => [...rs, { uct: job.uct, name: job.name, ok: res.ok, message: res.message, ...(res.warning ? { warning: res.warning } : {}) }]);
