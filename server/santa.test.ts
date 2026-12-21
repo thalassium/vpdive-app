@@ -115,6 +115,23 @@ test('nouveau tirage avec la même clé : les anciens liens meurent ; clé incon
   await assert.rejects(santa(store, { op: 'draw', key: 'z'.repeat(22), names: NAMES }), fails(404));
 });
 
+test('tirage : les liens sont écrits ensemble, pas un par un sous le verrou', async () => {
+  const base = memoryStore();
+  let inFlight = 0;
+  let most = 0;
+  const store = {
+    ...base,
+    set: async (...args: Parameters<typeof base.set>) => {
+      most = Math.max(most, ++inFlight);
+      await new Promise((r) => setTimeout(r, 1));
+      inFlight--;
+      return base.set(...args);
+    },
+  };
+  await santa(store, { op: 'draw', title: 'Noël', names: NAMES });
+  assert.ok(most >= NAMES.length, `au plus ${most} écritures en même temps`);
+});
+
 test('tirage impossible : 422, rien n’est écrit', async () => {
   const store = memoryStore();
   await assert.rejects(santa(store, { op: 'draw', names: ['A', 'B', 'C'], exclusions: [['A', 'B'], ['A', 'C']] }), fails(422));

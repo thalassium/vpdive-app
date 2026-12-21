@@ -236,6 +236,28 @@ test('outing : enregistrement puis conflit de révision, verrou relâché à cha
   assert.equal(((await next.json()) as { doc: { rev: number } }).doc.rev, 2);
 });
 
+test('outing : les fiches de suivi sont mises à jour une fois le verrou de la sortie rendu', async () => {
+  const outingLock = `club:12:outing:${EV}:lock`;
+  const heldDuring: string[] = [];
+  const store: MemStore = memStore({}, {
+    lock: async (key, ttlMs) => {
+      if (key !== outingLock && store.locks.has(outingLock)) heldDuring.push(key);
+      if ((store.locks.get(key) ?? 0) > Date.now()) return false;
+      store.locks.set(key, Date.now() + ttlMs);
+      return true;
+    },
+  });
+  const anna = { id: '21', name: 'ELEVE Anna', labels: [], training: 2 };
+  const teacher = { id: '7', name: 'MONITEUR Lucas', labels: [], training: 0, teach: 3 };
+  const doc = {
+    header: { date: '2026-10-10', creneau: 'Matin' },
+    dives: [{ id: 'd1', label: 'Plongée 1', validated: { by: 'DP', at: '2026-10-10T08:00:00Z' }, sheets: {}, plan: { palanquees: [{ id: 'p1', kind: 'teaching', guide: teacher, extras: [], members: [anna] }], unassigned: [] } }],
+  };
+  assert.equal((await handleWith(outingPost(doc, 0), deps(store, caller({ vpdiveAdmin: true })))).status, 200);
+  assert.ok(store.writes.some((k) => k.includes(':fiche')), 'fiche d’Anna écrite');
+  assert.deepEqual(heldDuring, [], 'aucun verrou de fiche pris sous celui de la sortie');
+});
+
 test('outing : verrou court tenu par un autre enregistrement → 503 « réessayez », pas un conflit', async () => {
   const store = memStore({ [`club:12:outing:${EV}`]: { rev: 3 } }, { lock: async () => false });
   const d = deps(store, caller({ vpdiveAdmin: true }));

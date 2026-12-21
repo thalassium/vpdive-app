@@ -914,7 +914,8 @@ export async function handleWith(request: Request, deps: Deps): Promise<Response
         const body = parseBody(text) as { doc?: Record<string, unknown>; baseRev?: number; client?: unknown } | null;
         if (!body?.doc || typeof body.doc !== 'object') throw new HttpError(400, 'Contenu manquant.');
         const client = clientOf(body.client);
-        return underLock(async () => {
+        let sync = async () => {};
+        const res = await underLock(async () => {
           const lease = await readLease();
           if (lease && !isMine(lease, caller, client)) return lockedBy(lease, client);
           const current = await store.get<Record<string, unknown> & { rev?: number }>(key);
@@ -925,13 +926,13 @@ export async function handleWith(request: Request, deps: Deps): Promise<Response
           const now = new Date().toISOString();
           const doc = { ...stampOuting(current, body.doc!, who, now), rev: rev + 1, updatedAt: now, updatedBy: who };
           await store.set(key, doc);
-          // Les fiches de suivi suivent la sortie. Un échec ici ne refuse pas l'enregistrement de la
-          // sortie : les fiches seront remises d'accord au prochain changement de ses palanquées.
-          await syncTraining(store, caller, event, current, doc, who, now).catch((e) =>
-            log('warn', { action: 'training_sync', message: errorFields(e).message, club: caller.clubId }),
-          );
+          sync = () => syncTraining(store, caller, event, current, doc, who, now);
           return json({ doc });
         });
+        // Les fiches de suivi suivent la sortie, hors du verrou court (3 s) de la sortie. Un échec ici ne refuse
+        // pas l'enregistrement de la sortie : les fiches seront remises d'accord au prochain changement de ses palanquées.
+        await sync().catch((e) => log('warn', { action: 'training_sync', message: errorFields(e).message, club: caller.clubId }));
+        return res;
       }
     }
 

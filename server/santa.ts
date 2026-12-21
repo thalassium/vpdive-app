@@ -252,9 +252,10 @@ export async function santa(store: Store, body: Record<string, unknown> | null, 
         people: names.map((name, i) => ({ name, token: secret(), to: to[i]!, openedAt: null })),
         exclusions,
       };
-      for (const [i, p] of draw.people.entries()) await store.set(linkKey(p.token), { key, i } satisfies Link, ex);
+      // Écritures en parallèle : une par une, un grand tirage dépasserait le verrou de 3 s.
+      await Promise.all(draw.people.map((p, i) => store.set(linkKey(p.token), { key, i } satisfies Link, ex)));
       await store.set(drawKey(key), draw, ex);
-      for (const p of previous?.people ?? []) await store.del(linkKey(p.token));
+      await Promise.all((previous?.people ?? []).map((p) => store.del(linkKey(p.token))));
       return toStatus(key, draw);
     });
   }
