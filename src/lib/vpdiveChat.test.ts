@@ -9,6 +9,7 @@ test('htmlToText : retours à la ligne, balises et entités', () => {
   assert.equal(htmlToText('Bonjour&nbsp;!<br>Rendez-vous &agrave; 9 h &amp; pas plus<br/>'), 'Bonjour !\nRendez-vous à 9 h & pas plus');
   assert.equal(htmlToText('<p>A</p><p>B</p>'), 'A\nB');
   assert.equal(htmlToText('l&#39;eau &#x26; le vent'), 'l\'eau & le vent');
+  assert.equal(htmlToText('a &#x110000; b &#99999999999;'), 'a &#x110000; b &#99999999999;');
 });
 
 const item = (token: string, socket: string, name: string, extra: Record<string, unknown> = {}) => ({
