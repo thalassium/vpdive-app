@@ -124,6 +124,13 @@ test('personnes : bénéficiaire et non payeur, adhésion d’août, réunion av
   assert.equal(people[1]!.ha?.bonus, true, 'août : adhésion de la saison suivante');
 });
 
+test('personnes : des jumeaux (même naissance, même nom) sont réunis chacun à sa licence par le prénom', () => {
+  const items = [item({ id: 1, firstName: 'Paul', lastName: 'Durand', birthDate: '2001-06-06' }), item({ id: 2, firstName: 'Pauline', lastName: 'Durand', birthDate: '2001-06-06' })];
+  const row = (licence: string, name: string) => ({ licence, name, birthDate: '2001-06-06', season: 2027, subscribedAt: '', insurance: 'Aucune', category: '', pricing: 'Normal' });
+  const people = buildPeople(items, [row('A-1-1', 'DURAND Paul'), row('A-1-2', 'DURAND Pauline')], 2027);
+  assert.deepEqual(people.map((p) => [p.name, p.ffessm?.licence, p.joinedByNameOnly]), [['Paul Durand', 'A-1-1', false], ['Pauline Durand', 'A-1-2', false]]);
+});
+
 test('rapprochement VPDive : sûr par licence, naissance ou e-mail ; sinon à confirmer ; choix mémorisé', () => {
   const dir: VpMember[] = [
     { id: 'u1', name: 'MARTIN Léa', picture: '' },

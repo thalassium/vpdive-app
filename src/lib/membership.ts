@@ -447,7 +447,10 @@ export function buildPeople(items: HaItem[], rows: FfessmRow[], season: number):
     // Même date de naissance et nom proche ; à défaut, nom quasi identique (à vérifier).
     const sameBirth = people.filter((p) => !p.ffessm && p.birthDate && p.birthDate === row.birthDate && nameScore(row.name, p.name) >= 0.6);
     const byName = sameBirth.length ? [] : people.filter((p) => !p.ffessm && !p.birthDate && nameScore(row.name, p.name) >= 0.92);
-    const match = sameBirth.length === 1 ? sameBirth[0] : byName.length === 1 ? byName[0] : undefined;
+    // Jumeaux : même naissance, le nom le plus proche l'emporte s'il est seul en tête.
+    const ranked = sameBirth.map((p) => ({ p, score: nameScore(row.name, p.name) })).sort((a, b) => b.score - a.score);
+    const birthMatch = ranked.length && (ranked.length === 1 || ranked[0]!.score > ranked[1]!.score) ? ranked[0]!.p : undefined;
+    const match = birthMatch ?? (byName.length === 1 ? byName[0] : undefined);
     if (match) {
       match.ffessm = row;
       match.haKey = match.key;
