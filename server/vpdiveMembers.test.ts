@@ -48,8 +48,8 @@ test('export des membres VPDive : classeur lu (textes partagés, nombres, cellul
   const rows = readXlsx(zip({ 'xl/sharedStrings.xml': shared, 'xl/worksheets/sheet1.xml': sheet }));
   assert.equal(rows[2]![2], 'A-26-1234567');
   assert.deepEqual(exportRows(rows), [
-    { name: 'Léa MARTIN', licence: 'A-26-1234567', email: 'lea@example.org', birthday: '1990-04-02' },
-    { name: 'Jean DUPONT', licence: '', email: 'jean & co', birthday: '' },
+    { name: 'Léa MARTIN', lastName: 'MARTIN', licence: 'A-26-1234567', email: 'lea@example.org', birthday: '1990-04-02' },
+    { name: 'Jean DUPONT', lastName: 'DUPONT', licence: '', email: 'jean & co', birthday: '' },
   ]);
   assert.equal(excelDay('02/04/1990'), '1990-04-02');
   assert.throws(() => exportRows([['n°', 'Nom']]), /introuvables/);
@@ -57,15 +57,15 @@ test('export des membres VPDive : classeur lu (textes partagés, nombres, cellul
 
 test('export des membres VPDive : jeton retrouvé par le nom unique, ou par l’e-mail affiché à la place du nom ; homonymes laissés', () => {
   const rows = [
-    { name: 'Léa MARTIN', licence: 'A-26-1', email: 'lea@example.org', birthday: '1990-04-02' },
-    { name: 'Alex LEPERS', licence: '', email: 'a1@example.org', birthday: '' },
-    { name: 'Alex LEPERS', licence: '', email: 'a2@example.org', birthday: '' },
-    { name: 'Sans Nom', licence: 'A-26-2', email: 'x@example.org', birthday: '' },
+    { name: 'Léa MARTIN', lastName: 'MARTIN', licence: 'A-26-1', email: 'lea@example.org', birthday: '1990-04-02' },
+    { name: 'Alex LEROUX', lastName: 'LEROUX', licence: '', email: 'a1@example.org', birthday: '' },
+    { name: 'Alex LEROUX', lastName: 'LEROUX', licence: '', email: 'a2@example.org', birthday: '' },
+    { name: 'Sans Nom', lastName: 'Nom', licence: 'A-26-2', email: 'x@example.org', birthday: '' },
   ];
   const list = [
     { uct: 'u1', name: 'MARTIN Lea', picture: '' },
-    { uct: 'u2', name: 'LEPERS Alex', picture: '' },
-    { uct: 'u3', name: 'Lepers Alex', picture: '' },
+    { uct: 'u2', name: 'LEROUX Alex', picture: '' },
+    { uct: 'u3', name: 'Leroux Alex', picture: '' },
     { uct: 'u4', name: 'X@example.org', picture: '' },
   ];
   assert.deepEqual(joinTokens(rows, list).map((x) => [x.uct, x.name, x.licence]), [['u1', 'MARTIN Lea', 'A-26-1'], ['u4', 'Sans Nom', 'A-26-2']]);

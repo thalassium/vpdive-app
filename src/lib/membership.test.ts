@@ -607,3 +607,22 @@ test('rapprochement : licence prise ailleurs, licence payée introuvable, e-mail
   assert.deepEqual(kinds(elsewhere!, { ...fiche, email: 'autre@example.org' }), []);
   assert.deepEqual(shortLevels(['P-Plongeur Niveau 4 (P4-N4)', 'P - Plongeur(se) Niveau 4 (P4-N4) (P4)', 'P - Enseignant 1 - Initiateur (Directeur de bassin)', 'Plongeur(se) Niveau 4 (P4-N4 - Guide de palanquée)', 'Plongeur encadré à 40m', 'Plongeur Or']), ['P4', 'E1', 'PE40', 'Plongeur Or']);
 });
+
+test('à relier : la famille se cherche sur le nom de famille VPDive, pas sur un prénom ; un autre nom né un autre jour n’est pas proposé', () => {
+  const [olivier] = buildPeople([item({ firstName: 'Paul', lastName: 'CLAUDE', birthDate: '1970-01-01' })], [], 2027);
+  const dir: VpMember[] = [
+    { id: 'v', name: 'Claude Roche', picture: '' },
+    { id: 's', name: 'Anne Claude', picture: '' },
+  ];
+  assert.deepEqual(familyCandidates(olivier!, dir, { v: 'Roche', s: 'Claude' }).map((m) => m.id), ['s']);
+  assert.deepEqual(familyCandidates(olivier!, dir).map((m) => m.id), ['s', 'v'], 'nom de famille inconnu : tout mot du nom');
+  // Même e-mail (foyer), autre nom, autre naissance : le compte d'un proche, pas le sien.
+  const rec = (birthday: string): VpRecord => ({ email: 'lea@example.org', birthday, seasons: [], licences: [], insurance: '', insuranceYear: null, member: true, levels: [] });
+  const [yann] = buildPeople([item({ firstName: 'Yann', lastName: 'Moreau', birthDate: '1975-02-03', payerName: 'Julie Moreau' })], [], 2027);
+  const julie = { id: 'n', name: 'ROUX Julie', picture: '' };
+  assert.deepEqual(matchPerson(yann!, [julie], { n: rec('1981-06-07') }, undefined, [julie]), { status: 'missing', member: null, why: '', candidates: [] });
+  // Même nom, naissance mal saisie d'un côté : toujours proposé.
+  const [lea] = buildPeople([item({ birthDate: '2203-04-02', payerName: 'Marc Martin' })], [], 2027);
+  const account = { id: 'l', name: 'MARTIN Léa', picture: '' };
+  assert.equal(matchPerson(lea!, [account], { l: rec('2003-04-02') }, undefined, [account]).status, 'confirm');
+});

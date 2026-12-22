@@ -134,7 +134,11 @@ export function useMembershipData({ onStatus, onWriting, forgetRef }: Options) {
   // Homonymes et famille dans l'annuaire, une fois par personne : pas à chaque fiche lue.
   // Le compte trouvé par la licence, l'e-mail ou la naissance (une seule fiche à lire) ; sinon les homonymes de l'annuaire.
   const near = useMemo(
-    () => (people && directory && index ? people.map((p) => { const strong = strongCandidates(p, index); return { found: strong.length ? strong : candidatesFor(p, directory), family: familyCandidates(p, directory) }; }) : []),
+    () => {
+      if (!people || !directory || !index) return [];
+      const surnames = Object.fromEntries(index.map((m) => [m.uct, m.lastName]));
+      return people.map((p) => { const strong = strongCandidates(p, index); return { found: strong.length ? strong : candidatesFor(p, directory), family: familyCandidates(p, directory, surnames) }; });
+    },
     [people, directory, index],
   );
 

@@ -100,8 +100,8 @@ export function searchFragments(typed: string): string[] {
  * ordre ignorés ; des mots en plus sont tolérés : prénom composé, deuxième nom),
  * avec au plus une faute de frappe d'une lettre sur un mot d'au moins 5 lettres
  * (« Mathieu » / « Matthieu »). Un nom de famille en commun ne suffit pas
- * (« Margaux Boyer » / « Arnaud BOYER » : un parent), ni deux noms voisins
- * (« Charrier » / « Charret »).
+ * (« Camille Royer » / « Hugo ROYER » : un parent), ni deux noms voisins
+ * (« Perrier » / « Perret »).
  */
 export function couldBeSamePerson(a: string, b: string): boolean {
   const [short, long] = [words(a), words(b)].sort((x, y) => x.length - y.length) as [string[], string[]];

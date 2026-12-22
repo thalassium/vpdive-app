@@ -16,6 +16,8 @@ import { API, ORIGIN, call } from './registrations.js';
 export interface VpIndexEntry {
   uct: string;
   name: string;
+  /** Colonne « Nom » du classeur : le nom de famille seul. */
+  lastName: string;
   picture: string;
   licence: string;
   email: string;
@@ -92,6 +94,7 @@ export function exportRows(rows: string[][]): Omit<VpIndexEntry, 'uct' | 'pictur
   const [lic, last, first, birth, email] = ['Licence', 'Nom', 'Prénom', 'Date de naissance', 'Email'].map(col) as [number, number, number, number, number];
   return rows.slice(h + 1).map((r) => ({
     name: `${r[first] ?? ''} ${r[last] ?? ''}`.trim(),
+    lastName: (r[last] ?? '').trim(),
     licence: (r[lic] ?? '').trim(),
     email: (r[email] ?? '').trim().toLowerCase(),
     birthday: excelDay(r[birth] ?? ''),

@@ -33,12 +33,12 @@ test('fragments de recherche envoyés à VPDive', () => {
 
 test('homonymes possibles : mêmes mots, une faute d’une lettre au plus, jamais un simple patronyme commun', () => {
   assert.ok(couldBeSamePerson('Adrien Cheminee', 'CHEMINÉE Adrien'));
-  assert.ok(couldBeSamePerson('Mathieu Charrier', 'CHARRIER Matthieu'));
+  assert.ok(couldBeSamePerson('Mathieu Perrier', 'PERRIER Matthieu'));
   assert.ok(couldBeSamePerson('Léa Martin', 'MARTIN Léa-Marie'));
-  assert.ok(!couldBeSamePerson('Matthieu Charrier', 'CHARRET Matthieu'));
-  assert.ok(!couldBeSamePerson('Margaux Boyer', 'BOYER Arnaud'));
+  assert.ok(!couldBeSamePerson('Matthieu Perrier', 'PERRET Matthieu'));
+  assert.ok(!couldBeSamePerson('Camille Royer', 'ROYER Hugo'));
   assert.ok(!couldBeSamePerson('Jean Dupont', 'DUPONT Jeanne'));
-  assert.ok(!couldBeSamePerson('Mathieu Charier', 'CHARRIER Matthieu'), 'deux fautes');
+  assert.ok(!couldBeSamePerson('Mathieu Perier', 'PERRIER Matthieu'), 'deux fautes');
   assert.ok(!couldBeSamePerson('Paul Roux', 'ROUSSEAU Paul'));
   assert.ok(!couldBeSamePerson('', 'Dupont'));
 });

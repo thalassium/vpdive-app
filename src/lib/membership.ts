@@ -523,6 +523,8 @@ export const flatLicence = (s: string) => s.replace(/[^a-z0-9]/gi, '').toUpperCa
 export interface VpIndexEntry {
   uct: string;
   name: string;
+  /** Colonne « Nom » de l'export : le nom de famille seul. */
+  lastName?: string;
   picture: string;
   licence: string;
   email: string;
@@ -614,14 +616,15 @@ const withinName = (a: string, b: string) => {
 /**
  * Pas de fiche à son nom : les membres qui portent le même nom de famille, et
  * celui qui a payé sur HelloAsso s'il est membre (souvent le parent d'un
- * mineur). Le payeur d'abord.
+ * mineur). Le payeur d'abord. `surnames` : le nom de famille VPDive par compte,
+ * sans quoi un prénom passe pour un nom (« Paul CLAUDE » / « Claude Roche »).
  */
-export function familyCandidates(p: Pick<Person, 'name' | 'lastName' | 'payerName'>, directory: VpMember[], max = 4): VpMember[] {
+export function familyCandidates(p: Pick<Person, 'name' | 'lastName' | 'payerName'>, directory: VpMember[], surnames: Record<string, string | undefined> = {}, max = 4): VpMember[] {
   const last = normalizeName(p.lastName).split(' ').filter((w) => w.length > 1);
   const payer = p.payerName && !sameName(p.payerName, p.name) ? p.payerName : '';
   const scored = directory
     .map((m) => {
-      const words = normalizeName(m.name).split(' ');
+      const words = normalizeName(surnames[m.id] || m.name).split(' ');
       const isPayer = !!payer && nameScore(payer, m.name) >= 0.85;
       const sameLast = last.length > 0 && last.every((w) => words.includes(w));
       return { m, rank: isPayer ? 2 : sameLast ? 1 : 0 };
@@ -650,8 +653,11 @@ export function matchPerson(p: Person, directory: VpMember[], records: Record<st
   const candidates = members.length ? members : found;
   const proven = candidates.map((m) => ({ m, why: evidence(p, m, records[m.id]) })).filter((x) => x.why);
   if (proven.length === 1) return { status: 'sure', member: proven[0]!.m, why: proven[0]!.why!, candidates: [] };
+  // Autre nom et autre naissance (compte trouvé par l'e-mail du foyer) : un proche, pas lui.
+  const possible = proven.length ? proven.map((x) => x.m) : candidates.filter((m) => couldBeSamePerson(p.name, m.name) || !contradiction(p, records[m.id]));
+  if (!possible.length) return { status: 'missing', member: null, why: '', candidates: [] };
   // Le nom seul ne fait que proposer (ADR 0001).
-  return { status: 'confirm', member: null, why: '', candidates: proven.length ? proven.map((x) => x.m) : candidates };
+  return { status: 'confirm', member: null, why: '', candidates: possible };
 }
 
 // ── Trois éléments par membre : licence, adhésion, brevets ───────
