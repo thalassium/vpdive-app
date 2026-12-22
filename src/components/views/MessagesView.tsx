@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
-import { ArrowLeft, Bell, BellOff, Check, ChevronDown, Copy, Hash, LogOut, Pencil, Plus, SendHorizontal, Trash2, UserPlus, Users, X } from 'lucide-react';
+import { ArrowLeft, Bell, BellOff, Check, ChevronDown, Copy, LogOut, Pencil, Plus, SendHorizontal, Trash2, UserPlus, Users, X } from 'lucide-react';
 import { Avatar } from '../Avatar';
 import { CountBadge } from '../CountBadge';
 import { EmptyCard, Failure } from '../Feedback';
@@ -102,13 +102,25 @@ const firstName = (name: string) => name.trim().split(/\s+/)[0] || name;
 /** L'autre personne d'une conversation à deux. */
 const otherMember = (c: Pick<ChatSummary, 'members'>, me: Me): ChatMember | undefined => c.members.find((m) => m.uct !== me.uct) ?? c.members[0];
 
+/** Tuiles des groupes : gorgone rouge, corail, gorgone jaune, codium, posidonie, flabelline. Initiale blanche lisible dessus (≥ 4,5:1). */
+const GROUP_COLORS = ['#a8326b', '#c2491d', '#96690a', '#5f7d14', '#1f8552', '#7648b8'];
+/** Tirée de l'identifiant : la même couleur pour tous les membres, sur tous les appareils. */
+const groupColor = (id: string) => GROUP_COLORS[[...id].reduce((n, ch) => n + ch.charCodeAt(0), 0) % GROUP_COLORS.length];
+
 function ChatAvatar({ chat, me, size }: { chat: ChatSummary; me: Me; size: 'sm' | 'lg' }) {
   if (chat.kind === 'group') {
-    // Groupe Gabian : le dièse des salons d'équipe ; section VPDive : les personnes.
-    const Icon = isGabianGroup(chat.id) ? Hash : Users;
+    const box = `${size === 'lg' ? 'w-9 h-9 rounded-xl' : 'w-7 h-7 rounded-lg text-sm'} shrink-0 inline-flex items-center justify-center`;
+    // Groupe Gabian : son initiale sur sa couleur, pour le reconnaître sans lire ; section VPDive : les personnes.
+    if (isGabianGroup(chat.id)) {
+      return (
+        <span aria-hidden className={`${box} text-white font-semibold`} style={{ backgroundColor: groupColor(chat.id) }}>
+          {[...chat.title.trim()][0]?.toUpperCase() ?? '#'}
+        </span>
+      );
+    }
     return (
-      <span aria-hidden className={`${size === 'lg' ? 'w-9 h-9 rounded-xl' : 'w-7 h-7 rounded-lg'} shrink-0 bg-tint text-brand inline-flex items-center justify-center`}>
-        <Icon className={size === 'lg' ? 'w-5 h-5' : 'w-4 h-4'} />
+      <span aria-hidden className={`${box} bg-tint text-brand`}>
+        <Users className={size === 'lg' ? 'w-5 h-5' : 'w-4 h-4'} />
       </span>
     );
   }
