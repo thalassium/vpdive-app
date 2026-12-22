@@ -2,7 +2,7 @@
  * L'index des membres VPDive pour le rapprochement des adhésions : licence,
  * e-mail et naissance de chaque compte, en deux lectures au nom de l'admin
  * (au lieu d'une fiche par membre) :
- *   GET /api/club/users/download       classeur Excel de tous les comptes (UserExport)
+ *   GET /api/club/users/download       classeur Excel de tous les comptes (UserExport), saisons comprises
  *   GET /api/club/users?status=0,1     la liste (membres et invités), 100 par page : le jeton
  * Le classeur n'a pas le jeton du compte : il est retrouvé par le nom (mêmes
  * mots, ordre et accents mis à part), ou par l'e-mail quand VPDive affiche
@@ -23,6 +23,8 @@ export interface VpIndexEntry {
   email: string;
   /** AAAA-MM-JJ, ou vide. */
   birthday: string;
+  /** Saisons d'adhésion, par leur année de fin (« 2026/2027 » → « 2027 »). */
+  seasons: string[];
 }
 
 type Json = Record<string, unknown>;
@@ -92,12 +94,14 @@ export function exportRows(rows: string[][]): Omit<VpIndexEntry, 'uct' | 'pictur
   if (h < 0) throw new HttpError(502, 'Export des membres VPDive : colonnes Licence, Email ou Date de naissance introuvables.');
   const col = (label: string) => rows[h]!.indexOf(label);
   const [lic, last, first, birth, email] = ['Licence', 'Nom', 'Prénom', 'Date de naissance', 'Email'].map(col) as [number, number, number, number, number];
+  const years = col('Année(s)');
   return rows.slice(h + 1).map((r) => ({
     name: `${r[first] ?? ''} ${r[last] ?? ''}`.trim(),
     lastName: (r[last] ?? '').trim(),
     licence: (r[lic] ?? '').trim(),
     email: (r[email] ?? '').trim().toLowerCase(),
     birthday: excelDay(r[birth] ?? ''),
+    seasons: [...(r[years] ?? '').matchAll(/\d{4}\/(\d{4})/g)].map((m) => m[1]!),
   })).filter((x) => x.name || x.email);
 }
 

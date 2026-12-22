@@ -1,7 +1,6 @@
 import { AlertTriangle, Check, X } from 'lucide-react';
 import { SectionTitle } from '../../SectionTitle';
 import { Spinner } from '../../Spinner';
-import type { Row } from './shared';
 import type { MembershipData } from './useMembershipData';
 import { MemberSheetButton } from '../../member/MemberLink';
 
@@ -49,11 +48,9 @@ export function WriteResults({ data }: { data: MembershipData }) {
   );
 }
 
-/** La barre du bas : écrire les corrections des personnes cochées (sans coche, de toutes), puis l'avancement de l'écriture. */
-export function WriteBar({ data, rows, onWrite }: { data: MembershipData; /** Personnes que l'appli peut corriger. */ rows: Row[]; onWrite: (rows: Row[]) => void }) {
-  const { progress, writing, picked, stopAfterCurrent } = data;
-  const checked = rows.filter((r) => picked.has(r.p.key));
-  const list = checked.length ? checked : rows;
+/** La barre du bas : écrire les corrections cochées, puis l'avancement de l'écriture. */
+export function WriteBar({ data, count, onWrite }: { data: MembershipData; /** Fiches cochées. */ count: number; onWrite: () => void }) {
+  const { progress, writing, stopAfterCurrent } = data;
   return (
     <div className="sticky bottom-4 z-10 rounded-2xl px-4 py-3 bg-bar text-on-bar border border-line shadow-lift flex flex-wrap items-center gap-3" aria-live="polite">
       {writing ? (
@@ -67,8 +64,8 @@ export function WriteBar({ data, rows, onWrite }: { data: MembershipData; /** Pe
           </button>
         </>
       ) : (
-        <button type="button" disabled={!!progress || !list.length} onClick={() => onWrite(list)} className="btn btn-primary">
-          {list.length ? `Mettre à jour ${list.length} fiche${list.length > 1 ? 's' : ''} VPDive` : 'Rien à écrire dans VPDive'}
+        <button type="button" disabled={!!progress || !count} onClick={onWrite} className="btn btn-primary">
+          {`Mettre à jour ${count} fiche${count > 1 ? 's' : ''} VPDive`}
         </button>
       )}
     </div>

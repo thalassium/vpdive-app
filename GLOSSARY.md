@@ -12,12 +12,14 @@
 
 **Licence** : la licence FFESSM de la saison, prise par le club sur Mon Club (export « Liste des licences ») et payée sur HelloAsso. Dans VPDive : le même numéro, valable jusqu'au 31/12 de l'année de fin de saison.
 
-**Personne** : quelqu'un vu dans HelloAsso ou dans l'export FFESSM pour la saison. Une ligne de l'écran de rapprochement.
+**Personne** : quelqu'un vu dans HelloAsso ou dans l'export FFESSM pour la saison, ou noté sur la saison dans VPDive. Une ligne de l'écran de rapprochement.
 
 **Lien** : la Personne reconnue comme tel membre VPDive, par une preuve (même licence, même e-mail, même naissance et nom proche) ou par le choix d'un admin. Un lien choisi est gardé sans fin ; « Pas dans VPDive » ne vaut que pour la saison.
 
 **Écart** : une information (Licence, Adhésion, Assurance, Brevets) qui n'est pas la même dans VPDive que dans la base qui fait foi. Chaque écart porte une seule action : une **correction** (l'appli l'écrit dans VPDive), un **cas** (à faire à la main, dans VPDive ou sur Mon Club), ou rien qu'un signalement.
 
-**Écart ignoré** : un admin a regardé l'écart et ne veut plus qu'il soit proposé (« Ne plus proposer »), pour la saison. Il revient si une des valeurs change.
+**Écart ignoré** : un admin a regardé l'écart et ne veut plus qu'il soit proposé (« Ignorer »), pour la saison. Il revient si une des valeurs change.
+
+**En attente d'inscription** : une Personne sans compte VPDive, et à qui aucun compte ne ressemble. Rien à faire tant qu'elle ne s'est pas inscrite.
 
 **À régler ailleurs** : un écart que VPDive ne peut pas corriger, entre HelloAsso et la FFESSM (licence payée mais pas prise, ou l'inverse) : à voir sur Mon Club ou avec la personne.

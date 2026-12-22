@@ -48,19 +48,22 @@ test('export des membres VPDive : classeur lu (textes partagés, nombres, cellul
   const rows = readXlsx(zip({ 'xl/sharedStrings.xml': shared, 'xl/worksheets/sheet1.xml': sheet }));
   assert.equal(rows[2]![2], 'A-26-1234567');
   assert.deepEqual(exportRows(rows), [
-    { name: 'Léa MARTIN', lastName: 'MARTIN', licence: 'A-26-1234567', email: 'lea@example.org', birthday: '1990-04-02' },
-    { name: 'Jean DUPONT', lastName: 'DUPONT', licence: '', email: 'jean & co', birthday: '' },
+    { name: 'Léa MARTIN', lastName: 'MARTIN', licence: 'A-26-1234567', email: 'lea@example.org', birthday: '1990-04-02', seasons: [] },
+    { name: 'Jean DUPONT', lastName: 'DUPONT', licence: '', email: 'jean & co', birthday: '', seasons: [] },
   ]);
+  // Saisons : par leur année de fin ; colonne absente ou vide, aucune.
+  const head = ['Licence', 'Nom', 'Prénom', 'Date de naissance', 'Email', 'Année(s)'];
+  assert.deepEqual(exportRows([head, ['', 'MARTIN', 'Léa', '', '', '2026/2027, 2024/2025'], ['', 'DUPONT', 'Jean', '', '', '']]).map((r) => r.seasons), [['2027', '2025'], []]);
   assert.equal(excelDay('02/04/1990'), '1990-04-02');
   assert.throws(() => exportRows([['n°', 'Nom']]), /introuvables/);
 });
 
 test('export des membres VPDive : jeton retrouvé par le nom unique, ou par l’e-mail affiché à la place du nom ; homonymes laissés', () => {
   const rows = [
-    { name: 'Léa MARTIN', lastName: 'MARTIN', licence: 'A-26-1', email: 'lea@example.org', birthday: '1990-04-02' },
-    { name: 'Alex LEROUX', lastName: 'LEROUX', licence: '', email: 'a1@example.org', birthday: '' },
-    { name: 'Alex LEROUX', lastName: 'LEROUX', licence: '', email: 'a2@example.org', birthday: '' },
-    { name: 'Sans Nom', lastName: 'Nom', licence: 'A-26-2', email: 'x@example.org', birthday: '' },
+    { name: 'Léa MARTIN', lastName: 'MARTIN', licence: 'A-26-1', email: 'lea@example.org', birthday: '1990-04-02', seasons: [] },
+    { name: 'Alex LEROUX', lastName: 'LEROUX', licence: '', email: 'a1@example.org', birthday: '', seasons: [] },
+    { name: 'Alex LEROUX', lastName: 'LEROUX', licence: '', email: 'a2@example.org', birthday: '', seasons: [] },
+    { name: 'Sans Nom', lastName: 'Nom', licence: 'A-26-2', email: 'x@example.org', birthday: '', seasons: [] },
   ];
   const list = [
     { uct: 'u1', name: 'MARTIN Lea', picture: '' },

@@ -7,7 +7,7 @@
  */
 import { SessionExpiredError, vpdive, type CallPace } from './vpdive';
 import { appApi } from './appApi';
-import { capacityEntries, checkWrite, generalEntries, insuranceEntries, licenceEntries, rawHasLicence, snapshot, type Entry, type Expect, type RawMember } from '../lib/memberWrite';
+import { capacityEntries, checkWrite, generalEntries, insuranceEntries, licenceEntries, rawHasLicence, snapshot, STATUS_WRITES, type Entry, type Expect, type GeneralChange, type RawMember } from '../lib/memberWrite';
 import { licenceEnd, type Fix, type VpRecord } from '../lib/membership';
 import { message } from '../lib/errors';
 
@@ -35,7 +35,7 @@ export interface WriteResult {
   after?: VpRecord;
 }
 
-const KIND_LABEL: Record<string, string> = { season: 'saison', licence: 'date de licence', 'licence-add': 'licence', insurance: 'assurance', brevets: 'niveaux' };
+const KIND_LABEL: Record<string, string> = { season: 'saison', guest: 'statut Membre', 'season-unpaid': 'saison retirée, statut Invité', licence: 'date de licence', 'licence-add': 'licence', insurance: 'assurance', brevets: 'niveaux' };
 
 export async function applyJob(job: WriteJob, season: number, catalog: Set<string>): Promise<WriteResult> {
   const { uct } = job;
@@ -60,10 +60,20 @@ export async function applyJob(job: WriteJob, season: number, catalog: Set<strin
     // Tous les formulaires d'abord : une fiche à la forme inattendue est refusée avant le moindre envoi.
     const want: Expect = {};
     const blocks: { kind: string; entries: () => Entry[] }[] = [];
-    if (kinds.has('season')) {
-      generalEntries(raw, season);
-      blocks.push({ kind: 'season', entries: () => generalEntries(raw, season) });
-      want.season = season;
+    // Saison et statut sont dans le même bloc : un seul envoi.
+    const general = (['season', 'guest', 'season-unpaid'] as const).filter((k) => kinds.has(k));
+    if (general.length) {
+      const unpaid = kinds.has('season-unpaid');
+      if (!STATUS_WRITES && (unpaid || kinds.has('guest'))) throw new Error('changement de statut pas encore essayé sur une fiche VPDive');
+      const change: GeneralChange = {
+        ...(kinds.has('season') ? { addSeason: season } : {}),
+        ...(unpaid ? { removeSeason: season, member: false } : kinds.has('guest') ? { member: true } : {}),
+      };
+      generalEntries(raw, change);
+      blocks.push({ kind: general.map((k) => KIND_LABEL[k]).join(', '), entries: () => generalEntries(raw, change) });
+      if (change.addSeason) want.season = season;
+      if (change.removeSeason) want.removedSeason = season;
+      if (change.member !== undefined) want.member = change.member;
     }
     // Licence à ajouter déjà sur la fiche relue (ajoutée entre-temps) : rien à ajouter, pas de doublon.
     let add = kinds.has('licence-add');

@@ -34,7 +34,7 @@ const fiche = (over: Partial<RawMember> = {}): RawMember => ({
 const get = (e: [string, string][], k: string) => e.filter(([x]) => x === k).map(([, v]) => v);
 
 test('bloc général : tout recopié, saison ajoutée, statut Membre gardé', () => {
-  const e = generalEntries(fiche(), 2027);
+  const e = generalEntries(fiche(), { addSeason: 2027 });
   assert.deepEqual(get(e, 'mobile_general_form[years][]'), ['2027', '2026', '2025']);
   assert.deepEqual(get(e, 'mobile_general_form[all_members]'), ['1']);
   assert.deepEqual(get(e, 'mobile_general_form[birthday]'), ['02/04/1990']);
@@ -42,10 +42,14 @@ test('bloc général : tout recopié, saison ajoutée, statut Membre gardé', ()
   assert.deepEqual(get(e, 'mobile_general_form[comment]'), ['note']);
   assert.deepEqual(get(e, 'mobile_general_form[created_at_user_update]'), ['10/09/2025']);
   // Un Invité reste Invité.
-  const guest = generalEntries(fiche({ user_club_traceability: { allMembers: false, yearsConfirmation: [] } }), 2027);
+  const guest = generalEntries(fiche({ user_club_traceability: { allMembers: false, yearsConfirmation: [] } }), { addSeason: 2027 });
   assert.deepEqual(get(guest, 'mobile_general_form[all_members]'), []);
+  // Statut et saison changés, le reste recopié.
+  const unpaid = generalEntries(fiche(), { removeSeason: 2026, member: false });
+  assert.deepEqual([get(unpaid, 'mobile_general_form[years][]'), get(unpaid, 'mobile_general_form[all_members]')], [['2025'], []]);
+  assert.deepEqual(get(generalEntries(fiche({ user_club_traceability: { allMembers: false } }), { member: true }), 'mobile_general_form[all_members]'), ['1']);
   // Hors vue admin : refus, sinon le statut Membre serait perdu.
-  assert.throws(() => generalEntries(fiche({ is_admin_view: false }), 2027), WriteError);
+  assert.throws(() => generalEntries(fiche({ is_admin_view: false }), { addSeason: 2027 }), WriteError);
 });
 
 test('bloc licences : toutes renvoyées, date changée ou licence ajoutée', () => {
@@ -73,7 +77,7 @@ test('licence à ajouter déjà sur la fiche (même numéro aplati) : refus expl
 test('saisons : réunion de yearsUserConfirmation et yearsConfirmation, les deux gardées au journal', () => {
   const u = fiche({ user_club_traceability: { allMembers: true, yearsUserConfirmation: ['2027'], yearsConfirmation: ['2026', 2025] } });
   assert.deepEqual(rawSeasons(u), [2027, 2026, 2025]);
-  assert.deepEqual(get(generalEntries(u, 2027), 'mobile_general_form[years][]'), ['2027', '2026', '2025']);
+  assert.deepEqual(get(generalEntries(u, { addSeason: 2027 }), 'mobile_general_form[years][]'), ['2027', '2026', '2025']);
   const s = snapshot(u);
   assert.deepEqual([s.seasons, s.yearsUserConfirmation, s.yearsConfirmation], [[2027, 2026, 2025], [2027], [2026, 2025]]);
 });
@@ -125,6 +129,13 @@ test('relecture : perte ou écriture non prise = erreur', () => {
   const ok: VpRecord = { ...before, seasons: ['2027', '2026'], licences: [{ ...before.licences[0]!, expires: '2027-12-31' }], insurance: 'Assurance Loisir 1', levels: ['Niveau 1', 'Niveau 2'] };
   assert.deepEqual(checkWrite(before, ok, { season: 2027, licence: 'A16733717', insurance: 'Assurance Loisir 1', levels: ['Niveau 2'] }, 2027), {});
   assert.match(checkWrite(before, { ...ok, member: false }, { season: 2027 }, 2027).error ?? '', /Invité/);
+  // Saison retirée et statut changé exprès : attendus, et signalés s'ils ne sont pas pris.
+  const paidBefore = { ...before, seasons: ['2027', '2026'] };
+  const removed = { removedSeason: 2027, member: false };
+  assert.deepEqual(checkWrite(paidBefore, { ...paidBefore, seasons: ['2026'], member: false }, removed, 2027), {});
+  assert.match(checkWrite(paidBefore, { ...paidBefore, member: false }, removed, 2027).error ?? '', /encore sur la fiche/);
+  assert.match(checkWrite(paidBefore, { ...paidBefore, seasons: ['2026'] }, removed, 2027).error ?? '', /Membre/);
+  assert.match(checkWrite(paidBefore, { ...paidBefore, seasons: [], member: false }, removed, 2027).error ?? '', /saison a disparu/);
   assert.match(checkWrite(before, { ...ok, licences: [] }, {}, 2027).error ?? '', /licence a disparu/);
   assert.match(checkWrite(before, { ...ok, levels: ['Niveau 2'] }, {}, 2027).error ?? '', /niveau perdu/);
   assert.match(checkWrite(before, before, { licence: 'A-16-733717' }, 2027).error ?? '', /31\/12\/2026/);

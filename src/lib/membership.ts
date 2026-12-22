@@ -311,20 +311,6 @@ export function sameLevel(a: string, b: string): boolean {
 
 /** Premier code d'un niveau (« P - Plongeur(se) Niveau 2 (P2-N2) (P2) » → « P2-N2 ») ; « (se) » n'est pas un code. */
 const firstCode = (name: string) => [...name.matchAll(/\(([^()]+)\)/g)].map((m) => m[1]!.trim()).find((c) => /[A-Z0-9]/.test(c))?.toUpperCase() ?? '';
-/** Niveaux d'une fiche en court (« P - Plongeur(se) Niveau 3 (P3-N3) » → « P3 ») ; sans code, le nom. */
-export const shortLevels = (levels: string[]): string[] => [
-  ...new Set(
-    levels.map((l) => {
-      if (/r[ée]action et intervention/i.test(l)) return 'RIFA';
-      const taught = /enseignant (\d)/i.exec(l);
-      if (taught) return `E${taught[1]}`;
-      const guided = /encadr\S*\s+(?:à\s+)?(\d+)/i.exec(l);
-      if (guided) return `PE${guided[1]}`;
-      const code = /\((?!CMAS\b)([A-Z]{1,5}\d{0,2})(?=[)\s-])/.exec(l);
-      return code ? code[1]! : l.replace(/^[A-Z]\s*-\s*/, '').trim();
-    }),
-  ),
-];
 /** Même premier code (« P4-N4 ») : moins sûr que sameLevel (deux fédérations peuvent le partager), assez pour une relecture. */
 export const sameLevelCode = (a: string, b: string) => !!firstCode(a) && firstCode(a) === firstCode(b);
 
@@ -359,9 +345,18 @@ export interface Capacity {
 }
 const isFfessmGroup = (group: string) => /f\.?f\.?e\.?s\.?s\.?m/i.test(group);
 
+/** Les niveaux VPDive possibles pour un brevet FFESSM, selon les mêmes règles que hasBrevet (table des admins, puis code, puis mots du brevet). */
+export function brevetOptions(brevet: string, map: BrevetMap, catalog: Capacity[]): Capacity[] {
+  const chosen = map[brevet];
+  if (chosen?.length) return catalog.filter((c) => chosen.some((n) => levelName(c.name) === levelName(n)));
+  const codes = brevetCodes(brevet);
+  if (codes.length) return catalog.filter((c) => vpdiveCodes(c.name).some((x) => codes.includes(x)));
+  const words = plain(brevet).split(/[^a-z0-9]+/).filter((w) => w.length > 2 && !/^(plongeur|plongee|des|les)$/.test(w));
+  return words.length ? catalog.filter((c) => words.every((w) => plain(c.name).includes(w))) : [];
+}
+
 /**
- * Le niveau VPDive à cocher pour un brevet FFESSM, selon les mêmes règles que
- * hasBrevet (table des admins, puis code, puis mots du brevet), en préférant
+ * Le niveau VPDive à cocher pour un brevet FFESSM (brevetOptions), en préférant
  * les niveaux FFESSM. Null si aucun ou plusieurs possibles : à choisir dans la
  * correspondance des brevets.
  */
@@ -380,10 +375,7 @@ export function brevetTarget(brevet: string, map: BrevetMap, catalog: Capacity[]
     }
     return null;
   }
-  const codes = brevetCodes(brevet);
-  if (codes.length) return unique(catalog.filter((c) => vpdiveCodes(c.name).some((x) => codes.includes(x))));
-  const words = plain(brevet).split(/[^a-z0-9]+/).filter((w) => w.length > 2 && !/^(plongeur|plongee|des|les)$/.test(w));
-  return words.length ? unique(catalog.filter((c) => words.every((w) => plain(c.name).includes(w)))) : null;
+  return unique(brevetOptions(brevet, map, catalog));
 }
 
 // ── Personnes de la saison (HelloAsso + FFESSM) ──────────────────
@@ -529,6 +521,21 @@ export interface VpIndexEntry {
   licence: string;
   email: string;
   birthday: string;
+  /** Saisons d'adhésion (« 2027 »…). */
+  seasons: string[];
+}
+
+/**
+ * Les comptes VPDive notés sur la saison que ni HelloAsso ni la FFESSM ne
+ * connaissent. `taken` : les comptes déjà reconnus ou proposés pour quelqu'un.
+ * shortcut: deux comptes au même nom n'ont pas de jeton dans l'index (joinTokens) et manquent ici, à revoir si VPDive met le jeton dans son export.
+ */
+export function unpaidMembers(index: VpIndexEntry[], taken: Set<string>, people: Pick<Person, 'key'>[], season: number): (Person & { uct: string; picture: string })[] {
+  const keys = new Set(people.map((p) => p.key));
+  return index
+    .filter((m) => m.seasons.includes(String(season)) && !taken.has(m.uct))
+    .map((m) => ({ key: personKey(m.name, m.birthday), name: m.name, birthDate: m.birthday, email: m.email, payerEmail: '', lastName: m.lastName ?? '', payerName: '', ha: null, ffessm: null, joinedByNameOnly: false, uct: m.uct, picture: m.picture }))
+    .filter((p) => !keys.has(p.key));
 }
 
 /**
@@ -559,9 +566,6 @@ export function contradiction(p: Pick<Person, 'birthDate'>, r: VpRecord | undefi
   if (!r || !p.birthDate || !r.birthday || r.birthday === p.birthDate) return null;
   return `né le ${frDate(r.birthday)} selon VPDive`;
 }
-
-/** E-mail propre différent sur la fiche (ni celui de l'adhérent, ni celui du payeur). */
-const otherEmail = (p: Pick<Person, 'email' | 'payerEmail'>, r: VpRecord) => !!r.email && !!p.email && !sameEmail(r.email, p.email) && !sameEmail(r.email, p.payerEmail);
 
 /** Ce qui prouve que ce membre VPDive est bien la personne (jamais s'il y a une preuve contraire). */
 export function evidence(p: Person, m: VpMember, r: VpRecord | undefined): string | null {
@@ -725,14 +729,19 @@ export function licenceView(p: Person, r: VpRecord | null, season: number): Item
   const paid = p.ha?.licence;
   const pass = p.ha?.pass;
   const helloasso: Cell = paid ? { mark: 'ok', text: licenceTier(paid.tier) } : pass ? { mark: 'na', text: 'Pass plongée' } 
-      : p.ffessm || !p.ha?.adhesion
+      : p.ffessm
         ? { mark: 'missing', text: 'non payée' }
-        : { mark: 'na', text: 'autre club' };
+        : p.ha?.adhesion
+          ? { mark: 'na', text: 'autre club' }
+          : NA;
   const row = p.ffessm;
   const ffessm: Cell = row
     ? { mark: paid ? 'ok' : 'diff', text: paid ? row.licence : `${row.licence} · prise sans paiement` }
     : paid
-      ? { mark: 'missing', text: 'non prise' }
+      ? // L'export FFESSM peut dater : une licence de la saison déjà sur la fiche prouve qu'elle est prise.
+        r && licenceHeld(r, season)
+        ? { mark: 'na', text: 'pas dans l’export' }
+        : { mark: 'missing', text: 'non prise' }
       : NA;
   if (!r) return { helloasso, ffessm, vpdive: { mark: 'na', text: 'fiche à trouver' } };
   const expected = paid || row;
@@ -826,7 +835,8 @@ export function insuranceView(p: Person, r: VpRecord | null, season: number): It
   const paid = p.ha?.insurance;
   const helloasso: Cell = paid ? { mark: 'ok', text: haInsurance(paid.tier) ?? paid.tier } : NA;
   const fed = p.ffessm && p.ffessm.insurance !== 'Aucune' ? p.ffessm.insurance : null;
-  const ffessm: Cell = fed ? { mark: 'ok', text: fed } : paid && p.ffessm ? { mark: 'diff', text: 'aucune prise' } : NA;
+  const formula = paid && haInsurance(paid.tier);
+  const ffessm: Cell = fed ? { mark: formula && vpdiveInsurance(formula) !== vpdiveInsurance(fed) ? 'diff' : 'ok', text: fed } : paid && p.ffessm ? { mark: 'diff', text: 'aucune prise' } : NA;
   if (!paid && !fed) return { helloasso, ffessm, vpdive: NA };
   if (!r) return { helloasso, ffessm, vpdive: { mark: 'na', text: 'fiche à trouver' } };
   const year = insuranceYearFor(season);
@@ -852,6 +862,18 @@ export const viewOf = (p: Person, r: VpRecord | null, season: number, brevets: R
   insurance: insuranceView(p, r, season),
 });
 
+/** Le compte de la personne dans chaque base ; VPDive : le sien, celui d'un parent, à confirmer, ou aucun. */
+export function accountView(p: Person, match: Match, family: VpMember[]): ItemView {
+  const vpdive: Cell = match.member
+    ? { mark: 'ok', text: match.member.name }
+    : match.parent
+      ? { mark: 'ok', text: `${match.parent.name}, parent de ${p.name}` }
+      : match.candidates.length || family.length
+        ? { mark: 'diff', text: 'à confirmer' }
+        : { mark: 'missing', text: 'en attente d’inscription' };
+  return { vpdive, helloasso: p.ha ? { mark: 'ok', text: p.name } : NA, ffessm: p.ffessm ? { mark: 'ok', text: p.ffessm.licence } : NA };
+}
+
 /**
  * Mineur sans fiche rattaché au compte d'un parent : rien à lire côté VPDive,
  * ce n'est pas un écart (« rattaché au compte de X » au lieu de « fiche à trouver »).
@@ -869,19 +891,22 @@ export const federationIssue = (v: PersonView) => v.licence.ffessm.mark === 'mis
 // ── Corrections rapides (étape 3) et arbitrage (étape 4) ──────────
 
 /**
- * Une correction sans risque, à pousser dans VPDive (une par une ou en lot) :
- * elle ajoute ou met à jour une valeur connue et sûre sur la fiche d'un membre
- * reconnu avec certitude, sans rien retirer.
+ * Une correction à écrire dans VPDive, sur la fiche d'un membre reconnu avec
+ * certitude. Toutes ajoutent ou mettent à jour une valeur connue, sauf
+ * « season-unpaid », qui retire : elle n'est jamais cochée d'avance.
  *   season       ajouter la saison payée sur HelloAsso (geste d'août compris)
+ *   guest        passer d'Invité à Membre (adhésion payée)
+ *   season-unpaid  retirer la saison sans adhésion HelloAsso et passer Invité
  *   licence      porter la fin de la licence FFESSM au 31/12 (VPDive relit la
  *                FFESSM si la licence est vérifiée, sinon on saisit la date)
  *   licence-add  ajouter la licence FFESSM prise par le club, absente de la fiche
  *   insurance    reporter l'assurance prise à la FFESSM
  *   brevets      ajouter les brevets FFESSM absents de la fiche
  */
-export type FixKind = 'season' | 'licence' | 'licence-add' | 'insurance' | 'brevets';
+export type FixKind = 'season' | 'guest' | 'season-unpaid' | 'licence' | 'licence-add' | 'insurance' | 'brevets';
 export interface Fix {
   kind: FixKind;
+  /** Vide : rien dans VPDive pour l'instant. */
   before: string;
   after: string;
   /** Licence à mettre à jour (kind « licence ») ; `refresh` : VPDive sait la relire à la FFESSM. */
@@ -902,15 +927,21 @@ export interface Fix {
 export const insuranceYearFor = (season: number) => season - 1;
 const insuranceSeason = (year: number) => `${year}/${year + 1}`;
 
+/** Les assurances FFESSM de la liste VPDive (voir vpdiveInsurance). */
+export const INSURANCES = ['Assurance Piscine', ...['1', '2', '3'].flatMap((n) => [`Assurance Loisir ${n}`, `Assurance Loisir ${n} TOP`])];
+/** La même correction, avec une autre assurance de la liste. */
+export const withInsurance = (f: Fix, insurance: string): Fix => ({ ...f, insurance, after: `${insurance} (${insuranceSeason(f.insuranceYear!)})` });
+
 /** Les corrections rapides d'une personne (aucune si elle n'est pas reconnue avec certitude). */
 export function quickFixes(p: Person, match: Match, r: VpRecord | null, season: number, lacking: string[] = []): Fix[] {
   if (match.status !== 'sure' || !r) return [];
   const out: Fix[] = [];
   const label = seasonLabel(season);
   if (p.ha?.adhesion && !r.seasons.includes(String(season))) {
-    const had = r.seasons.slice(0, 2).map((x) => seasonLabel(Number(x))).join(', ');
-    out.push({ kind: 'season', before: had ? `saisons ${had}` : 'aucune saison', after: `+ ${label}${p.ha.bonus ? ' (payée en août)' : ''}` });
+    out.push({ kind: 'season', before: '', after: `${label}${p.ha.bonus ? ' (payée en août)' : ''}` });
   }
+  if (p.ha?.adhesion && !r.member) out.push({ kind: 'guest', before: 'Invité', after: 'Membre' });
+  if (!p.ha?.adhesion && r.seasons.includes(String(season))) out.push({ kind: 'season-unpaid', before: `${label}, ${r.member ? 'Membre' : 'Invité'}`, after: 'saison retirée, Invité' });
   if (p.ffessm) {
     const { all: ffessmOnes, same } = ficheLicence(r, p.ffessm.licence);
     if (same && (!same.expires || same.expires < licenceEnd(season))) {
@@ -922,20 +953,20 @@ export function quickFixes(p: Person, match: Match, r: VpRecord | null, season: 
         refresh: !!(same.verified && same.id),
       });
     }
-    if (!ffessmOnes.length) out.push({ kind: 'licence-add', before: 'aucune licence FFESSM', after: `${p.ffessm.licence}, jusqu’au 31/12/${season}` });
+    if (!ffessmOnes.length) out.push({ kind: 'licence-add', before: '', after: `${p.ffessm.licence}, jusqu’au 31/12/${season}` });
   }
   // Prise à la FFESSM, sinon payée sur HelloAsso (formule lue sûrement).
   const wanted = insuranceWanted(p);
   const year = insuranceYearFor(season);
   if (wanted && replaceableInsurance(r) && (r.insurance !== wanted || r.insuranceYear !== year)) {
-    out.push({ kind: 'insurance', before: r.insurance ? `${r.insurance}${r.insuranceYear ? ` (${insuranceSeason(r.insuranceYear)})` : ''}` : 'aucune', after: `${wanted} (${insuranceSeason(year)})`, insurance: wanted, insuranceYear: year });
+    out.push({ kind: 'insurance', before: r.insurance ? `${r.insurance}${r.insuranceYear ? ` (${insuranceSeason(r.insuranceYear)})` : ''}` : '', after: `${wanted} (${insuranceSeason(year)})`, insurance: wanted, insuranceYear: year });
   }
-  if (lacking.length) out.push({ kind: 'brevets', before: r.levels.length ? `${r.levels.length} niveau${r.levels.length > 1 ? 'x' : ''}` : 'aucun niveau', after: `+ ${lacking.join(', ')}`, brevets: lacking });
+  if (lacking.length) out.push({ kind: 'brevets', before: '', after: lacking.join(', '), brevets: lacking });
   return out;
 }
 
 /** Ce qui se décide au cas par cas, à la main (dans l'appli, sur VPDive ou sur Mon Club). */
-export type CaseKind = 'identity' | 'homonym' | 'family' | 'absent' | 'guest' | 'licence-other' | 'not-taken' | 'unpaid' | 'season-unpaid' | 'insurance-missing' | 'insurance-fed';
+export type CaseKind = 'identity' | 'homonym' | 'family' | 'absent' | 'licence-other' | 'not-taken' | 'unpaid' | 'insurance-missing' | 'insurance-fed';
 export interface Case {
   kind: CaseKind;
   text: string;
@@ -948,8 +979,7 @@ export function arbitrageCases(p: Person, match: Match, r: VpRecord | null, v: P
     if (family.length) out.push({ kind: 'family', text: 'Pas de fiche à son nom. Un mineur dont un parent paie l’adhésion ? Rattacher au bon compte.' });
     else out.push({ kind: 'absent', text: 'Pas de fiche VPDive à ce nom : créer ou inviter la personne, ou la chercher sous un autre nom.' });
   }
-  // L'export FFESSM peut dater : une licence de la saison déjà sur la fiche prouve qu'elle est prise.
-  if (v.licence.ffessm.mark === 'missing' && (r ? !licenceHeld(r, season) : !match.member)) out.push({ kind: 'not-taken', text: 'Licence payée sur HelloAsso, ni dans l’export FFESSM ni sur la fiche VPDive.' });
+  if (v.licence.ffessm.mark === 'missing' && (r || !match.member)) out.push({ kind: 'not-taken', text: 'Licence payée sur HelloAsso, ni dans l’export FFESSM ni sur la fiche VPDive.' });
   if (v.licence.ffessm.mark === 'diff') out.push({ kind: 'unpaid', text: 'Licence prise à la FFESSM sans paiement HelloAsso : vérifier si elle n’a pas été prise dans un autre club.' });
   const paid = p.ha?.insurance;
   const notTaken = p.ffessm?.insurance === 'Aucune';
@@ -959,20 +989,17 @@ export function arbitrageCases(p: Person, match: Match, r: VpRecord | null, v: P
     else if (tier && vpdiveInsurance(tier) !== vpdiveInsurance(p.ffessm.insurance)) out.push({ kind: 'insurance-fed', text: `Assurance ${tier} payée sur HelloAsso, ${p.ffessm.insurance} prise à la FFESSM.` });
   }
   if (!r) return out;
-  // Nom, naissance, e-mail : VPDive fait foi, l'écart est seulement signalé (ADR 0001).
+  // Nom, naissance : VPDive fait foi, l'écart est seulement signalé (ADR 0001). Un autre e-mail n'est pas un écart.
   if (match.member) {
-    // Un e-mail différent ne compte pas à lui seul : il n'est dit qu'avec un nom ou une naissance qui diffère.
     const diffs = [
       !sameName(p.name, match.member.name) && !withinName(p.name, match.member.name) && nameScore(p.name, match.member.name) < 0.9 ? `nom « ${match.member.name} »` : '',
       p.birthDate && r.birthday && r.birthday !== p.birthDate ? `né le ${frDate(r.birthday)}` : '',
     ].filter(Boolean);
-    if (diffs.length) out.push({ kind: 'identity', text: `Dans VPDive : ${[...diffs, ...(otherEmail(p, r) ? [`e-mail ${r.email}`] : [])].join(', ')}.` });
+    if (diffs.length) out.push({ kind: 'identity', text: `Dans VPDive : ${diffs.join(', ')}.` });
   }
-  if (!r.member && p.ha?.adhesion) out.push({ kind: 'guest', text: 'Statut Invité dans VPDive : à passer en Membre.' });
   // Seulement face à une ligne FFESSM : sans elle, on ne sait pas quel numéro attendre.
   const lic = ficheLicence(r, p.ffessm?.licence);
   if (lic.other) out.push({ kind: 'licence-other', text: `La fiche VPDive porte une autre licence FFESSM (${latestLicence(lic.all)!.number}) que celle de la FFESSM (${p.ffessm!.licence}).` });
-  if (v.adhesion.vpdive.mark === 'diff' && !p.ha?.adhesion) out.push({ kind: 'season-unpaid', text: 'Saison présente dans VPDive sans adhésion HelloAsso.' });
   // Assurance payée sur HelloAsso : VPDive doit en avoir une FFESSM pour la saison. Sinon, correction rapide si
   // elle est sûre (libellé connu, fiche sans autre assurance) ; à défaut, ici.
   const year = insuranceYearFor(season);
@@ -1037,13 +1064,14 @@ export function linkFor(p: Pick<Person, 'key' | 'haKey'>, links: Record<string, 
 
 // ── Rapprochement V2 : un écran, un écart par information ──────────
 
-/** Les colonnes de l'écran : le lien avec VPDive, puis une par information. */
+/** Les informations comparées : le lien avec VPDive, l'identité, puis une par groupe de colonnes. */
 export type Field = 'link' | 'identity' | 'licence' | 'adhesion' | 'insurance' | 'brevets';
 
 /**
  * Un écart et son action : une correction (`fix`, l'appli l'écrit dans VPDive),
  * un cas (`case`, à faire à la main), ou rien (signalé seulement). `kind` est
- * sa clé d'acceptation (CaseKind, « fix-… » ou « gap-… »).
+ * sa clé d'acceptation (CaseKind, « fix-… » ou « gap-… » ; « guest » et
+ * « season-unpaid » gardent la clé qu'ils avaient quand ils se réglaient à la main).
  */
 export interface Gap {
   field: Field;
@@ -1054,14 +1082,12 @@ export interface Gap {
   sig: string;
 }
 
-const FIX_FIELD: Record<FixKind, Field> = { season: 'adhesion', licence: 'licence', 'licence-add': 'licence', insurance: 'insurance', brevets: 'brevets' };
+const FIX_FIELD: Record<FixKind, Field> = { season: 'adhesion', guest: 'adhesion', 'season-unpaid': 'adhesion', licence: 'licence', 'licence-add': 'licence', insurance: 'insurance', brevets: 'brevets' };
 const CASE_FIELD: Record<CaseKind, Field> = {
   identity: 'identity',
   homonym: 'link',
   family: 'link',
   absent: 'link',
-  guest: 'adhesion',
-  'season-unpaid': 'adhesion',
   'licence-other': 'licence',
   'not-taken': 'licence',
   unpaid: 'licence',
@@ -1072,52 +1098,8 @@ const ITEMS = ['licence', 'adhesion', 'insurance', 'brevets'] as const;
 /** Empreinte courte (le serveur garde au plus 64 caractères). */
 const hash = (s: string) => [...s].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) | 0, 7).toString(36);
 
-/** Les colonnes du tableau : ce que dit chaque base de référence, face à la fiche VPDive. */
-export type Column = 'haAdhesion' | 'haInsurance' | 'fedLicence' | 'fedInsurance' | 'fedBrevets';
-const COLUMN_FIELD: Record<Column, Field> = { haAdhesion: 'adhesion', haInsurance: 'insurance', fedLicence: 'licence', fedInsurance: 'insurance', fedBrevets: 'brevets' };
-
-/** VPDive face à une base : conforme, en écart (« aujourd'hui → attendu »), ou rien à comparer ; `text` : ce qu'on sait. */
-export interface Check {
-  mark: 'ok' | 'bad' | 'none';
-  text: string;
-}
-
-/** La fiche VPDive comparée à chaque base, colonne par colonne ; sans fiche, ce que dit la base. */
-export function checksOf(p: Pick<Person, 'ha' | 'ffessm'>, r: VpRecord | null, v: PersonView, season: number): Record<Column, Check> {
-  const none: Check = { mark: 'none', text: '' };
-  const compare = (ok: boolean, value: string, now: string, want = value): Check => (!r ? { mark: 'none', text: value } : ok ? { mark: 'ok', text: value } : { mark: 'bad', text: `${now} → ${want}` });
-  const has = !!r?.seasons.includes(String(season));
-  const insured = !!r && isFfessmInsurance(r.insurance) && r.insuranceYear === insuranceYearFor(season);
-  // Formule illisible : une assurance FFESSM de la saison suffit.
-  const insurance = (formula: string) => {
-    const label = vpdiveInsurance(formula);
-    return compare(insured && (!label || r?.insurance === label), formula, v.insurance.vpdive.text, label ?? formula);
-  };
-  const { adhesion, licence, pass, insurance: paid } = p.ha ?? {};
-  const fed = p.ffessm;
-  const card = r && ficheLicence(r, fed?.licence);
-  const fedLicence = (): Check => {
-    if (fed) return compare(!!card?.same && card.same.expires >= licenceEnd(season), fed.licence, v.licence.vpdive.text, card?.other ? fed.licence : `31/12/${season}`);
-    if (licence) return !r ? { mark: 'none', text: 'payée, pas dans l’export' } : licenceHeld(r, season) ? { mark: 'ok', text: v.licence.vpdive.text } : { mark: 'bad', text: 'payée, non prise' };
-    // Adhérent licencié ailleurs : normal, et rien à comparer.
-    return { mark: 'none', text: pass ? 'Pass plongée' : adhesion ? 'Autre club' : '' };
-  };
-  const brevets = v.brevets.vpdive;
-  return {
-    haAdhesion: adhesion ? compare(has && !!r?.member, `payée le ${frDate(adhesion.date.slice(0, 10))}`, has ? 'Invité' : 'absente', has ? 'Membre' : seasonLabel(season)) : has ? { mark: 'bad', text: 'saison non payée' } : none,
-    haInsurance: paid ? insurance(haInsurance(paid.tier) ?? paid.tier.trim()) : none,
-    fedLicence: fedLicence(),
-    fedInsurance: fed && fed.insurance !== 'Aucune' ? insurance(fed.insurance) : none,
-    // L'export FFESSM ne dit que les brevets passés au club sur sa période : à défaut, les niveaux de la fiche.
-    fedBrevets:
-      brevets.mark === 'missing' || brevets.mark === 'diff'
-        ? { mark: 'bad', text: brevets.text }
-        : { mark: brevets.mark === 'ok' ? 'ok' : 'none', text: !r ? '' : !r.levels.length ? 'aucun dans VPDive' : `${brevets.mark === 'ok' ? '' : 'VPDive : '}${shortLevels(r.levels).join(', ')}` },
-  };
-}
-
 /** Les écarts d'une personne, dans l'ordre des informations. */
-export function gapsOf(row: { match: Pick<Match, 'member' | 'candidates'>; view: PersonView; columns: Record<Column, Check>; fixes: Fix[]; cases: Case[] }): Gap[] {
+export function gapsOf(row: { match: Pick<Match, 'member' | 'candidates'>; view: PersonView; fixes: Fix[]; cases: Case[] }): Gap[] {
   const sigOf = (field: Field) =>
     field === 'link'
       ? hash([row.match.member?.id ?? '', ...row.match.candidates.map((m) => m.id)].join('|'))
@@ -1127,11 +1109,11 @@ export function gapsOf(row: { match: Pick<Match, 'member' | 'candidates'>; view:
   const out: Gap[] = [];
   for (const field of ['link', 'identity', ...ITEMS] as Field[]) {
     const own: Gap[] = [
-      ...row.fixes.filter((f) => FIX_FIELD[f.kind] === field).map((f) => ({ field, kind: `fix-${f.kind}`, fix: f, sig: sigOf(field) })),
+      ...row.fixes.filter((f) => FIX_FIELD[f.kind] === field).map((f) => ({ field, kind: f.kind === 'guest' || f.kind === 'season-unpaid' ? f.kind : `fix-${f.kind}`, fix: f, sig: sigOf(field) })),
       ...row.cases.filter((c) => CASE_FIELD[c.kind] === field).map((c) => ({ field, kind: c.kind, case: c, sig: sigOf(field) })),
     ];
     // Une case en écart sans correction ni cas (assurance DAN face à la FFESSM) : signalée quand même.
-    if (!own.length && (Object.keys(COLUMN_FIELD) as Column[]).some((c) => COLUMN_FIELD[c] === field && row.columns[c].mark === 'bad')) own.push({ field, kind: `gap-${field}`, sig: sigOf(field) });
+    if (!own.length && field !== 'link' && field !== 'identity' && ['missing', 'diff'].includes(row.view[field].vpdive.mark)) own.push({ field, kind: `gap-${field}`, sig: sigOf(field) });
     out.push(...own);
   }
   return out;
@@ -1140,13 +1122,6 @@ export function gapsOf(row: { match: Pick<Match, 'member' | 'candidates'>; view:
 /** Ce qui ne se corrige pas dans VPDive : à régler sur Mon Club ou avec la personne. */
 const ELSEWHERE = new Set<string>(['not-taken', 'unpaid', 'insurance-fed'] satisfies CaseKind[]);
 export const isElsewhere = (g: Pick<Gap, 'kind'>) => ELSEWHERE.has(g.kind);
-
-/** Les onglets d'une personne : plusieurs quand elle a des écarts de plusieurs sortes, « à jour » quand elle n'en a aucun. */
-export type GapTab = 'link' | 'fix' | 'elsewhere' | 'ignored' | 'ok';
-export function tabsOf(gaps: Gap[], ignored: (g: Gap) => boolean): GapTab[] {
-  const tabs = new Set<GapTab>(gaps.map((g) => (ignored(g) ? 'ignored' : g.field === 'link' ? 'link' : isElsewhere(g) ? 'elsewhere' : 'fix')));
-  return tabs.size ? (['link', 'fix', 'elsewhere', 'ignored'] as const).filter((t) => tabs.has(t)) : ['ok'];
-}
 
 /** L'acceptation d'un écart, si elle vaut encore (même saison, mêmes valeurs). */
 export function acceptanceOf(p: Pick<Person, 'key' | 'haKey'>, g: Pick<Gap, 'kind' | 'sig'>, season: number, checks: Record<string, CaseCheck>): { key: string; check?: CaseCheck } {

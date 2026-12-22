@@ -4,11 +4,11 @@ import { ymd } from '../../../lib/dates';
 import { appApi, type FfessmImport } from '../../../services/appApi';
 import { applyJob, type WriteJob } from '../../../services/memberWriter';
 import {
+  accountView,
+  brevetOptions,
   brevetTarget,
   acceptanceOf,
   gapsOf,
-  checksOf,
-  tabsOf,
   linkFor,
   attachedView,
   familyCandidates,
@@ -19,32 +19,34 @@ import {
   buildPeople,
   candidatesFor,
   strongCandidates,
+  unpaidMembers,
   matchPerson,
   seasonOf,
   viewOf,
   type BrevetMap,
   type CaseCheck,
   type Gap,
-  type GapTab,
   type Capacity,
   type Fix,
   type FfessmBrevet,
   type HaItem,
   type LinkChoice,
+  type Match,
   type Person,
   type VpMember,
   type VpIndexEntry,
   type VpRecord,
 } from '../../../lib/membership';
 import { message } from '../../../lib/errors';
+import { STATUS_WRITES } from '../../../lib/memberWrite';
 import { docsStatusCache, recordCache } from '../memberCache';
-import type { Row } from './shared';
+import { GROUPS, openGaps, type Row } from './shared';
 
 /** Erreurs d'affilée avant de s'arrêter ; VPDive indisponible (pare-feu, réseau) : tout de suite. */
 const MAX_FAILURES = 3;
 
 interface Options {
-  /** Pour les onglets : personnes à relier ou à corriger, et export FFESSM manquant ou vide pour la saison. */
+  /** Pour les onglets : personnes à traiter, et export FFESSM manquant ou vide pour la saison. */
   onStatus?: (status: { open: number; exportsMissing: boolean }) => void;
   /** Écriture dans VPDive en cours ou finie : on ne quitte pas l'écran sans confirmer. */
   onWriting?: (busy: boolean) => void;
@@ -76,8 +78,6 @@ export function useMembershipData({ onStatus, onWriting, forgetRef }: Options) {
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [readError, setReadError] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  /** Personnes cochées (Person.key) : leurs corrections s'écrivent en un lot. */
-  const [picked, setPicked] = useState<Set<string>>(new Set());
   /** Écarts ignorés, partagés entre admins. */
   const [checks, setChecks] = useState<Record<string, CaseCheck>>({});
   /** Référentiel des niveaux VPDive (identifiants à écrire pour les brevets) : dit aussi quelles corrections sont possibles. */
@@ -142,10 +142,10 @@ export function useMembershipData({ onStatus, onWriting, forgetRef }: Options) {
     [people, directory, index],
   );
 
-  // Fiches VPDive à lire : le membre choisi, sinon les homonymes possibles.
+  // Fiches VPDive à lire : le membre choisi, sinon les homonymes possibles ; et tous les comptes notés sur la saison.
   const wanted = useMemo(() => {
     if (!people || !directory || !links || !index) return [];
-    const ids = new Set<string>();
+    const ids = new Set(index.filter((m) => m.seasons.includes(String(season))).map((m) => m.uct));
     const known = new Set(directory.map((m) => m.id));
     for (const [i, p] of people.entries()) {
       const link = linkFor(p, links, season)?.link;
@@ -229,40 +229,45 @@ export function useMembershipData({ onStatus, onWriting, forgetRef }: Options) {
 
   const rows = useMemo<Row[]>(() => {
     if (!people || !directory || !links || !index) return [];
-    return people.map((p, i) => {
-      const { found, family: kin } = near[i]!;
-      const link = linkFor(p, links, season)?.link;
-      const match = matchPerson(p, directory, records, link, found);
+    const rowOf = (p: Person, match: Match, kin: VpMember[], cands: VpMember[]): Row => {
       const record = match.member ? (records[match.member.id] ?? null) : null;
-      const cands = link && !match.obsolete ? [] : found;
       // Mineur rattaché au compte d'un parent : pas de fiche à lire, ce n'est pas un écart.
       const base = viewOf(p, record, season, brevets, brevetMap);
       const view = match.parent ? attachedView(base, match.parent.name) : base;
       const fixes = quickFixes(p, match, record, season, lackingBrevets(p, record, brevets, brevetMap));
       const family = match.status === 'missing' && !match.why ? kin : [];
       const cases = arbitrageCases(p, match, record, view, season, family);
-      const columns = checksOf(p, record, view, season);
-      const gaps = gapsOf({ match, view, columns, fixes, cases });
-      const own = tabsOf(gaps, (g) => !!acceptanceOf(p, g, season, checks).check);
-      // « Pas dans VPDive » est une décision, pas une fiche à jour : elle se défait dans Ignorés.
-      const tabs: GapTab[] = match.status === 'missing' && match.why && !match.parent ? [...own.filter((t) => t !== 'ok' && t !== 'ignored'), 'ignored'] : own;
-      return { p, match, record, view, columns, family, gaps, tabs, pending: cands.some((m) => !records[m.id]) || (!!match.member && !record) };
+      const gaps = gapsOf({ match, view, fixes, cases });
+      const ignored = gaps.filter((g) => acceptanceOf(p, g, season, checks).check);
+      return { p, match, record, view: { ...view, link: accountView(p, match, family) }, family, gaps, ignored, parentOf: [], pending: cands.some((m) => !records[m.id]) || (!!match.member && !record) };
+    };
+    const known = people.map((p, i) => {
+      const { found, family } = near[i]!;
+      const link = linkFor(p, links, season)?.link;
+      const match = matchPerson(p, directory, records, link, found);
+      return rowOf(p, match, family, link && !match.obsolete ? [] : found);
     });
+    // Un compte proposé pour quelqu'un, ou dont la fiche n'est pas encore lue, n'est pas encore « sans paiement ».
+    const taken = new Set(known.flatMap((r, i) => [r.match.member?.id ?? '', ...r.match.candidates.map((m) => m.id), ...(r.pending && !r.match.member ? near[i]!.found.map((m) => m.id) : [])]));
+    const all = [...known, ...unpaidMembers(index, taken, people, season).map(({ uct, picture, ...p }) => rowOf(p, { status: 'sure', member: { id: uct, name: p.name, picture }, why: '', candidates: [] }, [], []))];
+    for (const r of all) r.parentOf = known.filter((k) => k.match.parent && k.match.parent.id === r.match.member?.id).map((k) => k.p.name);
+    return all.sort((a, b) => a.p.name.localeCompare(b.p.name, 'fr'));
   }, [people, directory, links, index, records, season, brevets, brevetMap, near, checks]);
 
-  // Brevets : le niveau VPDive à cocher, quand il n'y en a qu'un possible.
-  const targets = (f: Fix) => (f.brevets ?? []).map((b) => ({ brevet: b, level: catalog ? brevetTarget(b, brevetMap, catalog) : null }));
+  /** Brevets : les niveaux VPDive possibles, et celui à cocher quand il n'y en a qu'un sûr. */
+  const levelsFor = (f: Fix) => (f.brevets ?? []).map((b) => ({ brevet: b, options: catalog ? brevetOptions(b, brevetMap, catalog) : [], level: catalog ? brevetTarget(b, brevetMap, catalog) : null }));
   /** Pourquoi une correction ne peut pas s'écrire (case grisée), sinon null. */
   const blocked = (f: Fix): string | null => {
     if (f.kind === 'licence' && !f.licenceId) return 'licence sans identifiant VPDive : à faire à la main';
+    if (!STATUS_WRITES && (f.kind === 'guest' || f.kind === 'season-unpaid')) return 'à faire dans VPDive : écriture pas encore essayée depuis l’appli';
     if (f.kind !== 'brevets') return null;
     if (!catalog) return 'lecture du référentiel des niveaux…';
-    return targets(f).some((t) => t.level) ? null : 'niveau VPDive à choisir dans l’onglet Exports FFESSM';
+    return levelsFor(f).some((t) => t.options.length) ? null : 'niveau VPDive à choisir dans l’onglet Exports FFESSM';
   };
-  /** Les écarts que l'appli peut écrire dans VPDive, ni ignorés ni bloqués. */
-  const writable = (r: Row) => r.gaps.filter((g): g is Gap & { fix: Fix } => !!g.fix && !blocked(g.fix) && !acceptanceOf(r.p, g, season, checks).check);
+  /** L'appli peut l'écrire dans VPDive. */
+  const writable = (g: Gap): g is Gap & { fix: Fix } => !!g.fix && !blocked(g.fix);
 
-  const open = rows.filter((r) => r.tabs.includes('link') || r.tabs.includes('fix')).length;
+  const open = rows.filter((r) => GROUPS.some((g) => openGaps(r, g).length)).length;
   const exportsMissing = ffessm === null || brevetsImport === null || (!!ffessm && !ffessm.rows.some((r) => r.season === season));
   useEffect(() => onStatus?.({ open, exportsMissing }), [open, exportsMissing, onStatus]);
 
@@ -354,7 +359,7 @@ export function useMembershipData({ onStatus, onWriting, forgetRef }: Options) {
     haError,
     loadError,
     loadHelloasso,
-    targets,
+    levelsFor,
     blocked,
     writable,
     choose,
@@ -362,8 +367,6 @@ export function useMembershipData({ onStatus, onWriting, forgetRef }: Options) {
     saveCheck,
     stopReading,
     resumeReading,
-    picked,
-    setPicked,
     writing,
     busy,
     results,

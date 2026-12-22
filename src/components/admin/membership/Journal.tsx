@@ -10,7 +10,7 @@ import { VPDIVE_MEMBER } from './shared';
 import { MemberSheetButton } from '../../member/MemberLink';
 import { isSessionLost } from '../../../services/vpdive';
 
-const KIND_LABEL: Record<string, string> = { season: 'saison', licence: 'date de licence', 'licence-add': 'licence ajoutée', insurance: 'assurance', brevets: 'niveaux' };
+const KIND_LABEL: Record<string, string> = { season: 'saison', guest: 'statut Membre', 'season-unpaid': 'saison retirée, statut Invité', licence: 'date de licence', 'licence-add': 'licence ajoutée', insurance: 'assurance', brevets: 'niveaux' };
 
 /**
  * Journal des écritures : chaque fiche écrite depuis le

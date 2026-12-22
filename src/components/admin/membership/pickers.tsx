@@ -9,9 +9,10 @@ import type { Row } from './shared';
 /**
  * Relier une personne à son compte VPDive : les comptes proposés, un autre
  * cherché à la main, ou aucun. Un mineur sans fiche se rattache au compte d'un
- * parent (payeur HelloAsso, même nom).
+ * parent (payeur HelloAsso, même nom). `waiting` : personne ne lui ressemble, il
+ * n'y a qu'à chercher.
  */
-export function LinkPicker({ row, onChoose }: { row: Row; onChoose: (uct: string, relation?: 'parent') => void }) {
+export function LinkPicker({ row, waiting, onChoose }: { row: Row; waiting?: boolean; onChoose: (uct: string, relation?: 'parent') => void }) {
   const { p, match, family, pending } = row;
   const [searching, setSearching] = useState<'self' | 'parent' | null>(null);
   if (searching) {
@@ -28,7 +29,6 @@ export function LinkPicker({ row, onChoose }: { row: Row; onChoose: (uct: string
     <div className="flex flex-wrap items-center gap-2 text-sm">
       {match.obsolete && <p className="basis-full text-warn">{match.obsolete}</p>}
       {pending && <span className="text-muted">Lecture des fiches…</span>}
-      {!pending && !match.candidates.length && !family.length && <span className="basis-full text-muted">Aucun compte VPDive trouvé</span>}
       {match.candidates.map((m) => (
         <Candidate key={m.id} member={m} action="C’est lui" onPick={() => onChoose(m.id)} />
       ))}
@@ -38,14 +38,16 @@ export function LinkPicker({ row, onChoose }: { row: Row; onChoose: (uct: string
       <button type="button" onClick={() => setSearching('self')} className="btn btn-quiet sm:h-9 text-sm">
         <Search className="w-4 h-4" /> Chercher
       </button>
-      {family.length > 0 && (
+      {(family.length > 0 || waiting) && (
         <button type="button" onClick={() => setSearching('parent')} className="btn btn-quiet sm:h-9 text-sm">
-          <Search className="w-4 h-4" /> Autre parent
+          <Search className="w-4 h-4" /> {family.length ? 'Autre parent' : 'Parent'}
         </button>
       )}
-      <button type="button" onClick={() => onChoose('none')} className="btn btn-quiet sm:h-9 text-sm">
-        <UserX className="w-4 h-4" /> Pas dans VPDive
-      </button>
+      {!waiting && (
+        <button type="button" onClick={() => onChoose('none')} className="btn btn-quiet sm:h-9 text-sm">
+          <UserX className="w-4 h-4" /> Pas dans VPDive
+        </button>
+      )}
     </div>
   );
 }

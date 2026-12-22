@@ -14,6 +14,12 @@ import { flatLicence, isFfessmLicence, latestLicence, licenceEnd, sameLevel, sam
 
 export type Entry = [string, string];
 
+/**
+ * Changer le statut (Membre, Invité) ou retirer une saison : jamais essayé sur
+ * une vraie fiche. À passer à true après un essai sur une fiche choisie par le club.
+ */
+export const STATUS_WRITES: boolean = false;
+
 /** Refus d'écrire : la fiche n'a pas la forme attendue, rien n'est envoyé. */
 export class WriteError extends Error {}
 
@@ -148,14 +154,21 @@ export function describeSnapshot(before: unknown, levelName: (id: string) => str
   return out;
 }
 
-/** Bloc général, recopié de la fiche, avec la saison en plus. */
-export function generalEntries(u: RawMember, season: number): Entry[] {
+export interface GeneralChange {
+  addSeason?: number;
+  removeSeason?: number;
+  /** Statut voulu ; sans lui, celui de la fiche est recopié. */
+  member?: boolean;
+}
+
+/** Bloc général, recopié de la fiche, avec la saison ou le statut changé. */
+export function generalEntries(u: RawMember, change: GeneralChange): Entry[] {
   // Hors vue admin, VPDive n'attend pas all_members… et le retire quand même : on n'écrit pas.
   if (u.is_admin_view !== true) throw new WriteError('fiche lue sans la vue admin : écriture refusée (le statut Membre serait perdu)');
   const t = u.user_club_traceability ?? {};
   const c = String(u.civility ?? '').trim().toLowerCase();
   const civility = c === 'mme' ? 'mrs' : c === 'mlle' ? 'ms' : ['mr', 'mrs', 'ms'].includes(c) ? c : '';
-  const all = [...new Set([...rawSeasons(u), season])].sort((a, b) => b - a);
+  const all = [...new Set([...rawSeasons(u), ...(change.addSeason ? [change.addSeason] : [])])].filter((y) => y !== change.removeSeason).sort((a, b) => b - a);
   const out: Entry[] = [
     ['mobile_general_form[first_name]', String(u.first_name ?? '')],
     ['mobile_general_form[last_name]', String(u.last_name ?? '')],
@@ -167,7 +180,7 @@ export function generalEntries(u: RawMember, season: number): Entry[] {
     ['mobile_general_form[username]', String(u.username ?? '')],
     ['mobile_general_form[comment]', String(t.comment ?? '')],
   ];
-  if (rawIsMember(u)) out.push(['mobile_general_form[all_members]', '1']);
+  if (change.member ?? rawIsMember(u)) out.push(['mobile_general_form[all_members]', '1']);
   out.push(['mobile_general_form[created_at_user_update]', day(t.createdAtUserUpdate ?? t.dateConfirmation)]);
   for (const y of all) out.push(['mobile_general_form[years][]', String(y)]);
   out.push(['mobile_general_form[picture]', String(u.profile_picture ?? '')]);
@@ -253,6 +266,10 @@ export function capacityEntries(u: RawMember, add: string[], catalog: Set<string
 /** Ce que la fiche relue doit montrer après l'écriture. */
 export interface Expect {
   season?: number;
+  /** Saison retirée. */
+  removedSeason?: number;
+  /** Statut changé ; sans lui, celui d'avant doit rester. */
+  member?: boolean;
   /** Licence FFESSM qui doit être là, valable jusqu'à la fin de la saison. */
   licence?: string;
   insurance?: string;
@@ -267,9 +284,10 @@ export interface Expect {
  * encore visibles (validation du club en attente, peut-être).
  */
 export function checkWrite(before: VpRecord, after: VpRecord, want: Expect, season: number): { error?: string; warning?: string } {
-  if (after.member !== before.member) return { error: `statut ${after.member ? 'Membre' : 'Invité'} après l’écriture (avant : ${before.member ? 'Membre' : 'Invité'})` };
+  if (after.member !== (want.member ?? before.member)) return { error: `statut ${after.member ? 'Membre' : 'Invité'} après l’écriture (avant : ${before.member ? 'Membre' : 'Invité'})` };
   if (after.licences.length < before.licences.length) return { error: 'une licence a disparu de la fiche' };
-  if (before.seasons.some((s) => !after.seasons.includes(s))) return { error: 'une saison a disparu de la fiche' };
+  if (want.removedSeason && after.seasons.includes(String(want.removedSeason))) return { error: 'la saison est encore sur la fiche relue' };
+  if (before.seasons.some((s) => s !== String(want.removedSeason) && !after.seasons.includes(s))) return { error: 'une saison a disparu de la fiche' };
   const lostLevel = before.levels.find((l) => !after.levels.includes(l));
   if (lostLevel) return { error: `niveau perdu : ${lostLevel}` };
   if (want.season && !after.seasons.includes(String(want.season))) return { error: 'la saison n’apparaît pas sur la fiche relue' };
