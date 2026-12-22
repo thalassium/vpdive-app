@@ -24405,6 +24405,179 @@
     ]
    }
   },
+  "/api/club/stats/active": {
+   "get": {
+    "operationId": "get_api_club_stats_active",
+    "responses": {
+     "default": {
+      "description": ""
+     }
+    },
+    "summary": "Visiteurs présents à l'instant (5 dernières minutes)."
+   }
+  },
+  "/api/club/stats/daterange": {
+   "get": {
+    "description": "Sert à borner le sélecteur de période : proposer « les 12 derniers mois » à un site mesuré\ndepuis trois jours ne produit que des courbes plates.",
+    "operationId": "get_api_club_stats_daterange",
+    "responses": {
+     "default": {
+      "description": ""
+     }
+    },
+    "summary": "Première et dernière date pour lesquelles ce site a des données."
+   }
+  },
+  "/api/club/stats/export": {
+   "get": {
+    "description": "Construit ici plutôt que relayé : l'instance rend une archive ZIP de plusieurs fichiers, là où\nun club attend un seul fichier qui s'ouvre dans un tableur. Les filtres de l'écran sont\nrespectés, pour que le fichier dise la même chose que ce qui est affiché.",
+    "operationId": "get_api_club_stats_export",
+    "responses": {
+     "default": {
+      "description": ""
+     }
+    },
+    "summary": "Export des chiffres de la période au format CSV, pour un dossier de subvention ou un rapport\nd'assemblée générale."
+   }
+  },
+  "/api/club/stats/journeys": {
+   "get": {
+    "operationId": "get_api_club_stats_journeys",
+    "responses": {
+     "default": {
+      "description": ""
+     }
+    },
+    "summary": "Parcours : par quelle page on entre, où l'on va ensuite, où l'on s'arrête."
+   }
+  },
+  "/api/club/stats/metrics": {
+   "get": {
+    "operationId": "get_api_club_stats_metrics",
+    "responses": {
+     "default": {
+      "description": ""
+     }
+    },
+    "summary": "Palmarès court : pages les plus vues, provenances, pays, appareils…"
+   }
+  },
+  "/api/club/stats/performance": {
+   "get": {
+    "description": "Parle de la qualité de VPDive, pas du public du club — et un club ne peut rien y faire.",
+    "operationId": "get_api_club_stats_performance",
+    "responses": {
+     "default": {
+      "description": ""
+     }
+    },
+    "summary": "Vitesse d'affichage des pages. RÉSERVÉ À L'ÉQUIPE VPDIVE."
+   }
+  },
+  "/api/club/stats/retention": {
+   "get": {
+    "description": "Sous les volumes d'un club (quelques dizaines de visites par jour), une courbe de fidélisation\nest du bruit avec l'apparence d'une statistique : on ne l'affiche pas au club.",
+    "operationId": "get_api_club_stats_retention",
+    "responses": {
+     "default": {
+      "description": ""
+     }
+    },
+    "summary": "Visiteurs qui reviennent. RÉSERVÉ À L'ÉQUIPE VPDIVE."
+   }
+  },
+  "/api/club/stats/series": {
+   "get": {
+    "operationId": "get_api_club_stats_series",
+    "responses": {
+     "default": {
+      "description": ""
+     }
+    },
+    "summary": "Courbe des vues et des visiteurs, par heure, jour ou mois."
+   }
+  },
+  "/api/club/stats/state": {
+   "get": {
+    "description": "Accessible SANS abonnement : c'est l'écran qui porte l'interrupteur. Il renvoie aussi de quoi\ncomposer l'écran (abonné ou non, site mesuré ou non, équipe VPDive ou non) pour que la V5\nn'ait pas à deviner.",
+    "operationId": "get_api_club_stats_state",
+    "responses": {
+     "default": {
+      "description": ""
+     }
+    },
+    "summary": "État de la mesure pour ce club et journal des bascules."
+   }
+  },
+  "/api/club/stats/summary": {
+   "get": {
+    "operationId": "get_api_club_stats_summary",
+    "responses": {
+     "default": {
+      "description": ""
+     }
+    },
+    "summary": "Totaux de la période, avec la comparaison à la période précédente rendue par l'instance."
+   }
+  },
+  "/api/club/stats/table": {
+   "get": {
+    "description": "C'est ce qui remplace le top 8 : un club qui a soixante pages a le droit de savoir ce que\nvalent les cinquante-deux autres.",
+    "operationId": "get_api_club_stats_table",
+    "responses": {
+     "default": {
+      "description": ""
+     }
+    },
+    "summary": "Tableau paginé et cherchable : la même donnée que `metrics`, mais complète."
+   }
+  },
+  "/api/club/stats/toggle": {
+   "post": {
+    "description": "Accessible SANS abonnement, mais sous le droit `club_edit` : un membre en lecture seule ne doit\npas pouvoir couper la mesure du club. Chaque bascule est journalisée avec son auteur figé.\nUne demande sans changement ne crée pas de ligne : le journal doit rester lisible.",
+    "operationId": "post_api_club_stats_toggle",
+    "responses": {
+     "default": {
+      "description": ""
+     }
+    },
+    "summary": "Arrêt ou reprise de la mesure, à la main du club."
+   }
+  },
+  "/api/club/stats/utm": {
+   "get": {
+    "operationId": "get_api_club_stats_utm",
+    "responses": {
+     "default": {
+      "description": ""
+     }
+    },
+    "summary": "Liens partagés : ce qu'a ramené une publication Facebook ou une infolettre."
+   }
+  },
+  "/api/club/stats/values": {
+   "get": {
+    "description": "Sans cela, le club devrait deviner comment s'écrit un pays ou un navigateur dans les données.",
+    "operationId": "get_api_club_stats_values",
+    "responses": {
+     "default": {
+      "description": ""
+     }
+    },
+    "summary": "Valeurs réellement présentes pour un champ : ce qui garnit les menus de filtres."
+   }
+  },
+  "/api/club/stats/weekly": {
+   "get": {
+    "operationId": "get_api_club_stats_weekly",
+    "responses": {
+     "default": {
+      "description": ""
+     }
+    },
+    "summary": "Jours et heures de visite : de quoi savoir quand publier une actualité."
+   }
+  },
   "/api/club/status": {
    "get": {
     "operationId": "get_api_club_status_current",
