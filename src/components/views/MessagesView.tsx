@@ -5,6 +5,7 @@ import { CountBadge } from '../CountBadge';
 import { EmptyCard, Failure } from '../Feedback';
 import { Page, PageHeader } from '../Page';
 import { Fab } from '../Fab';
+import { Gabian } from '../Gabian';
 import { messaging, vpdiveChat, type ChatMember, type ChatMessage, type ChatSummary, type ChatThread } from '../../services/messaging';
 import { communityApi, type GroupSummary, type Person } from '../../services/communityApi';
 import { vpdive, isSessionLost, type MemberMatch } from '../../services/vpdive';
@@ -102,30 +103,20 @@ const firstName = (name: string) => name.trim().split(/\s+/)[0] || name;
 /** L'autre personne d'une conversation à deux. */
 const otherMember = (c: Pick<ChatSummary, 'members'>, me: Me): ChatMember | undefined => c.members.find((m) => m.uct !== me.uct) ?? c.members[0];
 
-/** Tuiles des groupes : gorgone rouge, corail, gorgone jaune, codium, posidonie, flabelline. Initiale blanche lisible dessus (≥ 4,5:1). */
-const GROUP_COLORS = ['#a8326b', '#c2491d', '#96690a', '#5f7d14', '#1f8552', '#7648b8'];
-/** Tirée de l'identifiant : la même couleur pour tous les membres, sur tous les appareils. */
-const groupColor = (id: string) => GROUP_COLORS[[...id].reduce((n, ch) => n + ch.charCodeAt(0), 0) % GROUP_COLORS.length];
-
-function ChatAvatar({ chat, me, size }: { chat: ChatSummary; me: Me; size: 'sm' | 'lg' }) {
+function ChatAvatar({ chat, me, size }: { chat: ChatSummary; me: Me; size: 'md' | 'lg' }) {
   if (chat.kind === 'group') {
-    const box = `${size === 'lg' ? 'w-9 h-9 rounded-xl' : 'w-7 h-7 rounded-lg text-sm'} shrink-0 inline-flex items-center justify-center`;
-    // Groupe Gabian : son initiale sur sa couleur, pour le reconnaître sans lire ; section VPDive : les personnes.
-    if (isGabianGroup(chat.id)) {
-      return (
-        <span aria-hidden className={`${box} text-white font-semibold`} style={{ backgroundColor: groupColor(chat.id) }}>
-          {[...chat.title.trim()][0]?.toUpperCase() ?? '#'}
-        </span>
-      );
-    }
+    // Un groupe : une tuile carrée, les personnes sont rondes. Groupe Gabian : son initiale ; section VPDive : les personnes.
     return (
-      <span aria-hidden className={`${box} bg-tint text-brand`}>
-        <Users className={size === 'lg' ? 'w-5 h-5' : 'w-4 h-4'} />
+      <span
+        aria-hidden
+        className={`${size === 'lg' ? 'w-11 h-11 rounded-xl' : 'w-9 h-9 rounded-[10px] text-sm'} shrink-0 inline-flex items-center justify-center bg-tint border border-line text-brand font-semibold`}
+      >
+        {isGabianGroup(chat.id) ? ([...chat.title.trim()][0]?.toUpperCase() ?? '#') : <Users className="w-5 h-5" />}
       </span>
     );
   }
   const other = otherMember(chat, me);
-  return <Avatar name={other?.name || chat.title} picture={other?.picture} size={size === 'lg' ? 'md' : 'sm'} />;
+  return <Avatar name={other?.name || chat.title} picture={other?.picture} size={size} />;
 }
 
 // ── Vue ─────────────────────────────────────────────────────────
@@ -375,7 +366,8 @@ export function MessagesView({
     const el = textareaRef.current;
     if (!el) return;
     el.style.height = 'auto';
-    el.style.height = `${el.scrollHeight}px`;
+    // Le champ a un bord : sa hauteur le compte (border-box), scrollHeight non.
+    el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`;
     el.style.overflowY = el.scrollHeight > el.clientHeight ? 'auto' : 'hidden';
   }, [draft, thread]);
 
@@ -509,22 +501,23 @@ export function MessagesView({
           }
         />
       ) : (
-        // Ordinateur : un seul cadre, la barre latérale à gauche, la conversation à droite ; chacune défile de son côté.
-        <div className="md:flex md:items-stretch md:h-[calc(100dvh-12.5rem)] md:min-h-96 md:rounded-2xl md:border md:border-line md:bg-surface md:shadow-card md:overflow-hidden">
+        // Une seule feuille de papier clair. Ordinateur : la liste à gauche, la conversation à droite, chacune défile de son côté.
+        // Téléphone : pas d'overflow-hidden (il casserait les barres collantes), les bords ronds sont repris par l'en-tête et la saisie.
+        <div className="paper rounded-2xl shadow-card md:flex md:items-stretch md:h-[calc(100dvh-12.5rem)] md:min-h-96 md:overflow-hidden">
           {/* Barre latérale : groupes puis conversations, ou le choix des personnes d'une nouvelle conversation */}
           <div
-            className={`md:w-80 md:shrink-0 md:border-r border-line md:overflow-y-auto md:overscroll-contain md:p-2 ${composing ? 'md:bg-raised/50' : 'paper p-2 rounded-2xl md:rounded-none'} ${open && !composing ? 'hidden md:block' : ''}`}
+            className={`md:w-80 md:shrink-0 md:border-r md:border-line md:bg-raised md:overflow-y-auto md:overscroll-contain ${open && !composing ? 'hidden md:block' : ''}`}
           >
             {composing === 'group' ? (
-              <section aria-label="Nouveau groupe" className="md:p-2">
+              <section aria-label="Nouveau groupe" className="p-4">
                 <NewGroup me={me} onCancel={cancelComposing} onCreated={onGroupCreated} />
               </section>
             ) : composing ? (
-              <section aria-label="Nouvelle conversation" className="md:p-2">
+              <section aria-label="Nouvelle conversation" className="p-4">
                 <NewChat me={me} onCancel={cancelComposing} onCreated={onCreated} />
               </section>
             ) : (
-              <>
+              <div className="p-2">
                 {notice && (
                   <p role={notice.kind === 'failed' ? 'alert' : 'status'} className={`mb-3 px-2 text-sm ${notice.kind === 'failed' ? 'text-danger' : 'text-ok'}`}>
                     {notice.kind === 'failed'
@@ -557,21 +550,27 @@ export function MessagesView({
                     inbox.chats.map(row)
                   )}
                 </InboxSection>
-              </>
+              </div>
             )}
           </div>
 
           {/* Conversation ouverte */}
           <section aria-label="Conversation" className={`flex-1 min-w-0 md:min-h-0 ${open && !composing ? '' : 'hidden md:block'}`}>
-            {!open || !current ? null : (
+            {!open || !current ? (
+              // Rien d'ouvert (ordinateur) : le gabian attend.
+              <div className="h-full flex items-center justify-center">
+                <Gabian className="w-28" />
+              </div>
+            ) : (
               <div className="flex flex-col min-h-[calc(100dvh-4.625rem-var(--tab-bar)-env(safe-area-inset-bottom))] sm:min-h-[calc(100dvh-9rem)] md:min-h-0 md:h-full">
-                <div className="flex items-center gap-2.5 pb-3 md:py-3 md:px-5 border-b border-line">
-                  <button type="button" onClick={backToList} className="icon-btn md:hidden -ml-2" aria-label="Retour aux conversations">
+                {/* Téléphone : l'en-tête reste sous celui de l'appli (h-14, sm:h-16) quand le fil défile. */}
+                <div className="sticky top-14 sm:top-16 md:static z-25 flex items-center gap-2.5 px-2 py-2 md:px-5 md:py-3 bg-surface border-b border-line rounded-t-2xl md:rounded-none">
+                  <button type="button" onClick={backToList} className="icon-btn md:hidden" aria-label="Retour aux conversations">
                     <ArrowLeft className="w-5 h-5" />
                   </button>
-                  <ChatAvatar chat={current} me={me} size="sm" />
+                  <ChatAvatar chat={current} me={me} size="md" />
                   <span className="min-w-0 flex-1">
-                    <h2 className="font-semibold text-ink truncate">{title}</h2>
+                    <h2 className="font-semibold text-ink leading-tight truncate">{title}</h2>
                     {current.kind === 'group' && (
                       <p className="text-sm text-muted truncate">{/* Groupe Gabian : ses membres, pas les anciens auteurs que le fil nomme aussi. */}
                         {(openGroup ?? (gabian ? open : current)).members.map((m) => (m.uct === me.uct ? 'vous' : firstName(m.name))).join(', ')}</p>
@@ -607,7 +606,7 @@ export function MessagesView({
                 )}
 
                 {chat.error !== null && (
-                  <div className="mt-3 md:mx-5 flex flex-wrap items-center gap-3">
+                  <div className="mt-3 mx-3 md:mx-5 flex flex-wrap items-center gap-3">
                     <p role="alert" className="text-sm text-danger flex-1 min-w-0">
                       {message(chat.error, 'La conversation n’a pas pu être chargée.')}
                     </p>
@@ -617,45 +616,48 @@ export function MessagesView({
                   </div>
                 )}
 
-                <div ref={scrollRef} className="paper text-[0.85rem] flex-1 py-4 px-3 rounded-2xl md:rounded-none space-y-4 md:min-h-0 md:overflow-y-auto md:overscroll-contain md:px-5">
+                {/* Le fil se pose en bas, contre la saisie (mt-auto : un fil plus long que l'écran défile quand même jusqu'en haut). */}
+                <div ref={scrollRef} className="flex-1 flex flex-col py-4 px-3 md:px-5 text-[0.9375rem] md:min-h-0 md:overflow-y-auto md:overscroll-contain">
                   {!thread ? (
-                    chat.loading && <p className="text-sm text-muted">Chargement de la conversation…</p>
+                    chat.loading && <p className="m-auto text-sm text-muted">Chargement de la conversation…</p>
                   ) : shown.length === 0 ? (
-                    <p className="text-sm text-muted">Aucun message pour l’instant.</p>
+                    <p className="m-auto text-sm text-muted">Aucun message pour l’instant.</p>
                   ) : (
-                    byDay(shown).map((g, gi) => (
-                      <div key={`${g.key}-${gi}`}>
-                        {g.date && (
-                          <div className="flex items-center gap-3 mb-1">
-                            <span aria-hidden className="h-px flex-1 bg-line" />
-                            <p className="label">{dayLabel(g.date)}</p>
-                            <span aria-hidden className="h-px flex-1 bg-line" />
-                          </div>
-                        )}
-                        {g.messages.map((m, i) => {
-                          const prev = g.messages[i - 1];
-                          const head = !prev || prev.from !== m.from || Date.parse(m.at) - Date.parse(prev.at) > SAME_RUN_MS;
-                          return (
-                            <MessageRow
-                              key={m.id}
-                              message={m}
-                              author={head ? author(m.from) : null}
-                              onRetry={() => void session.retry(m.id)}
-                              actions={writesOn(m)}
-                              onLongPress={m.status ? undefined : () => setPressed(m)}
-                              editing={editing?.id === m.id}
-                            />
-                          );
-                        })}
-                      </div>
-                    ))
+                    <div className="mt-auto space-y-4">
+                      {byDay(shown).map((g, gi) => (
+                        <div key={`${g.key}-${gi}`}>
+                          {g.date && (
+                            <div className="flex items-center gap-3 mb-1">
+                              <span aria-hidden className="h-px flex-1 bg-line" />
+                              <p className="label">{dayLabel(g.date)}</p>
+                              <span aria-hidden className="h-px flex-1 bg-line" />
+                            </div>
+                          )}
+                          {g.messages.map((m, i) => {
+                            const prev = g.messages[i - 1];
+                            const head = !prev || prev.from !== m.from || Date.parse(m.at) - Date.parse(prev.at) > SAME_RUN_MS;
+                            return (
+                              <MessageRow
+                                key={m.id}
+                                message={m}
+                                author={head ? author(m.from) : null}
+                                onRetry={() => void session.retry(m.id)}
+                                actions={writesOn(m)}
+                                onLongPress={m.status ? undefined : () => setPressed(m)}
+                                editing={editing?.id === m.id}
+                              />
+                            );
+                          })}
+                        </div>
+                      ))}
+                    </div>
                   )}
                   <div ref={endRef} className="scroll-mb-40 sm:scroll-mb-24" />
                 </div>
 
-                {thread && !thread.canRespond && <p className="py-3 md:px-5 text-sm text-muted border-t border-line">Conversation fermée sur VPDive.</p>}
+                {thread && !thread.canRespond && <p className="py-3 px-3 md:px-5 text-sm text-muted border-t border-line">Conversation fermée sur VPDive.</p>}
                 {thread && thread.canRespond && (
-                  <form onSubmit={(e) => void send(e)} className="sticky bottom-[calc(var(--tab-bar)_+_env(safe-area-inset-bottom))] sm:bottom-0 md:static z-10 bg-sheet -mx-4 px-4 sm:mx-0 sm:px-0 md:px-5 py-3">
+                  <form onSubmit={(e) => void send(e)} className="sticky bottom-[calc(var(--tab-bar)_+_env(safe-area-inset-bottom))] sm:bottom-0 md:static z-10 bg-surface border-t border-line rounded-b-2xl md:rounded-none px-3 md:px-5 py-3">
                     {editing && (
                       <p className="flex items-center gap-2 pb-1.5 pl-1 text-sm text-muted">
                         <Pencil aria-hidden className="w-4 h-4 text-brand" />
@@ -665,7 +667,7 @@ export function MessagesView({
                         </button>
                       </p>
                     )}
-                    <div className="paper flex items-end gap-1.5 rounded-xl border border-field-border bg-field pl-3 pr-1.5 py-1.5 focus-within:border-brand focus-within:ring-2 focus-within:ring-focus">
+                    <div className="flex items-end gap-2">
                       <label htmlFor="message-draft" className="sr-only">
                         {editing ? 'Votre message, à corriger' : 'Votre message'}
                       </label>
@@ -679,13 +681,13 @@ export function MessagesView({
                         placeholder={`Message à ${current.kind === 'group' ? title : firstName(title)}`}
                         enterKeyHint="enter"
                         maxLength={gabian ? 2000 : undefined}
-                        className="flex-1 min-w-0 bg-transparent text-ink placeholder:text-muted focus:outline-none min-h-10 max-h-32 py-2 resize-none leading-relaxed"
+                        className="field flex-1 min-w-0 h-auto min-h-11 sm:min-h-10 max-h-32 py-2 resize-none leading-relaxed"
                       />
                       <button
                         type="submit"
                         disabled={!draft.trim() || chat.locked}
                         aria-label={editing ? 'Enregistrer la modification' : 'Envoyer'}
-                        className="w-10 h-10 shrink-0 rounded-lg inline-flex items-center justify-center bg-fill text-on-fill hover:bg-fill-hover disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                        className="w-11 h-11 sm:w-10 sm:h-10 shrink-0 rounded-full inline-flex items-center justify-center bg-fill text-on-fill hover:bg-fill-hover disabled:bg-raised disabled:text-muted disabled:cursor-not-allowed transition-colors"
                       >
                         {editing ? <Check className="w-5 h-5" /> : <SendHorizontal className="w-5 h-5" />}
                       </button>
@@ -747,29 +749,28 @@ function InboxRow({ chat: c, me, active, muted, onOpen }: { chat: ChatSummary; m
   const last = c.last;
   const authorName = last && c.kind === 'group' ? firstName(c.members.find((m) => m.uct === last.from)?.name ?? '') : '';
   const who = !last ? '' : last.from === me.uct ? 'Vous : ' : authorName ? `${authorName} : ` : '';
-  const soft = active ? 'text-on-fill/80' : 'text-muted';
   return (
     <li>
       <button
         type="button"
         onClick={onOpen}
         aria-current={active ? 'true' : undefined}
-        className={`w-full flex items-center gap-3 px-2 py-2 rounded-xl text-left transition-colors ${active ? 'bg-fill text-on-fill' : 'text-ink hover:bg-raised'}`}
+        className={`w-full flex items-center gap-3 px-2 py-2 rounded-xl text-left text-ink transition-colors ${active ? 'bg-surface shadow-card' : 'hover:bg-tint'}`}
       >
         <ChatAvatar chat={c} me={me} size="lg" />
         <span className="flex-1 min-w-0">
           <span className="flex items-baseline gap-2">
             <span className={`flex-1 min-w-0 truncate ${c.unread ? 'font-bold' : 'font-medium'}`}>{c.title}</span>
-            {muted && <BellOff className={`shrink-0 w-3.5 h-3.5 self-center ${soft}`} aria-label="en sourdine" role="img" />}
-            <span className={`shrink-0 text-xs tabular-nums ${soft}`}>{listDate(last?.at ?? c.updatedAt)}</span>
+            {muted && <BellOff className="shrink-0 w-3.5 h-3.5 self-center text-muted" aria-label="en sourdine" role="img" />}
+            <span className="shrink-0 text-xs tabular-nums text-muted">{listDate(last?.at ?? c.updatedAt)}</span>
           </span>
           <span className="flex items-center gap-2">
-            <span className={`flex-1 min-w-0 block text-sm truncate ${c.unread && !active ? 'text-ink font-medium' : soft}`}>{last ? `${who}${last.text}` : 'Aucun message'}</span>
+            <span className={`flex-1 min-w-0 block text-sm truncate ${c.unread ? 'text-ink font-medium' : 'text-muted'}`}>{last ? `${who}${last.text}` : 'Aucun message'}</span>
             {c.unread &&
               (c.unreadCount ? (
-                <CountBadge count={c.unreadCount} max={99} size="sm" tone={active ? 'surface' : 'fill'} label={`${c.unreadCount} non lu${c.unreadCount > 1 ? 's' : ''}`} />
+                <CountBadge count={c.unreadCount} max={99} size="sm" tone="fill" label={`${c.unreadCount} non lu${c.unreadCount > 1 ? 's' : ''}`} />
               ) : (
-                <span className={`alpha shrink-0 w-3 h-2.5 ${active ? 'bg-on-fill' : 'bg-brand'}`} aria-label="non lu" role="img" />
+                <span className="alpha shrink-0 w-3 h-2.5 bg-brand" aria-label="non lu" role="img" />
               ))}
           </span>
         </span>
@@ -820,7 +821,7 @@ function MessageRow({
             <span className="text-xs text-muted tabular-nums shrink-0">{m.status === 'sending' ? 'Envoi…' : d ? hhmm(d) : ''}</span>
           </p>
         )}
-        <p className={`whitespace-pre-wrap break-words text-ink leading-relaxed ${m.status ? 'opacity-60' : ''}`}>
+        <p className={`max-w-[72ch] whitespace-pre-wrap break-words text-ink leading-relaxed ${m.status ? 'opacity-60' : ''}`}>
           {m.text}
           {m.edited && <span className="text-xs text-muted"> (modifié)</span>}
         </p>
@@ -995,7 +996,7 @@ function NewChat({
       </div>
 
       {selected.length > 0 && (
-        <div className="sticky bottom-[calc(var(--tab-bar)_+_env(safe-area-inset-bottom))] sm:bottom-0 z-10 bg-sheet border-t border-line -mx-4 px-4 sm:mx-0 sm:px-0 py-3 mt-4 space-y-3">
+        <div className="sticky bottom-[calc(var(--tab-bar)_+_env(safe-area-inset-bottom))] sm:bottom-0 z-10 bg-surface md:bg-raised border-t border-line rounded-b-2xl md:rounded-none -mx-4 -mb-4 px-4 py-3 mt-4 space-y-3">
           {createError && (
             <div className="flex flex-wrap items-center gap-3">
               <p className="text-sm text-danger flex-1 min-w-0">{createError}</p>
@@ -1070,7 +1071,7 @@ function NewGroup({ me, onCancel, onCreated }: { me: Me; onCancel: () => void; o
       )}
       <MemberSearch excludedLabel="déjà dans le groupe" exclude={[me.uct, ...members.map((m) => m.uct)]} onPick={(m) => setMembers((list) => [...list, { uct: m.id, name: m.name }])} />
 
-      <div className="sticky bottom-[calc(var(--tab-bar)_+_env(safe-area-inset-bottom))] sm:bottom-0 z-10 bg-sheet border-t border-line -mx-4 px-4 sm:mx-0 sm:px-0 py-3 mt-4 space-y-3">
+      <div className="sticky bottom-[calc(var(--tab-bar)_+_env(safe-area-inset-bottom))] sm:bottom-0 z-10 bg-surface md:bg-raised border-t border-line rounded-b-2xl md:rounded-none -mx-4 -mb-4 px-4 py-3 mt-4 space-y-3">
         {error && (
           <p role="alert" className="text-sm text-danger">
             {error}
@@ -1129,10 +1130,10 @@ function GroupMembers({
   };
 
   return (
-    <div className="py-3 md:px-5 border-b border-line space-y-3">
+    <div className="py-3 px-3 md:px-5 border-b border-line bg-raised space-y-3">
       <ul className="flex flex-wrap gap-2">
         {group.members.map((p) => (
-          <li key={p.uct} className="inline-flex items-center gap-2 rounded-full bg-raised pl-1 pr-3 py-1 text-sm text-ink">
+          <li key={p.uct} className="inline-flex items-center gap-2 rounded-full bg-surface border border-line pl-1 pr-3 py-1 text-sm text-ink">
             <Avatar name={p.name} size="sm" />
             {p.uct === me.uct ? 'Vous' : p.name}
           </li>
