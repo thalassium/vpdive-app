@@ -92,6 +92,7 @@ function Scene({ data, view, route, tracing, onAddPoint, followLeg, resetKey, on
   const surface = useMemo(() => surfaceMaterial(), []);
   const snow = useMemo(() => marineSnow(), []);
   const fans = useMemo(() => gorgons(terrain), [terrain]);
+  const yellowFans = useMemo(() => gorgons(terrain, 'yellow'), [terrain]);
   const rocks = useMemo(() => boulders(terrain), [terrain]);
   const depthTags = useMemo(() => contourLabels(terrain), [terrain]);
   useEffect(() => () => disposeLabels(depthTags), [depthTags]);
@@ -113,6 +114,7 @@ function Scene({ data, view, route, tracing, onAddPoint, followLeg, resetKey, on
     [seabed, dome, surface, snow],
   );
   useEffect(() => () => disposeMesh(fans), [fans]);
+  useEffect(() => () => disposeMesh(yellowFans), [yellowFans]);
 
   const { scene, gl } = useThree();
   const domeRef = useRef<Object3D | null>(null);
@@ -208,6 +210,7 @@ function Scene({ data, view, route, tracing, onAddPoint, followLeg, resetKey, on
           </mesh>
           <points ref={snowRef} geometry={snow.geometry} material={snow.material} frustumCulled={false} renderOrder={3} />
           {fans && <primitive object={fans} />}
+          {yellowFans && <primitive object={yellowFans} />}
           {rocks && <primitive object={rocks} />}
           <primitive object={depthTags} />
           {meadow.map((m, i) => (

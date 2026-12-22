@@ -458,8 +458,20 @@ export function marineSnow(count = 1400) {
   return { geometry: g, material: m };
 }
 
-/** Un éventail de gorgone rouge (Paramuricea), dessiné une fois : branches rouges, pointes jaunes. */
-function gorgonTexture() {
+/**
+ * Les deux gorgones des tombants de Marseille. Rouge (Paramuricea clavata) : grands éventails.
+ * Jaune (Eunicella cavolini) : petits buissons, relevés entre 23 et 43 m sur les stations de suivi du
+ * coralligène du Frioul à Riou (réseau RECOR, consulté en 12/2026). Tailles de maquette, plus grandes
+ * que nature pour rester lisibles (jaunes relevées : 20 à 35 cm).
+ * depth : bande sur les parois ; mapped : bande sur le coralligène de la carte des fonds.
+ */
+const GORGONS = {
+  red: { base: '#9c1c22', mid: '#c8302c', tip: '#e8b23a', seed: 11, depth: [-22, -45], mapped: [-12, -60], size: [0.8, 1.6] },
+  yellow: { base: '#b08a12', mid: '#f2cf2e', tip: '#fff3a6', seed: 23, depth: [-23, -43], mapped: [-23, -43], size: [0.4, 0.7] },
+} as const;
+
+/** Un éventail de gorgone, dessiné une fois par espèce : branches sombres au pied, pointes claires. */
+function gorgonTexture({ base, mid, tip }: { base: string; mid: string; tip: string }) {
   const c = document.createElement('canvas');
   c.width = c.height = 256;
   const ctx = c.getContext('2d')!;
@@ -470,8 +482,8 @@ function gorgonTexture() {
     const x2 = x + Math.cos(a) * len;
     const y2 = y - Math.sin(a) * len;
     const g = ctx.createLinearGradient(x, y, x2, y2);
-    g.addColorStop(0, '#9c1c22');
-    g.addColorStop(1, depth > 4 ? '#e8b23a' : '#c8302c');
+    g.addColorStop(0, base);
+    g.addColorStop(1, depth > 4 ? tip : mid);
     ctx.strokeStyle = g;
     ctx.lineWidth = w;
     ctx.beginPath();
@@ -489,25 +501,26 @@ function gorgonTexture() {
 }
 
 /**
- * Les gorgones : sur les tombants (pente > 40°) entre 22 et 45 m, un éventail tous les 2 m environ,
- * planté perpendiculairement à la paroi (tombants redressés compris) ; et sur le coralligène de la
- * carte des fonds, même là où le relief approché est trop lisse pour montrer la paroi. Pas sur le sable ni l'herbier cartographiés.
- * Un seul maillage pour toutes (instances).
+ * Les gorgones d'une espèce : sur les tombants (pente > 40°) dans sa bande de profondeur, un éventail
+ * tous les 2 m environ, planté perpendiculairement à la paroi (tombants redressés compris) ; et sur le
+ * coralligène de la carte des fonds, même là où le relief approché est trop lisse pour montrer la paroi.
+ * Pas sur le sable ni l'herbier cartographiés. Un seul maillage par espèce (instances).
  */
-export function gorgons(t: Terrain, maxCount = 3500): InstancedMesh | null {
+export function gorgons(t: Terrain, species: keyof typeof GORGONS = 'red', maxCount = 3500): InstancedMesh | null {
+  const kindOf = GORGONS[species];
   const half = ((t.size - 1) * t.spacing) / 2;
   const spots: { p: Vector3; out: Vector3; size: number }[] = [];
-  let s = 11;
+  let s: number = kindOf.seed;
   const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
   for (let row = 2; row < t.size - 2; row += 2) {
     for (let col = 2; col < t.size - 2; col += 2) {
       const k = row * t.size + col;
       const h = t.heights[k]!;
       const kind = t.habitat?.[k] ?? HABITAT.none;
-      const mapped = kind === HABITAT.coralligenous && h < -12 && h > -60;
+      const mapped = kind === HABITAT.coralligenous && h < kindOf.mapped[0] && h > kindOf.mapped[1];
       if (Number.isNaN(h) || kind === HABITAT.sediment || kind === HABITAT.posidonia) continue;
       // Le relief approché compte aussi : il porte les tombants redressés (pente forte exigée plus bas).
-      if (!mapped && (h > -22 || h < -45)) continue;
+      if (!mapped && (h > kindOf.depth[0] || h < kindOf.depth[1])) continue;
       const e = t.heights[row * t.size + col + 1]!;
       const w = t.heights[row * t.size + col - 1]!;
       const so = t.heights[(row + 1) * t.size + col]!;
@@ -524,14 +537,14 @@ export function gorgons(t: Terrain, maxCount = 3500): InstancedMesh | null {
       const z = row * t.spacing - half + (rnd() - 0.5) * 1.5;
       const y = heightAt(t, { x, y: -z });
       if (y === null) continue;
-      spots.push({ p: new Vector3(x, y - 0.15, z).addScaledVector(out, 0.25), out, size: 0.8 + rnd() * 0.8 });
+      spots.push({ p: new Vector3(x, y - 0.15, z).addScaledVector(out, 0.25), out, size: kindOf.size[0] + rnd() * (kindOf.size[1] - kindOf.size[0]) });
     }
   }
   if (!spots.length) return null;
   const pick = spots.length > maxCount ? spots.filter((_, i) => i % Math.ceil(spots.length / maxCount) === 0) : spots;
   const geo = new PlaneGeometry(1, 1);
   geo.translate(0, 0.5, 0);
-  const mat = new MeshBasicMaterial({ map: gorgonTexture(), alphaTest: 0.45, side: DoubleSide, fog: true });
+  const mat = new MeshBasicMaterial({ map: gorgonTexture(kindOf), alphaTest: 0.45, side: DoubleSide, fog: true });
   const mesh = new InstancedMesh(geo, mat, pick.length);
   const m = new Matrix4();
   const q = new Quaternion();
@@ -545,7 +558,7 @@ export function gorgons(t: Terrain, maxCount = 3500): InstancedMesh | null {
     q.multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), 0.35));
     m.compose(p, q, new Vector3(size, size, size));
     mesh.setMatrixAt(i, m);
-    // Le rouge se ternit un peu avec la profondeur, sans disparaître : la maquette reste lisible.
+    // La couleur se ternit un peu avec la profondeur, sans disparaître : la maquette reste lisible.
     const k = Math.exp(p.y * 0.012);
     mesh.setColorAt(i, color.setRGB(0.45 + 0.55 * k, 0.55 + 0.45 * k, 0.65 + 0.35 * k));
   });
