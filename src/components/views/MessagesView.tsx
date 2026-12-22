@@ -513,7 +513,7 @@ export function MessagesView({
         <div className="md:flex md:items-stretch md:h-[calc(100dvh-12.5rem)] md:min-h-96 md:rounded-2xl md:border md:border-line md:bg-surface md:shadow-card md:overflow-hidden">
           {/* Barre latérale : groupes puis conversations, ou le choix des personnes d'une nouvelle conversation */}
           <div
-            className={`md:w-80 md:shrink-0 md:border-r border-line md:bg-raised/50 md:overflow-y-auto md:overscroll-contain md:p-2 ${open && !composing ? 'hidden md:block' : ''}`}
+            className={`md:w-80 md:shrink-0 md:border-r border-line md:overflow-y-auto md:overscroll-contain md:p-2 ${composing ? 'md:bg-raised/50' : 'paper p-2 rounded-2xl md:rounded-none'} ${open && !composing ? 'hidden md:block' : ''}`}
           >
             {composing === 'group' ? (
               <section aria-label="Nouveau groupe" className="md:p-2">
