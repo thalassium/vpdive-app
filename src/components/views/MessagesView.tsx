@@ -14,6 +14,7 @@ import { ymd } from '../../lib/dates';
 import { gabianGroups, groupChat, inboxPort, isGabianGroup, mergeInbox, projectIdOf } from '../../lib/inbox';
 import { groupInbox, useGroupInbox } from '../../hooks/useGroupInbox';
 import type { GroupChange } from '../../lib/groupInbox';
+import { onMessageInGroup } from '../../lib/push';
 import { MemberSearch } from '../dp/MemberSearch';
 import { useConfirm } from '../../hooks/useConfirm';
 import { useChatSession } from '../../hooks/useChatSession';
@@ -187,6 +188,15 @@ export function MessagesView({
     groupInbox.setOpen(openGroupId);
     return () => groupInbox.setOpen(null);
   }, [openGroupId]);
+
+  // Le fil ouvert suit dès le message, sans attendre les 20 s.
+  useEffect(
+    () =>
+      onMessageInGroup((id) => {
+        if (id === openGroupId) void session.reload(true);
+      }),
+    [openGroupId, session],
+  );
 
   const loadList = useCallback(
     async (quiet = false) => {

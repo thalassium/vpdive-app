@@ -5,6 +5,7 @@ import { projectThread, type Person, type ThreadMessage } from '../../services/c
 import { message } from '../../lib/errors';
 import { useChatSession } from '../../hooks/useChatSession';
 import { groupInbox } from '../../hooks/useGroupInbox';
+import { onMessageInGroup } from '../../lib/push';
 
 const when = (iso: string) => new Date(iso).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
@@ -19,6 +20,15 @@ export function Thread({ groupId, me, member, admin }: { groupId: string; me: Pe
     // Lu par un membre : le serveur l'a marqué lu, la Messagerie et la pastille suivent.
     void session.open({ id: groupId, title: '' }).then((ok) => ok && member && groupInbox.markRead(groupId));
   }, [groupId, session, member]);
+
+  // Le fil suit dès le message (sans notification quand Gabian est à l'écran), et reste lu.
+  useEffect(
+    () =>
+      onMessageInGroup((id) => {
+        if (id === groupId) void session.reload(true).then((ok) => ok && member && groupInbox.markRead(groupId));
+      }),
+    [groupId, session, member],
+  );
 
   // Fil illisible : le formulaire reste, l'erreur dessous.
   const messages = chat.thread ?? (chat.error !== null ? [] : null);

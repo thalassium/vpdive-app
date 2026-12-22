@@ -27,7 +27,7 @@ export interface PushService {
 export interface PushPayload {
   title: string;
   body: string;
-  /** Groupe à ouvrir au tap. */
+  /** Groupe du message : ouvert au tap, relu tout de suite par l'appli ouverte. */
   group: string;
 }
 

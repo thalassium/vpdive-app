@@ -49,6 +49,20 @@ export async function enablePush(): Promise<PushBlocker | null> {
   return null;
 }
 
+/**
+ * Un message vient d'arriver dans un groupe (signalé par le service worker, notification affichée ou non) :
+ * `then` reçoit l'id du groupe, tant que Gabian est à l'écran. Rend de quoi arrêter d'écouter.
+ */
+export function onMessageInGroup(then: (groupId: string) => void): () => void {
+  const onMessage = (e: MessageEvent) => {
+    const id = (e.data as { messageInGroup?: unknown } | null)?.messageInGroup;
+    // Caché : la relecture du retour au premier plan s'en charge.
+    if (typeof id === 'string' && !document.hidden) then(id);
+  };
+  navigator.serviceWorker?.addEventListener('message', onMessage);
+  return () => navigator.serviceWorker?.removeEventListener('message', onMessage);
+}
+
 /** Coupe les notifications de cet appareil (interrupteur, déconnexion). Ne rejette jamais. */
 export async function disablePush(): Promise<void> {
   try {

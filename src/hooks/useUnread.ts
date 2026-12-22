@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { vpdive, isSessionLost } from '../services/vpdive';
 import { messaging } from '../services/messaging';
 import { badgeUnread } from '../lib/groupInbox';
+import { onMessageInGroup } from '../lib/push';
 import { groupInbox, useGroupInbox } from './useGroupInbox';
 
 /**
@@ -32,9 +33,12 @@ export function useUnread() {
     const id = window.setInterval(() => tick(false), 60_000);
     const onVisible = () => tick(true);
     document.addEventListener('visibilitychange', onVisible);
+    // Les pastilles montent dès le message, sans attendre la minute.
+    const stopListening = onMessageInGroup(() => void groupInbox.refresh({ force: true }));
     return () => {
       window.clearInterval(id);
       document.removeEventListener('visibilitychange', onVisible);
+      stopListening();
     };
   }, [refreshUnread]);
 
