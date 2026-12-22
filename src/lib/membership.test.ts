@@ -9,9 +9,7 @@ import {
   adhesionView,
   brevetsView,
   buildPeople,
-  federationIssue,
   licenceView,
-  needsVpdiveFix,
   viewOf,
   automaticLevels,
   brevetsByLicence,
@@ -170,7 +168,6 @@ test('licence : HelloAsso fait foi ; FFESSM non prise ❌ ; VPDive absente ❌, 
   const [forgot] = buildPeople([item({ tier: 'Licence FFESSM ADULTE (+ de 16ans)' })], [], 2027);
   const v = licenceView(forgot!, null, 2027);
   assert.equal(v.ffessm.mark, 'missing');
-  assert.ok(federationIssue({ licence: v, adhesion: v, brevets: v, insurance: v }));
 });
 
 test('adhésion : saison absente ❌, statut Invité ⚠️, à jour ✅ ; brevets FFESSM comparés aux niveaux VPDive', () => {
@@ -185,7 +182,7 @@ test('adhésion : saison absente ❌, statut Invité ⚠️, à jour ✅ ; breve
   assert.equal(brevetsView(lea!, rec({}), brevets).vpdive.mark, 'missing');
   assert.equal(brevetsView(lea!, rec({}), null).ffessm.text, 'export à déposer');
   const v = viewOf(lea!, rec({ seasons: ['2027'] }), 2027, null);
-  assert.equal(needsVpdiveFix(v), true, 'licence absente de VPDive');
+  assert.equal(v.licence.vpdive.mark, 'missing');
 });
 
 test('export des brevets : plongeur, brevet, date ; comparaison par code avec les niveaux VPDive', () => {
@@ -416,7 +413,6 @@ test('assurance payée sur HelloAsso ⇒ dans VPDive : correction rapide si sûr
   // Pas d'assurance sur la fiche : diagnostic ❌, correction rapide (année = début de saison), pas d'arbitrage.
   const none = rec({});
   assert.deepEqual([insuranceView(lea!, none, 2027).helloasso.text, insuranceView(lea!, none, 2027).vpdive.mark], ['Loisir 2', 'missing']);
-  assert.ok(needsVpdiveFix(viewOf(lea!, none, 2027, null)));
   const fix = quickFixes(lea!, sure, none, 2027).find((f) => f.kind === 'insurance');
   assert.deepEqual([fix?.insurance, fix?.insuranceYear], ['Assurance Loisir 2', 2026]);
   assert.ok(!kinds(none).includes('insurance-missing'));
@@ -446,7 +442,7 @@ test('mineur rattaché au compte d’un parent : « rattaché au compte de … �
   const [tom] = buildPeople([item({ firstName: 'Tom', lastName: 'Petit', birthDate: '2012-05-05' })], [], 2027);
   const v = attachedView(viewOf(tom!, null, 2027, null), 'PETIT Marc');
   assert.equal(v.adhesion.vpdive.text, 'rattaché au compte de PETIT Marc');
-  assert.equal(needsVpdiveFix(v), false);
+  assert.equal(v.adhesion.vpdive.mark, 'na');
 });
 
 test('parents : même nom de famille ou payeur HelloAsso ; un seul compte au même nom (accents près) est sûr', () => {

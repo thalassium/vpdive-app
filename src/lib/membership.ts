@@ -883,11 +883,6 @@ export function attachedView(v: PersonView, parent: string): PersonView {
   return { licence: attach(v.licence), adhesion: attach(v.adhesion), brevets: attach(v.brevets), insurance: attach(v.insurance) };
 }
 
-/** À corriger dans VPDive : un élément ❌ ou ⚠️ côté VPDive. */
-export const needsVpdiveFix = (v: PersonView) => [v.licence, v.adhesion, v.brevets, v.insurance].some((i) => i.vpdive.mark === 'missing' || i.vpdive.mark === 'diff');
-/** Oubli probable : payé sur HelloAsso mais pas pris à la FFESSM (ou l'inverse), licence ou assurance. */
-export const federationIssue = (v: PersonView) => v.licence.ffessm.mark === 'missing' || v.licence.ffessm.mark === 'diff' || v.insurance.ffessm.mark === 'diff';
-
 // ── Corrections rapides (étape 3) et arbitrage (étape 4) ──────────
 
 /**

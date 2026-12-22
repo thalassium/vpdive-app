@@ -33,9 +33,9 @@ export function PersonName({ row, className = '' }: { row: Row; className?: stri
   );
 }
 
-function VpdiveLink({ uct, className = '' }: { uct: string; className?: string }) {
+function VpdiveLink({ uct }: { uct: string }) {
   return (
-    <a href={VPDIVE_MEMBER(uct)} target="_blank" rel="noreferrer" className={`btn btn-quiet sm:h-9 text-sm ${className}`}>
+    <a href={VPDIVE_MEMBER(uct)} target="_blank" rel="noreferrer" className="btn btn-quiet sm:h-9 text-sm">
       Ouvrir la fiche VPDive <ExternalLink className="w-4 h-4" />
     </a>
   );

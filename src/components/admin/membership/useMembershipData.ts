@@ -299,8 +299,9 @@ export function useMembershipData({ onStatus, onWriting, forgetRef }: Options) {
   /** « Reprendre » : les fiches pas encore lues. */
   const resumeReading = () => void readRecords(wanted.filter((u) => !records[u]));
 
-  /** Écrit les corrections, une fiche après l'autre ; s'arrête au premier problème. */
-  const writeJobs = async (jobs: WriteJob[]) => {
+  /** Écrit les corrections, une fiche après l'autre ; s'arrête au premier problème. Rend les fiches bien écrites. */
+  const writeJobs = async (jobs: WriteJob[]): Promise<Set<string>> => {
+    const written = new Set<string>();
     setResults([]);
     stopWriting.current = false;
     const ids = new Set((catalog ?? []).map((c) => c.id));
@@ -318,6 +319,7 @@ export function useMembershipData({ onStatus, onWriting, forgetRef }: Options) {
         setResults((rs) => [...rs, { uct: job.uct, name: job.name, ok: res.ok, message: res.message, ...(res.warning ? { warning: res.warning } : {}) }]);
         // Au premier problème, on s'arrête : à regarder avant de continuer.
         if (!res.ok) break;
+        written.add(job.uct);
       } catch (e) {
         if (isSessionLost(e)) break;
         setResults((rs) => [...rs, { uct: job.uct, name: job.name, ok: false, message: message(e) }]);
@@ -326,6 +328,7 @@ export function useMembershipData({ onStatus, onWriting, forgetRef }: Options) {
     }
     setWriting(null);
     requestAnimationFrame(() => resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    return written;
   };
   /** « Arrêter après cette fiche ». */
   const stopAfterCurrent = () => {

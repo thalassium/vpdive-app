@@ -56,7 +56,7 @@ export function GroupDialog({ group, data, onClose }: { group: Group; data: Memb
       });
       if (!ok) return;
     }
-    await writeJobs(
+    const written = await writeJobs(
       jobsFor(
         chosen.map((x): Chosen => {
           const f = x.g.fix;
@@ -65,6 +65,12 @@ export function GroupDialog({ group, data, onClose }: { group: Group; data: Memb
         }),
       ),
     );
+    // Une autre assurance que celle proposée : c'est décidé pour la saison, ne pas proposer de revenir en arrière.
+    for (const x of chosen) {
+      if (x.g.fix.kind === 'insurance' && values[x.id] && values[x.id] !== x.g.fix.insurance && written.has(x.r.match.member!.id)) {
+        await saveCheck(acceptanceOf(x.r.p, x.g, season, data.checks).key, true, `${values[x.id]} choisie à la main`);
+      }
+    }
   };
 
   const sources = group.bases.filter((b) => b !== 'vpdive');
@@ -75,6 +81,11 @@ export function GroupDialog({ group, data, onClose }: { group: Group; data: Memb
     <Dialog label={`adhesions-${group.key}`} onClose={onClose} titleId={titleId} className="sm:max-w-6xl h-dvh sm:h-[90vh]">
       <DialogHeader titleId={titleId} title={group.label} onClose={onClose} />
       <div className="flex-1 overflow-y-auto px-5 sm:px-6 py-4 space-y-6 text-sm">
+        {data.loadError && (
+          <p role="alert" className="p-3 rounded-2xl bg-danger-soft text-danger">
+            {data.loadError}
+          </p>
+        )}
         <WriteResults data={data} />
         {empty && <p className="py-10 text-center text-muted">Tout est à jour.</p>}
         {items.length > 0 && (

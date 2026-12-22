@@ -10,7 +10,7 @@
  *   - blocs licences et niveaux : VPDive remplace la liste entière. On renvoie
  *     toutes les licences (et tous les niveaux) de la fiche, plus le changement.
  */
-import { flatLicence, isFfessmLicence, latestLicence, licenceEnd, sameLevel, sameLevelCode, type VpRecord } from './membership';
+import { flatLicence, isFfessmLicence, latestLicence, licenceEnd, sameLevel, sameLevelCode, type FixKind, type VpRecord } from './membership';
 
 export type Entry = [string, string];
 
@@ -159,6 +159,13 @@ export interface GeneralChange {
   removeSeason?: number;
   /** Statut voulu ; sans lui, celui de la fiche est recopié. */
   member?: boolean;
+}
+
+/** Ce que les corrections choisies changent au bloc général ; null : rien. */
+export function generalChange(kinds: Set<FixKind>, season: number): GeneralChange | null {
+  if (kinds.has('season-unpaid')) return { removeSeason: season, member: false };
+  if (!kinds.has('season') && !kinds.has('guest')) return null;
+  return { ...(kinds.has('season') ? { addSeason: season } : {}), ...(kinds.has('guest') ? { member: true } : {}) };
 }
 
 /** Bloc général, recopié de la fiche, avec la saison ou le statut changé. */

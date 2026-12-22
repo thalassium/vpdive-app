@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { WriteError, describeSnapshot, capacityEntries, checkWrite, currentCapacities, formDate, generalEntries, insuranceEntries, licenceEntries, rawHasLicence, rawSeasons, snapshot, type RawMember } from './memberWrite';
+import { WriteError, describeSnapshot, capacityEntries, checkWrite, currentCapacities, formDate, generalChange, generalEntries, insuranceEntries, licenceEntries, rawHasLicence, rawSeasons, snapshot, type RawMember } from './memberWrite';
 import { brevetTarget, type Capacity, type VpRecord } from './membership';
 
 const fiche = (over: Partial<RawMember> = {}): RawMember => ({
@@ -50,6 +50,13 @@ test('bloc général : tout recopié, saison ajoutée, statut Membre gardé', ()
   assert.deepEqual(get(generalEntries(fiche({ user_club_traceability: { allMembers: false } }), { member: true }), 'mobile_general_form[all_members]'), ['1']);
   // Hors vue admin : refus, sinon le statut Membre serait perdu.
   assert.throws(() => generalEntries(fiche({ is_admin_view: false }), { addSeason: 2027 }), WriteError);
+});
+
+test('corrections choisies → bloc général : payé passe Membre, sans paiement perd la saison et passe Invité', () => {
+  assert.deepEqual(generalChange(new Set(['season', 'guest']), 2027), { addSeason: 2027, member: true });
+  assert.deepEqual(generalChange(new Set(['season', 'licence']), 2027), { addSeason: 2027 }, 'statut recopié');
+  assert.deepEqual(generalChange(new Set(['season-unpaid']), 2027), { removeSeason: 2027, member: false });
+  assert.equal(generalChange(new Set(['licence', 'insurance']), 2027), null);
 });
 
 test('bloc licences : toutes renvoyées, date changée ou licence ajoutée', () => {

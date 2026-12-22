@@ -7,8 +7,8 @@
  */
 import { SessionExpiredError, vpdive, type CallPace } from './vpdive';
 import { appApi } from './appApi';
-import { capacityEntries, checkWrite, generalEntries, insuranceEntries, licenceEntries, rawHasLicence, snapshot, STATUS_WRITES, type Entry, type Expect, type GeneralChange, type RawMember } from '../lib/memberWrite';
-import { licenceEnd, type Fix, type VpRecord } from '../lib/membership';
+import { capacityEntries, checkWrite, generalChange, generalEntries, insuranceEntries, licenceEntries, rawHasLicence, snapshot, STATUS_WRITES, type Entry, type Expect, type RawMember } from '../lib/memberWrite';
+import { licenceEnd, type Fix, type FixKind, type VpRecord } from '../lib/membership';
 import { message } from '../lib/errors';
 
 // Plus lent que les lectures : ce sont des écritures, et le pare-feu de VPDive veille.
@@ -61,16 +61,11 @@ export async function applyJob(job: WriteJob, season: number, catalog: Set<strin
     const want: Expect = {};
     const blocks: { kind: string; entries: () => Entry[] }[] = [];
     // Saison et statut sont dans le même bloc : un seul envoi.
-    const general = (['season', 'guest', 'season-unpaid'] as const).filter((k) => kinds.has(k));
-    if (general.length) {
-      const unpaid = kinds.has('season-unpaid');
-      if (!STATUS_WRITES && (unpaid || kinds.has('guest'))) throw new Error('changement de statut pas encore essayé sur une fiche VPDive');
-      const change: GeneralChange = {
-        ...(kinds.has('season') ? { addSeason: season } : {}),
-        ...(unpaid ? { removeSeason: season, member: false } : kinds.has('guest') ? { member: true } : {}),
-      };
+    const change = generalChange(kinds, season);
+    if (change) {
+      if (!STATUS_WRITES && change.member !== undefined) throw new Error('changement de statut pas encore essayé sur une fiche VPDive');
       generalEntries(raw, change);
-      blocks.push({ kind: general.map((k) => KIND_LABEL[k]).join(', '), entries: () => generalEntries(raw, change) });
+      blocks.push({ kind: ['season', 'guest', 'season-unpaid'].filter((k) => kinds.has(k as FixKind)).map((k) => KIND_LABEL[k]).join(', '), entries: () => generalEntries(raw, change) });
       if (change.addSeason) want.season = season;
       if (change.removeSeason) want.removedSeason = season;
       if (change.member !== undefined) want.member = change.member;
