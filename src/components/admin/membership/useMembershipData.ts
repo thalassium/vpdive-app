@@ -237,7 +237,7 @@ export function useMembershipData({ onStatus, onWriting, forgetRef }: Options) {
       const fixes = quickFixes(p, match, record, season, lackingBrevets(p, record, brevets, brevetMap));
       const family = match.status === 'missing' && !match.why ? kin : [];
       const cases = arbitrageCases(p, match, record, view, season, family);
-      const gaps = gapsOf({ match, view, fixes, cases });
+      const gaps = gapsOf({ match, family, view, fixes, cases });
       const ignored = gaps.filter((g) => acceptanceOf(p, g, season, checks).check);
       return { p, match, record, view: { ...view, link: accountView(p, match, family) }, family, gaps, ignored, parentOf: [], pending: cands.some((m) => !records[m.id]) || (!!match.member && !record) };
     };

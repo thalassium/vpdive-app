@@ -13,7 +13,7 @@ import type { Row } from './shared';
  * chercher. « Ignorer » est l'action de la ligne (GroupDialog), comme ailleurs.
  */
 export function LinkPicker({ row, onChoose }: { row: Row; onChoose: (uct: string, relation?: 'parent') => void }) {
-  const { p, match, family, pending } = row;
+  const { p, match, family } = row;
   const [searching, setSearching] = useState<'self' | 'parent' | null>(null);
   if (searching) {
     return (
@@ -28,7 +28,6 @@ export function LinkPicker({ row, onChoose }: { row: Row; onChoose: (uct: string
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm">
       {match.obsolete && <p className="basis-full text-warn">{match.obsolete}</p>}
-      {pending && <span className="text-muted">Lecture des fiches…</span>}
       {match.candidates.map((m) => (
         <Candidate key={m.id} member={m} action="C’est lui" onPick={() => onChoose(m.id)} />
       ))}

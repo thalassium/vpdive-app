@@ -311,16 +311,23 @@ export function sameLevel(a: string, b: string): boolean {
 
 /** Premier code d'un niveau (« P - Plongeur(se) Niveau 2 (P2-N2) (P2) » → « P2-N2 ») ; « (se) » n'est pas un code. */
 const firstCode = (name: string) => [...name.matchAll(/\(([^()]+)\)/g)].map((m) => m[1]!.trim()).find((c) => /[A-Z0-9]/.test(c))?.toUpperCase() ?? '';
-/** Niveaux d'une fiche en court (« P - Plongeur(se) Niveau 3 (P3-N3) » → « P3 ») ; sans code, le nom. */
+/** Niveaux d'une fiche en court (« P - Plongeur(se) Niveau 3 (P3-N3) » → « P3-N3 ») ; sans code, le nom. */
 const shortLevels = (levels: string[]): string[] => [
   ...new Set(
     levels.map((l) => {
-      if (/r[ée]action et intervention/i.test(l)) return 'RIFA';
+      // Deux niveaux différents n'ont jamais le même code. Le RIFA garde sa discipline, la lettre de tête : « P - Réaction… - Plongée » → « RIFA-P ».
+      if (/r[ée]action et intervention/i.test(l)) {
+        const discipline = /^([A-Z]{1,3})\s*-/.exec(l);
+        return discipline ? `RIFA-${discipline[1]}` : 'RIFA';
+      }
       const taught = /enseignant (\d)/i.exec(l);
       if (taught) return `E${taught[1]}`;
-      const guided = /encadr\S*\s+(?:à\s+)?(\d+)/i.exec(l);
-      if (guided) return `PE${guided[1]}`;
-      const code = /\((?!CMAS\b)([A-Z]{1,5}\d{0,2})(?=[)\s-])/.exec(l);
+      // Aptitudes : la profondeur fait partie du niveau (« Plongeur autonome à 40m » → « PA40 », « encadré 12m » → « PE12 »).
+      const depth = /(encadr|autonom)\S*\s+(?:à\s+)?(\d+)/i.exec(l);
+      if (depth) return `P${depth[1]![0]!.toUpperCase()}${depth[2]}`;
+      // Le code entier, jusqu'à l'espace ou la parenthèse : « (PN-C-ANMP) » n'est pas « (PN) ».
+      // shortcut: « (E1 + formation) » (enseignant handisub) donne « E1 », comme l'initiateur ; à revoir si d'autres codes VPDive ont une suite après un espace.
+      const code = /\((?!CMAS\b)([A-Z]{1,5}\d{0,2}(?:-[A-Z0-9]+)*)(?=[)\s-])/.exec(l);
       if (code) return code[1]!;
       // Sans code entre parenthèses : « Plongeur Niveau 5 - Directeur de plongée… » → « P5 ».
       const diver = /plongeu\S*\s+niveau\s+(\d)/i.exec(l);
@@ -1125,10 +1132,11 @@ const ITEMS = ['licence', 'adhesion', 'insurance', 'brevets'] as const;
 const hash = (s: string) => [...s].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) | 0, 7).toString(36);
 
 /** Les écarts d'une personne, dans l'ordre des informations. */
-export function gapsOf(row: { match: Pick<Match, 'member' | 'candidates'>; view: PersonView; fixes: Fix[]; cases: Case[] }): Gap[] {
+export function gapsOf(row: { match: Pick<Match, 'member' | 'candidates'>; /** Les comptes possibles d'un parent. */ family?: VpMember[]; view: PersonView; fixes: Fix[]; cases: Case[] }): Gap[] {
   const sigOf = (field: Field) =>
     field === 'link'
-      ? hash([row.match.member?.id ?? '', ...row.match.candidates.map((m) => m.id)].join('|'))
+      ? // Tous les comptes proposés, parents compris : un écart ignoré revient dès qu'un autre apparaît.
+        hash([row.match.member?.id ?? '', ...row.match.candidates.map((m) => m.id), ...(row.family ?? []).map((m) => m.id)].join('|'))
       : field === 'identity'
         ? hash(row.cases.filter((c) => c.kind === 'identity').map((c) => c.text).join('|'))
         : hash(['helloasso', 'ffessm', 'vpdive'].map((s) => row.view[field][s as keyof ItemView].text).join('|'));

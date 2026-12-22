@@ -183,10 +183,13 @@ test('adhésion : saison absente ❌, statut Invité ⚠️, à jour ✅ ; breve
   assert.equal(brevetsView(lea!, rec({}), null).ffessm.text, 'export à déposer');
   // Rien dans l'export pour elle (brevet ancien, autre club, ANMP…) : les niveaux de la fiche, sans juger.
   const anmp = brevetsView(lea!, rec({ levels: ['P - Plongeur(se) Niveau 4 (P4-N4) A.N.M.P.', 'P - Plongeur Nitrox (base) (PN) F.F.E.S.S.M.'] }), {});
-  assert.deepEqual([anmp.vpdive, anmp.ffessm], [{ mark: 'info', text: 'P4, PN' }, { mark: 'info', text: 'hors export' }]);
+  assert.deepEqual([anmp.vpdive, anmp.ffessm], [{ mark: 'info', text: 'PN, P4-N4' }, { mark: 'info', text: 'hors export' }]);
   assert.equal(brevetsView(lea!, rec({}), {}).vpdive.mark, 'na', 'fiche sans niveau');
   // Case étroite : les codes courts d'abord, les noms longs se coupent en dernier.
-  assert.equal(brevetsView(lea!, rec({ levels: ['EB - Formateur Biologie niveau 1', 'Plongeur Niveau 5 - Directeur de plongée', 'P - Plongeur(se) Niveau 3 (P3-N3)'] }), {}).vpdive.text, 'P5, P3, EB - Formateur Biologie niveau 1');
+  assert.equal(brevetsView(lea!, rec({ levels: ['EB - Formateur Biologie niveau 1', 'Plongeur Niveau 5 - Directeur de plongée', 'P - Plongeur(se) Niveau 3 (P3-N3)'] }), {}).vpdive.text, 'P5, P3-N3, EB - Formateur Biologie niveau 1');
+  // Deux niveaux différents n'ont jamais le même code : la profondeur des aptitudes, la discipline du RIFA, le code entier.
+  const distinct = ['P - Plongeur autonome à 40m', 'P-Plongeur autonome à 20m', 'Plongeur Autonome 40m', 'P - Plongeur encadré à 40m', 'P - Réaction et intervention face à un accident - Plongée', 'A - Réaction et intervention face à un accident - Apnée', 'Plongeur Nitrox Confirmé (PN-C-ANMP) A.N.M.P.', 'P - Plongeur Nitrox (base) (PN) F.F.E.S.S.M.'];
+  assert.equal(brevetsView(lea!, rec({ levels: distinct }), {}).vpdive.text, 'PN, PA40, PA20, PE40, RIFA-P, RIFA-A, PN-C-ANMP');
   const v = viewOf(lea!, rec({ seasons: ['2027'] }), 2027, null);
   assert.equal(v.licence.vpdive.mark, 'missing');
 });
@@ -583,6 +586,14 @@ test('rapprochement V2 : nom et naissance différents dans VPDive sont signalés
     return gapsOf({ match: m, view, fixes: [], cases: arbitrageCases(lea!, m, null, view, 2027) }).find((g) => g.field === 'link')!.sig;
   };
   assert.notEqual(sig([member]), sig([member, { id: 'u2', name: 'MARTIN Léa', picture: '' }]));
+  // Un enfant à rattacher, ignoré : il revient si un autre parent possible apparaît.
+  const parentSig = (family: VpMember[]) => {
+    const m = { status: 'missing' as const, member: null, why: '', candidates: [] };
+    const view = viewOf(lea!, null, 2027, null);
+    return gapsOf({ match: m, family, view, fixes: [], cases: arbitrageCases(lea!, m, null, view, 2027, family) }).find((g) => g.field === 'link')!.sig;
+  };
+  assert.notEqual(parentSig([member]), parentSig([member, { id: 'u2', name: 'MARTIN Paul', picture: '' }]));
+  assert.equal(parentSig([]), gapsOf({ match: { member: null, candidates: [] }, view: viewOf(lea!, null, 2027, null), fixes: [], cases: [{ kind: 'absent', text: '' }] })[0]!.sig, 'sans parent proposé : la même empreinte qu’avant');
 });
 
 test('rapprochement : son propre e-mail prouve le compte même sous un autre nom ; l’e-mail du parent qui paie, non', () => {
