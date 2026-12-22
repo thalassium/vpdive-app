@@ -14,7 +14,7 @@ export function Exports({ data }: { data: MembershipData }) {
   const { season, ffessm, setFfessm, brevetsImport, setBrevetsImport, brevetMap, setBrevetMap } = data;
   return (
     <div className="max-w-5xl space-y-6">
-      <div className="card p-4 space-y-3">
+      <div className="card paper p-4 space-y-3">
         <FfessmImportBox
           what="licences"
           current={ffessm}
@@ -78,13 +78,12 @@ function FfessmImportBox<Row>({
   };
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+      <span className="w-24 shrink-0 font-semibold text-ink">
+        {what === 'licences' ? 'Licences' : 'Brevets'} {current && <span className="tabular-nums font-normal text-muted">{current.rows.length}</span>}
+      </span>
       <span className="text-muted">
-        {current === undefined
-          ? `Export des ${what}…`
-          : current
-            ? `FFESSM, ${what} : ${current.rows.length}${current.period ? `, ${current.period.toLowerCase()}` : ''} · déposé par ${current.by} le ${frDate(current.at)}`
-            : `FFESSM, ${what} : aucun export déposé`}
-        {info && !info.warn && ` · ${info.text}`}
+        {current === undefined ? 'Lecture…' : current ? `${current.period ? `${current.period}, déposé` : 'Déposé'} par ${current.by} le ${frDate(current.at)}` : 'Aucun export déposé'}
+        {info && !info.warn && ` (${info.text})`}
       </span>
       {info?.warn && (
         <span role="alert" className="text-warn font-medium inline-flex items-center gap-1.5">
@@ -92,7 +91,7 @@ function FfessmImportBox<Row>({
         </span>
       )}
       <input ref={input} type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => void pick(e.target.files?.[0])} />
-      <button type="button" onClick={() => input.current?.click()} disabled={busy} aria-busy={busy} className="btn btn-quiet sm:h-9 text-sm">
+      <button type="button" onClick={() => input.current?.click()} disabled={busy} aria-busy={busy} className="btn btn-quiet sm:h-9 text-sm ml-auto">
         {busy ? <Spinner /> : <FileUp className="w-4 h-4" />} {current ? 'Nouvel export' : `Déposer les ${what}`}
       </button>
       {error && (

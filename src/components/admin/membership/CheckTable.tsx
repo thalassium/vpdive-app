@@ -16,16 +16,16 @@ const WIDE: Record<string, string> = { linkvpdive: 'w-[9.5rem]', brevetsvpdive: 
  */
 export function CheckTable({ rows, all, onOpen }: { rows: Row[]; /** Toutes les personnes : le compte de chaque titre ne suit pas le filtre. */ all: Row[]; onOpen: (group: Group) => void }) {
   return (
-    // Sous 1280 px, le tableau défile de côté ; au-delà, pas de défilement ici, pour que ses titres restent collés en haut de la page.
-    <div className="card max-xl:overflow-x-auto">
+    // Sous 1280 px, le tableau défile de côté ; au-delà, `clip` rogne les coins sans créer de défilement, pour que ses titres restent collés en haut de la page.
+    <div className="card paper max-xl:overflow-x-auto xl:overflow-clip">
       <table className="w-full min-w-[72rem] table-fixed text-sm text-left">
         <colgroup>
           <col className="w-[19%]" />
           {GROUPS.flatMap((g) => g.bases.map((b) => <col key={g.key + b} className={WIDE[g.key + b]} />))}
         </colgroup>
-        <thead className="xl:sticky xl:top-16 z-10 bg-bar text-on-bar">
+        <thead className="xl:sticky xl:top-16 z-10 bg-tint text-ink">
           <tr>
-            <th rowSpan={2} scope="col" className="px-4 pb-2.5 align-bottom xl:rounded-tl-2xl">
+            <th rowSpan={2} scope="col" className="px-4 pb-2.5 align-bottom">
               Personne
             </th>
             {GROUPS.map((g) => {
@@ -33,7 +33,7 @@ export function CheckTable({ rows, all, onOpen }: { rows: Row[]; /** Toutes les 
               return (
                 <th key={g.key} colSpan={g.bases.length} scope="colgroup" className={`px-2 pt-2.5 pb-1 text-center ${EDGE}`}>
                   <button type="button" aria-haspopup="dialog" onClick={() => onOpen(g)} className={`btn ${n ? 'btn-primary' : 'btn-quiet'} sm:h-9 px-3 text-sm`}>
-                    {g.label} {n > 0 && <span className="tabular-nums">· {n}</span>}
+                    {g.label} {n > 0 && <span className="tabular-nums">{n}</span>}
                   </button>
                 </th>
               );
@@ -83,7 +83,7 @@ function Sign({ cell, pending, account }: { cell: Cell; pending: boolean; /** Le
   // En toutes lettres : le compte VPDive, et ce qui se montre sans juger (les niveaux de la fiche).
   if (account || cell.mark === 'info') {
     return (
-      <span title={cell.text} className={`block truncate ${account ? 'px-2 font-medium' : 'text-center text-xs'} ${TONE[cell.mark]}`}>
+      <span title={cell.text} className={`block truncate text-center ${account ? 'font-medium' : 'text-xs'} ${TONE[cell.mark]}`}>
         {account && cell.mark === 'ok' ? 'Oui' : cell.text}
       </span>
     );

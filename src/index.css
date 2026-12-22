@@ -318,7 +318,7 @@
 @utility card {
   @apply rounded-2xl bg-surface border border-line shadow-card;
 }
-/* Papier : un bloc clair sur l'eau, pour lire du texte long (discussions, messages). Mêmes rôles qu'à l'impression. */
+/* Papier : un bloc clair sur l'eau, pour lire du texte long (discussions, messages) ou des listes denses (adhésions). Mêmes rôles qu'à l'impression. */
 @utility paper {
   color-scheme: light;
   --surface: #ffffff;
@@ -330,6 +330,8 @@
   --ink: #0b1b33;
   --muted: #3d4555;
   --brand: #012362;
+  --accent: #e8edf6;
+  --on-accent: #012362;
   --accent-soft: #e8edf6;
   --ok: #0e766a;
   --ok-soft: #e0f3ef;

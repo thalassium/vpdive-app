@@ -35,7 +35,7 @@ export function Reconciliation({ data, matches, tools }: { data: MembershipData;
       </div>
       <CheckTable rows={shown} all={rows} onOpen={setGroup} />
       {shown.length === 0 && <p className="py-10 text-center text-muted">Personne.</p>}
-      {writing && !group && <WriteBar data={data} count={0} onWrite={() => undefined} />}
+      {writing && !group && <WriteBar data={data} count={0} onWrite={() => undefined} className="sticky bottom-4 z-10 rounded-2xl px-4 bg-bar text-on-bar border border-line shadow-lift" />}
       {group && <GroupDialog group={group} data={data} onClose={() => setGroup(null)} />}
     </div>
   );

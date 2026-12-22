@@ -43,7 +43,7 @@ export function BrevetMapView({
       {all.length === 0 ? (
         <p className="py-8 text-center text-muted">Déposez d’abord l’export des brevets.</p>
       ) : (
-        <ul className="card divide-y divide-line">
+        <ul className="card paper divide-y divide-line">
           {all.map((b) => (
             <BrevetRow key={b} brevet={b} chosen={map[b] ?? []} names={names} inExport={brevets.includes(b)} onSave={(levels) => onSave(b, levels)} />
           ))}

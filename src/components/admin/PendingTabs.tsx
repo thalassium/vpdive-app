@@ -66,7 +66,7 @@ export function RegistrationRequestsTab({
       {/* Une carte par personne : où commence et finit chaque demande se voit d'un coup d'œil. */}
       <ul className="space-y-2">
         {requests.map((r) => (
-          <li key={r.token} className="item-card flex flex-wrap items-center gap-x-4 gap-y-3">
+          <li key={r.token} className="item-card paper flex flex-wrap items-center gap-x-4 gap-y-3">
             <Avatar name={r.name} picture={r.picture} size="md" />
             <div className="flex-1 min-w-[12rem]">
               <p className="font-semibold text-ink">{r.name || 'Sans nom'}</p>
@@ -164,16 +164,15 @@ export function PendingDocumentsTab({
   };
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-2">
       {members.map((list) => {
         const first = list[0]!;
         return (
-          <article key={first.member} className="card overflow-hidden">
-            <header className="flex flex-wrap items-center gap-3 px-4 py-2.5 bg-raised border-b border-line">
+          <article key={first.member} className="item-card paper grid gap-x-4 gap-y-2 lg:grid-cols-[17rem_minmax(0,1fr)]">
+            <header className="self-start flex flex-wrap items-center gap-x-3 gap-y-2 lg:min-h-9">
               <Avatar name={first.memberName} picture={first.picture} size="sm" />
               <span className="min-w-0 font-semibold text-ink truncate">{first.memberName}</span>
               <MemberSheetButton member={{ uct: first.member, name: first.memberName, picture: first.picture }} className="-my-1 -ml-2" />
-              <span className="flex-1" />
               {list.length > 1 && (
                 <button type="button" disabled={busy !== null} aria-busy={busy === first.member} onClick={() => void decide(list, 'approve', first.member)} className="btn btn-quiet sm:h-8 text-sm">
                   {busy === first.member ? <Spinner /> : <Check className="w-4 h-4" />} Tout valider ({list.length})
@@ -184,12 +183,12 @@ export function PendingDocumentsTab({
               {list.map((v) => {
                 const k = keyOf(v);
                 return (
-                  <li key={k} className="px-4 py-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-                    <span className="w-36 shrink-0 font-semibold text-brand">{v.typeLabel}</span>
-                    <div className="flex-1 min-w-[10rem]">
+                  <li key={k} className="py-2.5 first:pt-0 last:pb-0 flex flex-wrap items-center gap-x-4 gap-y-2">
+                    <span className="w-28 shrink-0 font-semibold text-brand">{v.typeLabel}</span>
+                    <div className="flex-1 min-w-[10rem] flex flex-wrap items-baseline gap-x-4">
                       <p className="text-ink break-words">{v.detail || '—'}</p>
                       {v.files.length > 0 && (
-                        <p className="mt-0.5 flex flex-wrap gap-x-3 text-sm">
+                        <p className="flex flex-wrap gap-x-3 text-sm">
                           {v.files.map((f) => (
                             <a key={f.url} href={f.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-brand underline underline-offset-2">
                               <FileText className="w-3.5 h-3.5" /> {f.label}
@@ -199,7 +198,7 @@ export function PendingDocumentsTab({
                         </p>
                       )}
                       {rowError[k] && (
-                        <p role="alert" className="mt-1 text-sm text-danger">
+                        <p role="alert" className="basis-full mt-1 text-sm text-danger">
                           {rowError[k]}
                         </p>
                       )}

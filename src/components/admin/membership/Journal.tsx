@@ -57,7 +57,7 @@ export function Journal({ catalog, onClose }: { catalog: Capacity[] | null; onCl
         // Une carte par écriture : chaque fiche écrite se lit à part.
         <ul className="space-y-2">
           {writes.map((w, i) => (
-            <li key={`${w.at}|${w.uct}|${i}`} className="item-card space-y-1.5">
+            <li key={`${w.at}|${w.uct}|${i}`} className="item-card paper space-y-1.5">
               <div className="flex flex-wrap items-start gap-x-4 gap-y-1 text-sm">
                 {w.ok ? <Check className="w-4 h-4 mt-0.5 text-ok shrink-0" aria-label="réussie" /> : <AlertTriangle className="w-4 h-4 mt-0.5 text-danger shrink-0" aria-label="à vérifier" />}
                 <span className="w-40 shrink-0 text-muted tabular-nums">{when(w.at)}</span>

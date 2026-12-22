@@ -10,7 +10,7 @@ export function WriteResults({ data }: { data: MembershipData }) {
   return (
     <>
       {results.length > 0 && (
-        <section ref={resultsRef} className="card overflow-hidden scroll-mt-4" aria-live="polite">
+        <section ref={resultsRef} className="card paper overflow-hidden scroll-mt-4" aria-live="polite">
           <SectionTitle
             flush
             count={
@@ -20,8 +20,7 @@ export function WriteResults({ data }: { data: MembershipData }) {
               </>
             }
             actions={
-              // Croix en blanc : le gris des icônes se perdrait sur le marine.
-              <button type="button" onClick={() => setResults([])} className="icon-btn ml-auto -my-1 text-on-accent hover:text-on-accent hover:bg-surface/60" aria-label="Fermer le compte rendu">
+              <button type="button" onClick={() => setResults([])} className="icon-btn ml-auto -my-1" aria-label="Fermer le compte rendu">
                 <X className="w-4 h-4" />
               </button>
             }
@@ -49,10 +48,10 @@ export function WriteResults({ data }: { data: MembershipData }) {
 }
 
 /** La barre du bas : écrire les corrections cochées, puis l'avancement de l'écriture. */
-export function WriteBar({ data, count, onWrite }: { data: MembershipData; /** Fiches cochées. */ count: number; onWrite: () => void }) {
+export function WriteBar({ data, count, onWrite, className }: { data: MembershipData; /** Fiches cochées. */ count: number; onWrite: () => void; /** Le cadre : pied de fenêtre, ou barre flottante sous le tableau. */ className: string }) {
   const { progress, writing, stopAfterCurrent } = data;
   return (
-    <div className="sticky bottom-4 z-10 rounded-2xl px-4 py-3 bg-bar text-on-bar border border-line shadow-lift flex flex-wrap items-center gap-3" aria-live="polite">
+    <div className={`flex flex-wrap items-center gap-3 py-3 ${className}`} aria-live="polite">
       {writing ? (
         <>
           <Spinner className="text-brand" />

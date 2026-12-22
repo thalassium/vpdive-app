@@ -110,11 +110,12 @@ export function GroupDialog({ group, data, onClose }: { group: Group; data: Memb
   );
 
   return (
-    <Dialog label={`adhesions-${group.key}`} onClose={onClose} titleId={titleId} className="sm:max-w-7xl h-dvh sm:h-[90vh]">
+    <Dialog label={`adhesions-${group.key}`} onClose={onClose} titleId={titleId} className="sm:max-w-7xl max-sm:h-dvh sm:max-h-[90vh]">
       <DialogHeader titleId={titleId} title={group.label} onClose={onClose} />
-      <div className="flex-1 overflow-y-auto px-5 sm:px-6 py-4 space-y-4 text-sm">
+      {/* Défile dans les deux sens ici, pour que les titres de colonnes restent collés en haut. */}
+      <div className="paper flex-1 overflow-auto px-5 sm:px-6 pb-4 space-y-4 text-sm">
         {data.loadError && (
-          <p role="alert" className="p-3 rounded-2xl bg-danger-soft text-danger">
+          <p role="alert" className="mt-4 p-3 rounded-2xl bg-danger-soft text-danger">
             {data.loadError}
           </p>
         )}
@@ -122,28 +123,27 @@ export function GroupDialog({ group, data, onClose }: { group: Group; data: Memb
         {empty ? (
           <p className="py-10 text-center text-muted">Tout est à jour.</p>
         ) : (
-          <div className="overflow-x-auto">
             <table className="w-full min-w-[64rem] table-fixed text-left">
               <colgroup>
                 <col className="w-9" />
                 <col className="w-[16%]" />
                 <col className="w-[12%]" />
-                <col className="w-[8%]" />
-                <col className="w-[10%]" />
+                <col className="w-[7%]" />
+                <col className="w-[11%]" />
                 {/* « À faire » prend le reste : un compte proposé et « Chercher » y tiennent sur une ligne. */}
                 <col />
                 {/* Deux boutons côte à côte (« Fiche VPDive », « Ignorer ») : les lignes restent basses. */}
                 <col className="w-[19%]" />
               </colgroup>
-              <thead className="text-muted">
+              <thead className="sticky top-0 z-10 bg-surface text-muted">
                 <tr>
-                  <th className="py-1.5">
+                  <th className="pt-4 pb-1.5">
                     {items.length > 0 && (
                       <input type="checkbox" aria-label="Tout cocher" checked={allTicked} disabled={!!writing} onChange={() => setTicks(Object.fromEntries(items.map((x) => [x.id, !allTicked])))} className="w-5 h-5 align-middle accent-[var(--fill)]" />
                     )}
                   </th>
                   {['Personne', ...BASES.map((b) => BASE_LABEL[b]), 'À faire'].map((t) => (
-                    <th key={t} scope="col" className="py-1.5 pr-4 font-normal">
+                    <th key={t} scope="col" className="pt-4 pb-1.5 pr-4 font-normal">
                       {t}
                     </th>
                   ))}
@@ -196,13 +196,10 @@ export function GroupDialog({ group, data, onClose }: { group: Group; data: Memb
                 {aside.map((r) => undo(r, 'Reproposer'))}
               </Part>
             </table>
-          </div>
         )}
       </div>
       {(items.length > 0 || writing) && (
-        <div className="shrink-0 px-5 sm:px-6 py-3 border-t border-line">
-          <WriteBar data={data} count={new Set(chosen.map((x) => x.r.match.member!.id)).size} onWrite={() => void write()} />
-        </div>
+        <WriteBar data={data} count={new Set(chosen.map((x) => x.r.match.member!.id)).size} onWrite={() => void write()} className="shrink-0 px-5 sm:px-6 border-t border-line" />
       )}
       {confirmDialog}
     </Dialog>

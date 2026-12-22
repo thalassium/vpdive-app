@@ -111,6 +111,8 @@ for (const [label, opening] of light) {
     ...['ink', 'muted'].flatMap((fg) => ['surface', 'raised', 'tint'].map((bg): [string, string] => [fg, bg])),
     ...['ok', 'warn', 'danger'].flatMap((fg) => ['surface', 'raised'].map((bg): [string, string] => [fg, bg])),
     ['brand', 'surface'],
+    // À l'impression, l'accent est transparent.
+    ...(label === 'papier' ? [['on-accent', 'accent'] as [string, string]] : []),
   ];
   for (const [fg, bg] of pairs) {
     test(`${label}, contraste texte ≥ 4,5:1 : ${fg} sur ${bg}`, () => {
