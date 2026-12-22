@@ -460,14 +460,15 @@ export function marineSnow(count = 1400) {
 
 /**
  * Les deux gorgones des tombants de Marseille. Rouge (Paramuricea clavata) : grands éventails.
- * Jaune (Eunicella cavolini) : petits buissons, relevés entre 23 et 43 m sur les stations de suivi du
- * coralligène du Frioul à Riou (réseau RECOR, consulté en 12/2026). Tailles de maquette, plus grandes
- * que nature pour rester lisibles (jaunes relevées : 20 à 35 cm).
+ * Jaune (Eunicella cavolini) : petits buissons, relevés jusqu'à 43 m sur les stations de suivi du
+ * coralligène du Frioul à Riou (réseau RECOR, consulté en 12/2026), et plus haut que la rouge : des
+ * gorgones sont signalées sur des sites de 18 à 20 m de fond à l'île Plane (fiches OFB 2021).
+ * Tailles de maquette, plus grandes que nature pour rester lisibles (jaunes relevées : 20 à 35 cm).
  * depth : bande sur les parois ; mapped : bande sur le coralligène de la carte des fonds.
  */
 const GORGONS = {
   red: { base: '#9c1c22', mid: '#c8302c', tip: '#e8b23a', seed: 11, depth: [-22, -45], mapped: [-12, -60], size: [0.8, 1.6] },
-  yellow: { base: '#b08a12', mid: '#f2cf2e', tip: '#fff3a6', seed: 23, depth: [-23, -43], mapped: [-23, -43], size: [0.4, 0.7] },
+  yellow: { base: '#b08a12', mid: '#f2cf2e', tip: '#fff3a6', seed: 23, depth: [-15, -43], mapped: [-15, -43], size: [0.4, 0.7] },
 } as const;
 
 /** Un éventail de gorgone, dessiné une fois par espèce : branches sombres au pied, pointes claires. */
@@ -503,8 +504,9 @@ function gorgonTexture({ base, mid, tip }: { base: string; mid: string; tip: str
 /**
  * Les gorgones d'une espèce : sur les tombants (pente > 40°) dans sa bande de profondeur, un éventail
  * tous les 2 m environ, planté perpendiculairement à la paroi (tombants redressés compris) ; et sur le
- * coralligène de la carte des fonds, même là où le relief approché est trop lisse pour montrer la paroi.
- * Pas sur le sable ni l'herbier cartographiés. Un seul maillage par espèce (instances).
+ * coralligène de la carte des fonds, d'autant plus serrées que le fond est pentu (clairsemées sur le plat).
+ * Pas sur l'herbier ni sur le sable cartographiés, sauf au pied d'une paroi : la carte des fonds trace la
+ * limite roche/sable au milieu de la paroi. Un seul maillage par espèce (instances).
  */
 export function gorgons(t: Terrain, species: keyof typeof GORGONS = 'red', maxCount = 3500): InstancedMesh | null {
   const kindOf = GORGONS[species];
@@ -512,13 +514,17 @@ export function gorgons(t: Terrain, species: keyof typeof GORGONS = 'red', maxCo
   const spots: { p: Vector3; out: Vector3; size: number }[] = [];
   let s: number = kindOf.seed;
   const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  const rocky = (r: number, c: number) => {
+    const v = r < 0 || c < 0 || r >= t.size || c >= t.size ? HABITAT.none : t.habitat?.[r * t.size + c];
+    return v === HABITAT.rock || v === HABITAT.coralligenous;
+  };
   for (let row = 2; row < t.size - 2; row += 2) {
     for (let col = 2; col < t.size - 2; col += 2) {
       const k = row * t.size + col;
       const h = t.heights[k]!;
       const kind = t.habitat?.[k] ?? HABITAT.none;
       const mapped = kind === HABITAT.coralligenous && h < kindOf.mapped[0] && h > kindOf.mapped[1];
-      if (Number.isNaN(h) || kind === HABITAT.sediment || kind === HABITAT.posidonia) continue;
+      if (Number.isNaN(h) || kind === HABITAT.posidonia) continue;
       // Le relief approché compte aussi : il porte les tombants redressés (pente forte exigée plus bas).
       if (!mapped && (h > kindOf.depth[0] || h < kindOf.depth[1])) continue;
       const e = t.heights[row * t.size + col + 1]!;
@@ -529,7 +535,11 @@ export function gorgons(t: Terrain, species: keyof typeof GORGONS = 'red', maxCo
       const gx = (e - w) / (2 * t.spacing);
       const gz = (so - no) / (2 * t.spacing);
       const g = Math.hypot(gx, gz);
-      if ((!mapped && g < 0.85) || rnd() > (mapped ? 0.4 : 0.55)) continue;
+      if (!mapped && g < 0.85) continue;
+      // Paroi classée sable : elle compte si la roche est cartographiée juste au-dessus (à 6 m au plus, en montant).
+      if (kind === HABITAT.sediment && ![2, 4, 6].some((d) => rocky(Math.round(row + ((gz / g) * d) / t.spacing), Math.round(col + ((gx / g) * d) / t.spacing)))) continue;
+      // De 15 % des emplacements sur le plat à 55 % sur une paroi : les gorgones sont surtout sur les pentes.
+      if (rnd() > 0.15 + 0.4 * Math.min(1, g / 0.85)) continue;
       // Vers le large : à l'opposé de la montée du relief (au hasard sur un fond presque plat).
       const a = rnd() * Math.PI * 2;
       const out = g > 0.05 ? new Vector3(-gx / g, 0, -gz / g) : new Vector3(Math.cos(a), 0, Math.sin(a));
