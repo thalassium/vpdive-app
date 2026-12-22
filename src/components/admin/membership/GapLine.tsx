@@ -52,7 +52,8 @@ export function Line({ row, group, tick, sub, todo, action }: { row: Row; group:
       </th>
       {BASES.map((b) => (
         <td key={b} className="py-2.5 pr-4 text-muted break-words">
-          {row.view[group.key][b].text}
+          {/* Sans compte, il n'y a pas de fiche à lire : la colonne VPDive dit où en est le compte (« Aucun », « À relier »…). */}
+          {row.view[b === 'vpdive' && !row.match.member ? 'link' : group.key][b].text}
         </td>
       ))}
       <td className="py-2.5 pr-4">{todo}</td>

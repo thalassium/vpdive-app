@@ -9,7 +9,7 @@
  * membership.test.ts.
  */
 import { couldBeSamePerson, nameScore, normalizeName } from './fuzzy';
-import { frDate } from './dates';
+import { frDate, ymd } from './dates';
 
 // ── Saisons ──────────────────────────────────────────────────────
 
@@ -326,8 +326,8 @@ const shortLevels = (levels: string[]): string[] => [
       const depth = /(encadr|autonom)\S*\s+(?:à\s+)?(\d+)/i.exec(l);
       if (depth) return `P${depth[1]![0]!.toUpperCase()}${depth[2]}`;
       // Le code entier, jusqu'à l'espace ou la parenthèse : « (PN-C-ANMP) » n'est pas « (PN) ».
-      // shortcut: « (E1 + formation) » (enseignant handisub) donne « E1 », comme l'initiateur ; à revoir si d'autres codes VPDive ont une suite après un espace.
-      const code = /\((?!CMAS\b)([A-Z]{1,5}\d{0,2}(?:-[A-Z0-9]+)*)(?=[)\s-])/.exec(l);
+      // « (E1 + formation) » est un prérequis, pas le code : l’enseignant handisub est « (EH1 - Technique) ».
+      const code = /\((?!CMAS\b)([A-Z]{1,5}\d{0,2}(?:-[A-Z0-9]+)*)(?=[)-]|\s(?!\+))/.exec(l);
       if (code) return code[1]!;
       // Sans code entre parenthèses : « Plongeur Niveau 5 - Directeur de plongée… » → « P5 ».
       const diver = /plongeu\S*\s+niveau\s+(\d)/i.exec(l);
@@ -646,13 +646,19 @@ const withinName = (a: string, b: string) => {
   return short!.length > 1 && short!.every((w) => long!.includes(w));
 };
 
+/** 18 ans révolus ; faux si la date de naissance est inconnue. */
+export const isAdult = (birthDate: string, now = new Date()) => !!birthDate && birthDate <= ymd(new Date(now.getFullYear() - 18, now.getMonth(), now.getDate()));
+
 /**
  * Pas de fiche à son nom : les membres qui portent le même nom de famille, et
  * celui qui a payé sur HelloAsso s'il est membre (souvent le parent d'un
  * mineur). Le payeur d'abord. `surnames` : le nom de famille VPDive par compte,
  * sans quoi un prénom passe pour un nom (« Paul CLAUDE » / « Claude Roche »).
+ * Un adulte n'est rattaché à personne : souvent c'est lui le parent, qui a payé
+ * pour un enfant membre.
  */
-export function familyCandidates(p: Pick<Person, 'name' | 'lastName' | 'payerName'>, directory: VpMember[], surnames: Record<string, string | undefined> = {}, max = 4): VpMember[] {
+export function familyCandidates(p: Pick<Person, 'name' | 'lastName' | 'payerName' | 'birthDate'>, directory: VpMember[], surnames: Record<string, string | undefined> = {}, now = new Date()): VpMember[] {
+  if (isAdult(p.birthDate, now)) return [];
   const last = normalizeName(p.lastName).split(' ').filter((w) => w.length > 1);
   const payer = p.payerName && !sameName(p.payerName, p.name) ? p.payerName : '';
   const scored = directory
@@ -664,7 +670,7 @@ export function familyCandidates(p: Pick<Person, 'name' | 'lastName' | 'payerNam
     })
     .filter((x) => x.rank > 0 && !sameName(x.m.name, p.name))
     .sort((a, b) => b.rank - a.rank || a.m.name.localeCompare(b.m.name, 'fr'));
-  return scored.slice(0, max).map((x) => x.m);
+  return scored.slice(0, 4).map((x) => x.m);
 }
 
 export function matchPerson(p: Person, directory: VpMember[], records: Record<string, VpRecord | undefined>, link?: LinkChoice, found = candidatesFor(p, directory)): Match {
@@ -910,15 +916,6 @@ export function accountView(p: Person, match: Match, family: VpMember[]): ItemVi
           ? { mark: 'diff', text: 'À rattacher' }
           : { mark: 'missing', text: 'Aucun' };
   return { vpdive, helloasso: p.ha ? { mark: 'ok', text: 'Oui' } : NA, ffessm: p.ffessm ? { mark: 'ok', text: p.ffessm.licence } : NA };
-}
-
-/**
- * Mineur sans fiche rattaché au compte d'un parent : rien à lire côté VPDive,
- * ce n'est pas un écart (« rattaché au compte de X » au lieu de « fiche à trouver »).
- */
-export function attachedView(v: PersonView, parent: string): PersonView {
-  const attach = (i: ItemView): ItemView => (i.vpdive.text === 'fiche à trouver' ? { ...i, vpdive: { mark: 'na', text: `rattaché au compte de ${parent}` } } : i);
-  return { licence: attach(v.licence), adhesion: attach(v.adhesion), brevets: attach(v.brevets), insurance: attach(v.insurance) };
 }
 
 // ── Corrections rapides (étape 3) et arbitrage (étape 4) ──────────

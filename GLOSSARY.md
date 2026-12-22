@@ -24,7 +24,7 @@
 
 **À relier** : un compte VPDive ressemble à la Personne, sans preuve. Un admin dit si c'est elle.
 
-**En attente de rattachement** : une Personne sans fiche à son nom, dont un parent (même nom de famille, ou payeur HelloAsso) a un compte VPDive. Un admin la rattache à ce compte : elle devient **rattachée** (« Compte de [parent] »), et il n'y a plus rien à faire pour elle.
+**En attente de rattachement** : un mineur (ou une Personne sans date de naissance connue) sans fiche à son nom, dont un parent (même nom de famille, ou payeur HelloAsso) a un compte VPDive. Un admin le rattache à ce compte : il devient **rattaché** (« Compte de [parent] »), et il n'y a plus rien à faire pour lui.
 
 **Payeur** : qui a payé sur HelloAsso quand ce n'est pas la Personne, souvent un parent sans compte VPDive. Affiché entre parenthèses après le nom.
 

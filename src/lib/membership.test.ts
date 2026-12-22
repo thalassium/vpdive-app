@@ -22,6 +22,7 @@ import {
   quickFixes,
   arbitrageCases,
   familyCandidates,
+  isAdult,
   matchPerson,
   parseFfessmCsv,
   decodeExport,
@@ -30,7 +31,6 @@ import {
   tierKind,
   vpdiveInsurance,
   insuranceView,
-  attachedView,
   haInsurance,
   gapsOf,
   accountView,
@@ -190,6 +190,9 @@ test('adhésion : saison absente ❌, statut Invité ⚠️, à jour ✅ ; breve
   // Deux niveaux différents n'ont jamais le même code : la profondeur des aptitudes, la discipline du RIFA, le code entier.
   const distinct = ['P - Plongeur autonome à 40m', 'P-Plongeur autonome à 20m', 'Plongeur Autonome 40m', 'P - Plongeur encadré à 40m', 'P - Réaction et intervention face à un accident - Plongée', 'A - Réaction et intervention face à un accident - Apnée', 'Plongeur Nitrox Confirmé (PN-C-ANMP) A.N.M.P.', 'P - Plongeur Nitrox (base) (PN) F.F.E.S.S.M.'];
   assert.equal(brevetsView(lea!, rec({ levels: distinct }), {}).vpdive.text, 'PN, PA40, PA20, PE40, RIFA-P, RIFA-A, PN-C-ANMP');
+  // « (E1 + formation) » est un prérequis : l'enseignant handisub n'est pas un initiateur (E1).
+  const teachers = ['P - Initiateur (E1) F.F.E.S.S.M.', 'PSH - Enseignant pour plongeur en situation de handicap modéré (E1 + formation) (EH1 - Technique) F.F.E.S.S.M.', 'PSH - Enseignant handicap (E1 + formation)'];
+  assert.equal(brevetsView(lea!, rec({ levels: teachers }), {}).vpdive.text, 'E1, EH1, PSH - Enseignant handicap (E1 + formation)');
   const v = viewOf(lea!, rec({ seasons: ['2027'] }), 2027, null);
   assert.equal(v.licence.vpdive.mark, 'missing');
 });
@@ -447,13 +450,6 @@ test('assurance payée sur HelloAsso ⇒ dans VPDive : correction rapide si sûr
   assert.equal(haInsurance('Assurance Formule 3 Top'), 'Loisir 3 Top');
 });
 
-test('mineur rattaché au compte d’un parent : « rattaché au compte de … », pas un écart côté VPDive', () => {
-  const [tom] = buildPeople([item({ firstName: 'Tom', lastName: 'Petit', birthDate: '2012-05-05' })], [], 2027);
-  const v = attachedView(viewOf(tom!, null, 2027, null), 'PETIT Marc');
-  assert.equal(v.adhesion.vpdive.text, 'rattaché au compte de PETIT Marc');
-  assert.equal(v.adhesion.vpdive.mark, 'na');
-});
-
 test('parents : même nom de famille ou payeur HelloAsso ; un seul compte au même nom (accents près) est sûr', () => {
   const [tom] = buildPeople([item({ firstName: 'Tom', lastName: 'Petit', birthDate: '2012-05-05', payerName: 'Claire Durand' })], [], 2027);
   const dir: VpMember[] = [
@@ -461,7 +457,11 @@ test('parents : même nom de famille ou payeur HelloAsso ; un seul compte au mê
     { id: 'b', name: 'DURAND Claire', picture: '' },
     { id: 'c', name: 'MARTIN Léa', picture: '' },
   ];
-  assert.deepEqual(familyCandidates(tom!, dir).map((m) => m.id), ['b', 'a'], 'le payeur d’abord, puis le même nom');
+  const now = new Date(2026, 11, 22);
+  assert.deepEqual(familyCandidates(tom!, dir, {}, now).map((m) => m.id), ['b', 'a'], 'le payeur d’abord, puis le même nom');
+  assert.deepEqual(familyCandidates({ ...tom!, birthDate: '1980-05-05' }, dir, {}, now), [], 'un adulte n’est pas rattaché à un parent');
+  assert.equal(familyCandidates({ ...tom!, birthDate: '' }, dir, {}, now).length, 2, 'naissance inconnue : proposé');
+  assert.deepEqual(['2008-12-22', '2008-12-23', ''].map((d) => isAdult(d, now)), [true, false, false], 'le jour des 18 ans, la veille, inconnu');
   const linked = matchPerson(tom!, dir, {}, { uct: 'b', by: 'Lucas', at: '', relation: 'parent' });
   assert.equal(linked.status, 'missing');
   assert.equal(linked.parent?.id, 'b');
@@ -638,13 +638,13 @@ test('rapprochement : licence prise ailleurs, licence payée introuvable, e-mail
 });
 
 test('à relier : la famille se cherche sur le nom de famille VPDive, pas sur un prénom ; un autre nom né un autre jour n’est pas proposé', () => {
-  const [olivier] = buildPeople([item({ firstName: 'Paul', lastName: 'CLAUDE', birthDate: '1970-01-01' })], [], 2027);
+  const [olivier] = buildPeople([item({ firstName: 'Paul', lastName: 'CLAUDE', birthDate: '2015-01-01' })], [], 2027);
   const dir: VpMember[] = [
     { id: 'v', name: 'Claude Roche', picture: '' },
     { id: 's', name: 'Anne Claude', picture: '' },
   ];
-  assert.deepEqual(familyCandidates(olivier!, dir, { v: 'Roche', s: 'Claude' }).map((m) => m.id), ['s']);
-  assert.deepEqual(familyCandidates(olivier!, dir).map((m) => m.id), ['s', 'v'], 'nom de famille inconnu : tout mot du nom');
+  assert.deepEqual(familyCandidates(olivier!, dir, { v: 'Roche', s: 'Claude' }, new Date(2026, 11, 22)).map((m) => m.id), ['s']);
+  assert.deepEqual(familyCandidates(olivier!, dir, {}, new Date(2026, 11, 22)).map((m) => m.id), ['s', 'v'], 'nom de famille inconnu : tout mot du nom');
   // Même e-mail (foyer), autre nom, autre naissance : le compte d'un proche, pas le sien.
   const rec = (birthday: string): VpRecord => ({ email: 'lea@example.org', birthday, seasons: [], licences: [], insurance: '', insuranceYear: null, member: true, levels: [] });
   const [yann] = buildPeople([item({ firstName: 'Yann', lastName: 'Moreau', birthDate: '1975-02-03', payerName: 'Julie Moreau' })], [], 2027);

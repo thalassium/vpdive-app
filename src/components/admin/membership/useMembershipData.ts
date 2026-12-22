@@ -10,8 +10,8 @@ import {
   acceptanceOf,
   gapsOf,
   linkFor,
-  attachedView,
   familyCandidates,
+  isAdult,
   lackingBrevets,
   arbitrageCases,
   quickFixes,
@@ -137,7 +137,10 @@ export function useMembershipData({ onStatus, onWriting, forgetRef }: Options) {
     () => {
       if (!people || !directory || !index) return [];
       const surnames = Object.fromEntries(index.map((m) => [m.uct, m.lastName]));
-      return people.map((p) => { const strong = strongCandidates(p, index); return { found: strong.length ? strong : candidatesFor(p, directory), family: familyCandidates(p, directory, surnames) }; });
+      // Un frère ou une sœur mineurs ne sont pas des parents.
+      const minors = new Set(index.filter((m) => m.birthday && !isAdult(m.birthday)).map((m) => m.uct));
+      const parents = directory.filter((m) => !minors.has(m.id));
+      return people.map((p) => { const strong = strongCandidates(p, index); return { found: strong.length ? strong : candidatesFor(p, directory), family: familyCandidates(p, parents, surnames) }; });
     },
     [people, directory, index],
   );
@@ -231,9 +234,7 @@ export function useMembershipData({ onStatus, onWriting, forgetRef }: Options) {
     if (!people || !directory || !links || !index) return [];
     const rowOf = (p: Person, match: Match, kin: VpMember[], cands: VpMember[]): Row => {
       const record = match.member ? (records[match.member.id] ?? null) : null;
-      // Mineur rattaché au compte d'un parent : pas de fiche à lire, ce n'est pas un écart.
-      const base = viewOf(p, record, season, brevets, brevetMap);
-      const view = match.parent ? attachedView(base, match.parent.name) : base;
+      const view = viewOf(p, record, season, brevets, brevetMap);
       const fixes = quickFixes(p, match, record, season, lackingBrevets(p, record, brevets, brevetMap));
       const family = match.status === 'missing' && !match.why ? kin : [];
       const cases = arbitrageCases(p, match, record, view, season, family);
