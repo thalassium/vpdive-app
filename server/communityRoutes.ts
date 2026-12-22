@@ -19,7 +19,7 @@
  *   POST ?action=push {op: subscribe, subscription} | {op: unsubscribe, endpoint}   appareils de l'appelant
  *   POST ?action=push {op: mute, id, muted}                   sourdine d'un groupe pour l'appelant
  *   GET  ?action=thread&id=<projet>[&read=1]                  fil de discussion d'un projet ; read=1 : membres, le marque lu
- *   POST ?action=thread {op: post|delete, id, …}              écrire : membres du projet ; supprimer : auteur ou admin
+ *   POST ?action=thread {op: post|edit|delete, id, …}         écrire : membres du projet ; modifier : auteur ; supprimer : auteur ou admin
  *   GET  ?action=calendar_feeds                               admins : agendas importés (adresse masquée)
  *   POST ?action=calendar_feeds {op: add|remove, …}            admins
  *   GET  ?action=ical_link                                    jeton du flux « Mes événements » (créé au besoin)
@@ -60,6 +60,7 @@ import {
   coverImage,
   createGroup,
   deleteMessage,
+  editMessage,
   deleteEvent,
   deleteGroup,
   editEvent,
@@ -443,6 +444,9 @@ export async function communityAction(action: string, ctx: CommunityContext): Pr
       if (posted) await notify(ctx, club, g, posted);
     } else if (body.op === 'delete') {
       list = await guard(() => ctx.updateShared<ThreadMessage[]>(store, threadKey(club, g.id), (cur) => deleteMessage(cur, body.message, me, admin)));
+    } else if (body.op === 'edit') {
+      if (!isMember(g, me.uct)) throw new HttpError(403, 'Réservé aux membres du groupe.');
+      list = await guard(() => ctx.updateShared<ThreadMessage[]>(store, threadKey(club, g.id), (cur) => editMessage(cur, body.message, body.text, me)));
     } else throw new HttpError(400, 'Opération inconnue.');
     return json({ messages: list });
   }

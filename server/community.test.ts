@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  Forbidden,
   InvalidInput,
   addFeed,
   createGroup,
@@ -12,6 +13,7 @@ import {
   joinGroup,
   coverImage,
   deleteMessage,
+  editMessage,
   postMessage,
   canManage,
   groupFields,
@@ -197,6 +199,17 @@ test('fil d\'un projet : borné à 200 messages, suppression par l\'auteur ou un
   assert.throws(() => deleteMessage(list, id, ANNE, false), InvalidInput);
   assert.equal(deleteMessage(list, id, ANNE, true).length, 199);
   assert.equal(deleteMessage(list, id, BOB, false).length, 199);
+});
+
+test('fil d\'un projet : seul l\'auteur modifie son message, qui garde sa place et porte la marque « modifié »', () => {
+  const list = postMessage(postMessage(null, 'Rdv samdi', ANNE, new Date('2026-12-19T10:00:00Z')), 'Ok', BOB);
+  const id = list[0]!.id;
+  const edited = editMessage(list, id, '  Rdv samedi  ', ANNE);
+  assert.deepEqual(edited[0], { id, by: ANNE, at: '2026-12-19T10:00:00.000Z', text: 'Rdv samedi', edited: true });
+  assert.equal(edited[1], list[1], 'les autres messages ne bougent pas');
+  assert.throws(() => editMessage(list, id, 'Piraté', BOB), Forbidden, 'pas par un autre, même admin');
+  assert.throws(() => editMessage(list, id, '   ', ANNE), InvalidInput);
+  assert.throws(() => editMessage(list, 'inconnu', 'Texte', ANNE), InvalidInput);
 });
 
 test('visuel : data URL d\'image, taille bornée', () => {

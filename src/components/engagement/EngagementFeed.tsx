@@ -22,14 +22,15 @@ export function EngagementFeed({
   groups,
   clubChanges,
   onOpenEvent,
-  onOpenGroup,
+  onOpenChat,
 }: {
   me: Person;
   admin: boolean;
   groups: WorkGroup[] | null;
   clubChanges: number;
   onOpenEvent: (e: ClubEvent) => void;
-  onOpenGroup: (g: WorkGroup) => void;
+  /** Vers le groupe du projet dans la Messagerie. */
+  onOpenChat: (groupId: string) => void;
 }) {
   const [events, setEvents] = useState<ClubEvent[] | null>(null);
   const [eventsError, setEventsError] = useState<string | null>(null);
@@ -94,7 +95,7 @@ export function EngagementFeed({
         <Tile tone="paper" list={shown} error={chatsError} empty="Aucune discussion dans vos projets.">
           {shown?.map(({ group, last }) => (
             <li key={group.id}>
-              <button type="button" onClick={() => onOpenGroup(group)} className="w-full text-left px-4 py-3 flex items-center gap-3 hover:bg-raised">
+              <button type="button" onClick={() => onOpenChat(group.id)} className="w-full text-left px-4 py-3 flex items-center gap-3 hover:bg-raised">
                 <span className="flex-1 min-w-0">
                   <span className="block font-semibold text-ink truncate">{group.name}</span>
                   <span className="block text-sm text-muted truncate">

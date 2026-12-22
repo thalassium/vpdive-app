@@ -25,6 +25,8 @@ export interface ChatMessage {
   from: string;
   text: string;
   at: string;
+  /** Modifié par son auteur après l'envoi (groupes Gabian). */
+  edited?: true;
 }
 export interface ChatSummary {
   id: string;

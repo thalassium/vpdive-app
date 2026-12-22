@@ -11,6 +11,8 @@ export interface HeaderMenuItem {
   group?: string;
   /** Réservé aux admins (et au DP d'une sortie) : barre du capitaine et couleur dorée. */
   captain?: boolean;
+  /** Panneau du bas : lancé dans le geste même, avant la fermeture (le presse-papiers l'exige). */
+  immediate?: boolean;
   onClick: () => void;
 }
 

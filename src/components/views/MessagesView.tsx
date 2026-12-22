@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
-import { ArrowLeft, Bell, BellOff, ChevronDown, Hash, LogOut, Pencil, Plus, SendHorizontal, Trash2, UserPlus, Users, X } from 'lucide-react';
+import { ArrowLeft, Bell, BellOff, Check, ChevronDown, Copy, Hash, LogOut, Pencil, Plus, SendHorizontal, Trash2, UserPlus, Users, X } from 'lucide-react';
 import { Avatar } from '../Avatar';
 import { CountBadge } from '../CountBadge';
 import { EmptyCard, Failure } from '../Feedback';
@@ -16,6 +16,10 @@ import { groupInbox, useGroupInbox } from '../../hooks/useGroupInbox';
 import type { GroupChange } from '../../lib/groupInbox';
 import { onMessageInGroup } from '../../lib/push';
 import { MemberSearch } from '../dp/MemberSearch';
+import { MessageMenu } from '../MessageMenu';
+import { useLongPress } from '../../hooks/useLongPress';
+import { MenuSheet } from '../MenuSheet';
+import type { HeaderMenuItem } from '../HeaderMenu';
 import { useConfirm } from '../../hooks/useConfirm';
 import { useChatSession } from '../../hooks/useChatSession';
 
@@ -140,6 +144,11 @@ export function MessagesView({
   const [showMembers, setShowMembers] = useState(false);
 
   const [draft, setDraft] = useState('');
+  /** Message en cours de modification dans le champ de saisie ; `before` : ce qui y était écrit, rendu à la sortie. */
+  const [edit, setEditing] = useState<{ id: string; before: string } | null>(null);
+  /** Message touché d'un appui long : son panneau d'actions est ouvert. */
+  const [pressed, setPressed] = useState<Shown | null>(null);
+  const { confirm, confirmDialog } = useConfirm();
 
   // Les props, lues depuis les minuteries sans les relancer.
   const onReadRef = useRef(onRead);
@@ -179,6 +188,8 @@ export function MessagesView({
     },
   );
   const { open, thread, outbox, notice } = chat;
+  // Message supprimé entre-temps : la modification s'arrête, le texte corrigé reste dans le champ (à envoyer comme un nouveau message).
+  const editing = edit && thread?.messages.some((m) => m.id === edit.id) ? edit : null;
 
   const notifyRead = () => onReadRef.current();
 
@@ -261,6 +272,8 @@ export function MessagesView({
   const showList = useCallback(() => {
     session.close();
     setComposing(false);
+    setEditing(null);
+    setDraft('');
   }, [session]);
   /** Retour à la liste par un bouton : on retire aussi l'entrée d'historique (son popstate referme). */
   const backToList = () => {
@@ -281,6 +294,7 @@ export function MessagesView({
     enterSubScreen();
     scrollKeyRef.current = '';
     setDraft('');
+    setEditing(null);
     setChats((list) => list && list.map((x) => (x.id === c.id ? { ...x, unread: false } : x)));
     if (isGabianGroup(c.id)) groupInbox.markRead(projectIdOf(c.id));
     if (await session.open(c)) notifyRead();
@@ -353,20 +367,51 @@ export function MessagesView({
     el.style.overflowY = el.scrollHeight > el.clientHeight ? 'auto' : 'hidden';
   }, [draft, thread]);
 
-  const send = (e?: FormEvent) => {
+  const startEdit = (m: Shown) => {
+    setEditing({ id: m.id, before: editing ? editing.before : draft });
+    setDraft(m.text);
+  };
+  // Le champ prend le focus une fois le menu (ou le panneau) refermé.
+  const editingId = editing?.id;
+  useEffect(() => {
+    if (editingId) textareaRef.current?.focus();
+  }, [editingId]);
+  const stopEdit = () => {
+    setDraft(editing?.before ?? '');
+    setEditing(null);
+  };
+
+  const send = async (e?: FormEvent) => {
     e?.preventDefault();
     const text = draft.trim();
     // locked : premier message d'une nouvelle conversation en route, un second la doublerait.
     if (!open || !thread || !text || chat.locked) return;
-    setDraft('');
     textareaRef.current?.focus();
-    void session.send(text);
+    if (!editing) {
+      setDraft('');
+      void session.send(text);
+      return;
+    }
+    // Refusé : le texte reste dans le champ, l'erreur s'affiche au-dessus du fil.
+    const unchanged = thread.messages.find((m) => m.id === editing.id)?.text === text;
+    if (unchanged || (await session.edit(editing.id, text))) stopEdit();
+  };
+
+  const remove = async (m: Shown) => {
+    if (!(await confirm({ title: 'Supprimer ce message ?', message: 'Il est effacé pour tous.', confirmLabel: 'Supprimer', danger: true }))) return;
+    // Supprimé pendant qu'on le corrigeait : le champ rend ce qui y était écrit avant.
+    if ((await session.remove(m.id)) && editing?.id === m.id) stopEdit();
   };
 
   const onComposerKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === 'Escape' && editing) {
+      e.preventDefault();
+      stopEdit();
+      return;
+    }
     if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing || !hasFinePointer()) return;
     e.preventDefault();
-    send();
+    void send();
   };
 
   const current = thread ?? open;
@@ -375,6 +420,24 @@ export function MessagesView({
     uct === me.uct ? { name: me.name, picture: me.picture } : (members.find((m) => m.uct === uct) ?? { name: 'Membre' });
   const shown: Shown[] = thread ? [...thread.messages, ...outbox.map((o) => ({ id: o.id, from: me.uct, text: o.text, at: o.at, status: o.status, error: o.error }))] : [];
   const gabian = !!open && isGabianGroup(open.id);
+  /** Ce qu'on peut faire d'un message d'un groupe : son auteur le modifie, son auteur ou un admin le supprime (le serveur vérifie). */
+  const writesOn = (m: Shown): HeaderMenuItem[] => {
+    // locked : une écriture en cours doit aboutir avant la suivante.
+    if (!gabian || m.status || chat.locked) return [];
+    const mine = m.from === me.uct;
+    return [
+      ...(mine ? [{ icon: <Pencil className="w-4 h-4" />, label: 'Modifier', onClick: () => startEdit(m) }] : []),
+      ...(mine || admin ? [{ icon: <Trash2 className="w-4 h-4 text-danger" />, label: 'Supprimer', onClick: () => void remove(m) }] : []),
+    ];
+  };
+  // L'appui long remplace la sélection du texte : « Copier » d'abord, sur tout message.
+  // shortcut: un refus du presse-papiers est tu, ouvrir la fenêtre « Copiez… » si un membre le signale.
+  const copyItem = (m: Shown): HeaderMenuItem => ({
+    icon: <Copy className="w-4 h-4" />,
+    label: 'Copier',
+    immediate: true,
+    onClick: () => void navigator.clipboard?.writeText(m.text).catch(() => {}),
+  });
   const openGroup = gabian ? groups?.find((g) => g.id === projectIdOf(open.id)) : undefined;
   // Un groupe suit la liste relue (renommé, ou fil lu avant que la liste ne le connaisse).
   const title = openGroup?.name ?? current?.title ?? '';
@@ -560,15 +623,15 @@ export function MessagesView({
                         {g.messages.map((m, i) => {
                           const prev = g.messages[i - 1];
                           const head = !prev || prev.from !== m.from || Date.parse(m.at) - Date.parse(prev.at) > SAME_RUN_MS;
-                          const removable = gabian && !m.status && (admin || m.from === me.uct);
                           return (
                             <MessageRow
                               key={m.id}
                               message={m}
                               author={head ? author(m.from) : null}
                               onRetry={() => void session.retry(m.id)}
-                              onRemove={removable ? () => void session.remove(m.id) : undefined}
-                              busy={chat.locked}
+                              actions={writesOn(m)}
+                              onLongPress={m.status ? undefined : () => setPressed(m)}
+                              editing={editing?.id === m.id}
                             />
                           );
                         })}
@@ -580,10 +643,19 @@ export function MessagesView({
 
                 {thread && !thread.canRespond && <p className="py-3 md:px-5 text-sm text-muted border-t border-line">Conversation fermée sur VPDive.</p>}
                 {thread && thread.canRespond && (
-                  <form onSubmit={send} className="sticky bottom-[calc(var(--tab-bar)_+_env(safe-area-inset-bottom))] sm:bottom-0 md:static z-10 bg-sheet -mx-4 px-4 sm:mx-0 sm:px-0 md:px-5 py-3">
+                  <form onSubmit={(e) => void send(e)} className="sticky bottom-[calc(var(--tab-bar)_+_env(safe-area-inset-bottom))] sm:bottom-0 md:static z-10 bg-sheet -mx-4 px-4 sm:mx-0 sm:px-0 md:px-5 py-3">
+                    {editing && (
+                      <p className="flex items-center gap-2 pb-1.5 pl-1 text-sm text-muted">
+                        <Pencil aria-hidden className="w-4 h-4 text-brand" />
+                        <span className="flex-1">Modification</span>
+                        <button type="button" onClick={stopEdit} className="icon-btn sm:w-8 sm:h-8" aria-label="Annuler la modification" title="Annuler la modification">
+                          <X className="w-4 h-4" />
+                        </button>
+                      </p>
+                    )}
                     <div className="paper flex items-end gap-1.5 rounded-xl border border-field-border bg-field pl-3 pr-1.5 py-1.5 focus-within:border-brand focus-within:ring-2 focus-within:ring-focus">
                       <label htmlFor="message-draft" className="sr-only">
-                        Votre message
+                        {editing ? 'Votre message, à corriger' : 'Votre message'}
                       </label>
                       <textarea
                         id="message-draft"
@@ -600,10 +672,10 @@ export function MessagesView({
                       <button
                         type="submit"
                         disabled={!draft.trim() || chat.locked}
-                        aria-label="Envoyer"
+                        aria-label={editing ? 'Enregistrer la modification' : 'Envoyer'}
                         className="w-10 h-10 shrink-0 rounded-lg inline-flex items-center justify-center bg-fill text-on-fill hover:bg-fill-hover disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                       >
-                        <SendHorizontal className="w-5 h-5" />
+                        {editing ? <Check className="w-5 h-5" /> : <SendHorizontal className="w-5 h-5" />}
                       </button>
                     </div>
                   </form>
@@ -613,6 +685,8 @@ export function MessagesView({
           </section>
         </div>
       )}
+      {pressed && <MenuSheet label="Message" items={[copyItem(pressed), ...writesOn(pressed)]} onClose={() => setPressed(null)} />}
+      {confirmDialog}
       {!open && !composing && !failedFirst && !empty && (
         <Fab label="Nouvelle conversation" onClick={() => startComposing()}>
           <Plus className="w-6 h-6" />
@@ -692,23 +766,34 @@ function InboxRow({ chat: c, me, active, muted, onOpen }: { chat: ChatSummary; m
   );
 }
 
-/** Un message, à la manière d'un fil d'équipe : photo et nom en tête d'une série, puis le texte seul. */
+/**
+ * Un message, à la manière d'un fil d'équipe : photo et nom en tête d'une série, puis le texte seul.
+ * Ses actions : trois points au survol (souris), appui long (doigt) ; le texte garde toute la largeur.
+ */
 function MessageRow({
   message: m,
   author,
   onRetry,
-  onRemove,
-  busy,
+  actions,
+  onLongPress,
+  editing,
 }: {
   message: Shown;
   author: { name: string; picture?: string } | null;
   onRetry: () => void;
-  onRemove?: () => void;
-  busy: boolean;
+  /** Ce que le menu des trois points propose ; vide : pas de menu. */
+  actions: HeaderMenuItem[];
+  onLongPress?: () => void;
+  /** En cours de modification dans le champ de saisie. */
+  editing: boolean;
 }) {
   const d = parseDate(m.at);
+  const press = useLongPress(onLongPress);
   return (
-    <div className={`group flex gap-3 -mx-2 px-2 rounded-lg md:hover:bg-raised/60 ${author ? 'pt-2 pb-0.5' : 'py-0.5'}`}>
+    <div
+      {...press}
+      className={`group relative flex gap-3 -mx-2 px-2 rounded-lg hover:bg-raised/60 ${onLongPress ? 'pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none]' : ''} ${editing ? 'bg-raised' : ''} ${author ? 'pt-2 pb-0.5' : 'py-0.5'}`}
+    >
       <div className="w-9 shrink-0">
         {author ? (
           <Avatar name={author.name} picture={author.picture} size="md" />
@@ -723,7 +808,10 @@ function MessageRow({
             <span className="text-xs text-muted tabular-nums shrink-0">{m.status === 'sending' ? 'Envoi…' : d ? hhmm(d) : ''}</span>
           </p>
         )}
-        <p className={`whitespace-pre-wrap break-words text-ink leading-relaxed ${m.status ? 'opacity-60' : ''}`}>{m.text}</p>
+        <p className={`whitespace-pre-wrap break-words text-ink leading-relaxed ${m.status ? 'opacity-60' : ''}`}>
+          {m.text}
+          {m.edited && <span className="text-xs text-muted"> (modifié)</span>}
+        </p>
         {!author && m.status === 'sending' && <p className="text-xs text-muted">Envoi…</p>}
         {m.status === 'failed' && (
           <p className="text-sm text-danger mt-0.5">
@@ -734,18 +822,7 @@ function MessageRow({
           </p>
         )}
       </div>
-      {onRemove && (
-        <button
-          type="button"
-          onClick={onRemove}
-          disabled={busy}
-          aria-label="Supprimer le message"
-          title="Supprimer le message"
-          className="icon-btn sm:w-8 sm:h-8 self-start text-muted hover:text-danger md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100 disabled:opacity-40"
-        >
-          <Trash2 className="w-4 h-4" />
-        </button>
-      )}
+      {actions.length > 0 && <MessageMenu items={actions} />}
     </div>
   );
 }

@@ -203,15 +203,16 @@ test('session perdue : l’échec n’est ni montré ni annoncé', async () => {
   assert.equal(await s.reload(false), true);
 });
 
-test('fil de projet : après une session perdue puis retrouvée, Envoyer repart', async () => {
+test('modifier : après une session perdue puis retrouvée, l’écriture repart', async () => {
   const p = memoryProject();
-  const s = createChatSession<Conv, unknown>(p.port, { delivery: 'pessimistic' });
+  p.fils.set('g', [{ id: 'm0', text: 'a' }]);
+  const s = createChatSession<Conv, unknown>(p.port);
   await s.open({ id: 'g', title: '' });
   p.fail(new SessionExpiredError());
-  assert.equal(await s.send('a'), false);
+  assert.equal(await s.edit('m0', 'b'), false);
   assert.equal(s.getState().error, null);
   p.fail(null);
-  assert.equal(await s.send('b'), true);
+  assert.equal(await s.edit('m0', 'c'), true);
 });
 
 /** Fil de projet en mémoire, comme communityApi : chaque écriture rend tout le fil. */
@@ -235,6 +236,7 @@ function memoryProject() {
   const port: ChatPort<Msg[]> = {
     read: async (id) => fils.get(id) ?? [],
     send: async (id, text) => ({ id, thread: await write(id, (l) => [...l, { id: `m${++n}`, text }]) }),
+    edit: (id, messageId, text) => write(id, (l) => l.map((m) => (m.id === messageId ? { ...m, text } : m))),
     remove: (id, messageId) => write(id, (l) => l.filter((m) => m.id !== messageId)),
   };
   return {
@@ -249,14 +251,14 @@ function memoryProject() {
   };
 }
 
-test('fil de projet (envoi pessimiste) : rien dans la boîte d’envoi, Envoyer bloqué jusqu’à la réponse, le fil rendu fait foi', async () => {
+test('modifier et retirer (écritures pessimistes) : Envoyer bloqué jusqu’à la réponse, le fil rendu fait foi', async () => {
   const project = memoryProject();
-  project.fils.set('g1', [{ id: 'm0', text: 'Qui vient samedi ?' }]);
-  const s = createChatSession<Conv, { id: string; text: string }[]>(project.port, { delivery: 'pessimistic' });
+  project.fils.set('g1', [{ id: 'm0', text: 'Qui vient samdi ?' }, { id: 'm1', text: 'Moi' }]);
+  const s = createChatSession<Conv, { id: string; text: string }[]>(project.port);
   await s.open({ id: 'g1', title: '' });
 
   project.hold();
-  const done = s.send('Moi');
+  const done = s.edit('m0', 'Qui vient samedi ?');
   assert.equal(s.getState().locked, true);
   assert.deepEqual(s.getState().outbox, []);
   project.releaseAll();
@@ -266,6 +268,7 @@ test('fil de projet (envoi pessimiste) : rien dans la boîte d’envoi, Envoyer 
     s.getState().thread?.map((m) => m.text),
     ['Qui vient samedi ?', 'Moi'],
   );
+  assert.equal(await s.edit('m0', '   '), false, 'pas de message vide');
 
   assert.equal(await s.remove('m0'), true);
   assert.deepEqual(
@@ -274,17 +277,18 @@ test('fil de projet (envoi pessimiste) : rien dans la boîte d’envoi, Envoyer 
   );
 });
 
-test('fil de projet : un envoi refusé laisse le fil intact et donne l’erreur', async () => {
+test('modifier : un refus laisse le fil intact et donne l’erreur', async () => {
   const project = memoryProject();
-  const s = createChatSession<Conv, { id: string; text: string }[]>(project.port, { delivery: 'pessimistic' });
+  project.fils.set('g1', [{ id: 'm0', text: 'Bonjour' }]);
+  const s = createChatSession<Conv, { id: string; text: string }[]>(project.port);
   await s.open({ id: 'g1', title: '' });
-  project.fail(new Error('Réservé aux membres du projet.'));
-  assert.equal(await s.send('Moi'), false);
+  project.fail(new Error('Seul son auteur modifie un message.'));
+  assert.equal(await s.edit('m0', 'Piraté'), false);
   const st = s.getState();
-  assert.deepEqual(st.thread, []);
+  assert.deepEqual(st.thread, [{ id: 'm0', text: 'Bonjour' }]);
   assert.deepEqual(st.outbox, []);
   assert.equal(st.locked, false);
-  assert.equal((st.error as Error).message, 'Réservé aux membres du projet.');
+  assert.equal((st.error as Error).message, 'Seul son auteur modifie un message.');
 });
 
 test('relecture : la discrète (minuterie) tait ses échecs, celle demandée les montre', async () => {

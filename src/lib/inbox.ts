@@ -39,6 +39,7 @@ export interface ThreadApi {
   thread(id: string, read?: boolean): Promise<ThreadMessage[]>;
   post(id: string, text: string): Promise<ThreadMessage[]>;
   unpost(id: string, message: string): Promise<ThreadMessage[]>;
+  edit(id: string, message: string, text: string): Promise<ThreadMessage[]>;
 }
 
 /**
@@ -52,7 +53,7 @@ export function gabianGroups(api: ThreadApi, find: (projectId: string) => GroupS
     // Un auteur qui a quitté le groupe garde son nom dans le fil.
     const members: ChatMember[] = [...base.members];
     for (const m of list) if (!members.some((x) => x.uct === m.by.uct)) members.push({ uct: m.by.uct, name: m.by.name, picture: '' });
-    const messages = list.map((m) => ({ id: m.id, from: m.by.uct, text: m.text, at: m.at }));
+    const messages = list.map((m) => ({ id: m.id, from: m.by.uct, text: m.text, at: m.at, edited: m.edited }));
     return { ...base, members, messages, last: messages.at(-1) ?? null, canRespond: true };
   };
   return {
@@ -60,6 +61,7 @@ export function gabianGroups(api: ThreadApi, find: (projectId: string) => GroupS
     read: async (id) => toThread(id, await api.thread(projectIdOf(id), true)),
     send: async (id, text) => ({ id, thread: toThread(id, await api.post(projectIdOf(id), text)) }),
     remove: async (id, messageId) => toThread(id, await api.unpost(projectIdOf(id), messageId)),
+    edit: async (id, messageId, text) => toThread(id, await api.edit(projectIdOf(id), messageId, text)),
   };
 }
 
@@ -73,6 +75,11 @@ export function inboxPort(groups: ChatPort<ChatThread>, vpdive: ChatPort<ChatThr
       const remove = to(id).remove;
       if (!remove) throw new Error('Ce message ne peut pas être supprimé ici.');
       return remove(id, messageId);
+    },
+    edit: async (id, messageId, text) => {
+      const edit = to(id).edit;
+      if (!edit) throw new Error('Ce message ne peut pas être modifié ici.');
+      return edit(id, messageId, text);
     },
     isDraft: (id) => !!to(id).isDraft?.(id),
   };

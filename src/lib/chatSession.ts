@@ -19,6 +19,8 @@ export interface ChatPort<T> {
   send(id: string, text: string): Promise<{ id: string; thread?: T } | null>;
   /** Retire un message ; rend le fil. */
   remove?(id: string, messageId: string): Promise<T>;
+  /** Remplace le texte d'un message ; rend le fil. */
+  edit?(id: string, messageId: string, text: string): Promise<T>;
   /** Vrai : la conversation n'existe qu'au premier message, un second la doublerait. */
   isDraft?(id: string): boolean;
 }
@@ -38,7 +40,7 @@ export interface ChatState<S, T> {
   open: S | null;
   thread: T | null;
   loading: boolean;
-  /** Dernier échec de lecture du fil (ou d'écriture, en envoi pessimiste) ; null sinon. */
+  /** Dernier échec de lecture du fil, ou d'une modification ou suppression de message ; null sinon. */
   error: unknown;
   outbox: Outgoing[];
   /** Envoyer bloqué : une écriture en cours doit aboutir avant la suivante. */
@@ -49,11 +51,6 @@ export interface ChatState<S, T> {
 type Ref = { id: string; title: string };
 
 export interface ChatSessionOptions<T> {
-  /**
-   * optimistic (défaut) : le message part dans la boîte d'envoi, on peut écrire la suite.
-   * pessimistic : rien n'est montré avant la réponse, Envoyer reste bloqué, l'échec va dans error.
-   */
-  delivery?: 'optimistic' | 'pessimistic';
   /** Fil lu (ouverture, relecture, après un envoi). */
   onThread?: (id: string, thread: T) => void;
   /** Message envoyé ; null : la conversation n'est pas encore joignable. */
@@ -66,7 +63,7 @@ export function createChatSession<S extends Ref, T>(port: ChatPort<T>, opts: Cha
   /** Change à chaque ouverture ou fermeture : une réponse d'une autre époque est périmée. */
   let epoch = 0;
   let nextTemp = 0;
-  /** Écriture pessimiste en cours. */
+  /** Modification ou suppression en cours : rien n'est montré avant la réponse, Envoyer reste bloqué. */
   let writing = false;
 
   const set = (patch: Partial<ChatState<S, T>>) => {
@@ -143,17 +140,17 @@ export function createChatSession<S extends Ref, T>(port: ChatPort<T>, opts: Cha
     }
   }
 
-  async function write(run: (id: string) => Promise<{ id: string; thread?: T } | null>, sent: boolean): Promise<boolean> {
+  /** Modifie ou retire un message : le fil rendu fait foi, l'échec va dans error. */
+  async function write(run: (id: string) => Promise<T>): Promise<boolean> {
     if (!state.open || state.locked) return false;
     const at = epoch;
     const { id, title } = state.open;
     writing = true;
     set({ error: null });
     try {
-      const r = await run(id);
+      const thread = await run(id);
       if (at !== epoch) return false;
-      await reconcile(at, id, r);
-      if (sent) opts.onSent?.(r && r.id);
+      await reconcile(at, id, { id, thread });
       return true;
     } catch (e) {
       if (failed(at, title, e)) set({ error: e });
@@ -204,7 +201,6 @@ export function createChatSession<S extends Ref, T>(port: ChatPort<T>, opts: Cha
     /** Envoie dans la conversation ouverte ; vrai une fois le message dans le fil. */
     send(text: string): Promise<boolean> {
       if (!text.trim()) return Promise.resolve(false);
-      if (opts.delivery === 'pessimistic') return write((id) => port.send(id, text), true);
       if (!state.open || state.locked) return Promise.resolve(false);
       const tempId = `local-${++nextTemp}`;
       set({ outbox: [...state.outbox, { id: tempId, text, at: new Date().toISOString(), status: 'sending' }] });
@@ -219,11 +215,18 @@ export function createChatSession<S extends Ref, T>(port: ChatPort<T>, opts: Cha
       return deliver(tempId, item.text);
     },
 
-    /** Retire un message (écriture pessimiste). */
+    /** Retire un message ; vrai une fois le fil à jour. */
     remove(messageId: string): Promise<boolean> {
       const remove = port.remove;
       if (!remove) return Promise.resolve(false);
-      return write(async (id) => ({ id, thread: await remove(id, messageId) }), false);
+      return write((id) => remove(id, messageId));
+    },
+
+    /** Remplace le texte d'un message ; vrai une fois le fil à jour. */
+    edit(messageId: string, text: string): Promise<boolean> {
+      const edit = port.edit;
+      if (!edit || !text.trim()) return Promise.resolve(false);
+      return write((id) => edit(id, messageId, text));
     },
   };
 }

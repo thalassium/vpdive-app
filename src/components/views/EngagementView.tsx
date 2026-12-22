@@ -36,6 +36,7 @@ export function EngagementView({
   onCreate,
   onThemes,
   onOpenEvent,
+  onOpenChat,
 }: {
   groups: WorkGroup[] | null;
   themes: ThemeInfo[] | null;
@@ -50,6 +51,8 @@ export function EngagementView({
   onCreate: (theme: ThemeId | null) => void;
   onThemes: (themes: ThemeInfo[]) => void;
   onOpenEvent: (e: ClubEvent) => void;
+  /** Vers le groupe d'un projet dans la Messagerie. */
+  onOpenChat: (groupId: string) => void;
 }) {
   const [open, setOpen] = useState<ThemeId | null>(null);
   const [busy, setBusy] = useState(false);
@@ -261,7 +264,7 @@ export function EngagementView({
               })}
             </ul>
             <div className="mt-6">
-              <EngagementFeed me={me} admin={admin} groups={groups} clubChanges={clubChanges} onOpenEvent={onOpenEvent} onOpenGroup={onOpen} />
+              <EngagementFeed me={me} admin={admin} groups={groups} clubChanges={clubChanges} onOpenEvent={onOpenEvent} onOpenChat={onOpenChat} />
             </div>
             {unsorted.length > 0 && <div className="mt-6">{projectList(unsorted)}</div>}
             {groups.length === 0 && <EmptyCard className="mt-6" title="Aucun projet pour l’instant." />}

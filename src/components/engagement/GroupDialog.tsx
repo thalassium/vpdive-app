@@ -3,7 +3,7 @@ import { CalendarPlus, ChevronRight, Pencil, Trash2, UserPlus, X } from 'lucide-
 import { Dialog, DialogHeader } from '../Dialog';
 import { Avatar } from '../Avatar';
 import { ThemeCover } from './ThemeCover';
-import { Thread } from './Thread';
+import { ThreadPreview } from './ThreadPreview';
 import { MemberSearch } from '../dp/MemberSearch';
 import { themeOf, themeTint } from '../../lib/themes';
 import { useConfirm } from '../../hooks/useConfirm';
@@ -14,7 +14,7 @@ import { message } from '../../lib/errors';
 import { isSessionLost } from '../../services/vpdive';
 
 /**
- * Un projet : visuel, description, actions à venir, membres, fil de discussion.
+ * Un projet : visuel, description, actions à venir, membres, aperçu de sa discussion.
  * Rejoindre et quitter ; son créateur et les admins le modifient et le suppriment,
  * un membre en ajoute un autre, un admin retire un membre.
  */
@@ -28,6 +28,7 @@ export function GroupDialog({
   onEdit,
   onPropose,
   onOpenEvent,
+  onDiscuss,
 }: {
   group: WorkGroup;
   /** Version du visuel du thème du projet. */
@@ -40,6 +41,8 @@ export function GroupDialog({
   onEdit: () => void;
   onPropose: () => void;
   onOpenEvent: (e: ClubEvent) => void;
+  /** Vers le groupe du projet dans la Messagerie (membres du projet). */
+  onDiscuss: () => void;
 }) {
   const titleId = useId();
   const { confirm, confirmDialog } = useConfirm();
@@ -197,7 +200,7 @@ export function GroupDialog({
           )}
         </section>
 
-        <Thread groupId={group.id} me={me} member={member} admin={admin} />
+        <ThreadPreview groupId={group.id} onOpen={member ? onDiscuss : undefined} />
 
         {error && (
           <p role="alert" className="p-3 rounded-xl bg-danger-soft text-danger text-sm">

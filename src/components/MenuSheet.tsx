@@ -13,6 +13,11 @@ import { MenuList, type HeaderMenuItem } from './HeaderMenu';
 export function MenuSheet({ label, items, onClose }: { label: string; items: HeaderMenuItem[]; onClose: () => void }) {
   const titleId = useId();
   const pick = (it: HeaderMenuItem) => {
+    if (it.immediate) {
+      it.onClick();
+      onClose();
+      return;
+    }
     let done = false;
     const run = () => {
       if (done) return;

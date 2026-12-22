@@ -81,6 +81,8 @@ export interface ThreadMessage {
   by: Person;
   at: string;
   text: string;
+  /** Modifié par son auteur après l'envoi. */
+  edited?: true;
 }
 
 export type GroupsDoc = Record<string, WorkGroup>;
@@ -381,6 +383,16 @@ export function deleteMessage(list: ThreadMessage[] | null, id: unknown, who: Pe
   if (!m) throw new InvalidInput('Ce message n’existe plus.');
   if (!admin && m.by.uct !== who.uct) throw new InvalidInput('Seuls son auteur et les admins suppriment un message.');
   return (list ?? []).filter((x) => x.id !== id);
+}
+
+/** L'auteur corrige son message : il garde sa place et sa date (ni non-lu ni notification), marqué « modifié ». */
+export function editMessage(list: ThreadMessage[] | null, id: unknown, body: unknown, who: Person): ThreadMessage[] {
+  const m = (list ?? []).find((x) => x.id === id);
+  if (!m) throw new InvalidInput('Ce message n’existe plus.');
+  if (m.by.uct !== who.uct) throw new Forbidden('Seul son auteur modifie un message.');
+  const t = text(body, 2000);
+  if (!t) throw new InvalidInput('Message vide.');
+  return (list ?? []).map((x) => (x === m ? { ...m, text: t, edited: true } : x));
 }
 
 /** Un groupe dans la liste de la Messagerie : son nom et son dernier message raccourci. */

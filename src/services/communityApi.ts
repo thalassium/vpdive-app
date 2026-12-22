@@ -4,7 +4,6 @@
  */
 import { appCall } from './appApi';
 import type { ThemeId } from '../lib/themes';
-import type { ChatPort } from '../lib/chatSession';
 
 export interface Person {
   uct: string;
@@ -86,6 +85,8 @@ export interface ThreadMessage {
   by: Person;
   at: string;
   text: string;
+  /** Modifié par son auteur après l'envoi. */
+  edited?: true;
 }
 
 /** Un groupe de la Messagerie (projet dont on est membre) et son dernier message, raccourci. */
@@ -159,6 +160,8 @@ export const communityApi = {
   thread: (id: string, read = false) =>
     appCall<{ messages: ThreadMessage[] }>(`action=thread&id=${encodeURIComponent(id)}${read ? '&read=1' : ''}`).then((r) => r.messages),
   post: (id: string, text: string) => appCall<{ messages: ThreadMessage[] }>('action=thread', { method: 'POST', body: { op: 'post', id, text } }).then((r) => r.messages),
+  edit: (id: string, message: string, text: string) =>
+    appCall<{ messages: ThreadMessage[] }>('action=thread', { method: 'POST', body: { op: 'edit', id, message, text } }).then((r) => r.messages),
   unpost: (id: string, message: string) =>
     appCall<{ messages: ThreadMessage[] }>('action=thread', { method: 'POST', body: { op: 'delete', id, message } }).then((r) => r.messages),
   feeds: () => appCall<{ feeds: FeedInfo[] }>('action=calendar_feeds').then((r) => r.feeds),
@@ -169,16 +172,6 @@ export const communityApi = {
   resetIcal: () => appCall<{ token: string }>('action=ical_link', { method: 'POST', body: { op: 'reset' } }).then((r) => r.token),
   myOutings: (from: string, to: string, items: OutingItem[]) => appCall<{ ok: true }>('action=my_outings', { method: 'POST', body: { from, to, items } }),
 };
-
-/**
- * Le fil d'un projet derrière le port de la conversation ouverte (lib/chatSession) : chaque écriture rend tout le fil.
- * Un membre qui le lit le marque lu (comme dans la Messagerie) ; un non-membre le lit seulement.
- */
-export const projectThread = (member: boolean): ChatPort<ThreadMessage[]> => ({
-  read: (id) => communityApi.thread(id, member),
-  send: async (id, text) => ({ id, thread: await communityApi.post(id, text) }),
-  remove: communityApi.unpost,
-});
 
 /** Adresse du flux « Mes événements » d'un membre. */
 export const icalUrl = (token: string) => `${location.origin}/api/app?action=ical&t=${encodeURIComponent(token)}`;

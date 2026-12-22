@@ -73,6 +73,10 @@ function memoryThreads() {
       fils.set(id, [...(fils.get(id) ?? []), { id: `m${++n}`, by: { uct: 'paul', name: 'Paul' }, at: '2026-12-20T10:00:00Z', text }]);
       return [...fils.get(id)!];
     },
+    edit: async (id, message, text) => {
+      fils.set(id, (fils.get(id) ?? []).map((m) => (m.id === message ? { ...m, text, edited: true as const } : m)));
+      return [...fils.get(id)!];
+    },
     unpost: async (id, message) => {
       fils.set(id, (fils.get(id) ?? []).filter((m) => m.id !== message));
       return [...fils.get(id)!];
@@ -83,7 +87,7 @@ function memoryThreads() {
 
 const posidonie = group('posidonie', 'Posidonie', '2026-11-01T10:00:00Z', null);
 
-test('groupe ouvert : envoi optimiste (boîte d’envoi, puis le fil), échec gardé avec Réessayer, suppression', async () => {
+test('groupe ouvert : envoi optimiste (boîte d’envoi, puis le fil), échec gardé avec Réessayer, suppression, modification', async () => {
   const mem = memoryThreads();
   mem.fils.set('posidonie', [{ id: 'z1', by: { uct: 'zoe', name: 'Zoé' }, at: '2026-12-19T10:00:00Z', text: 'Samedi ?' }]);
   const s = createChatSession<ChatSummary, ChatThread>(gabianGroups(mem.api, () => posidonie));
@@ -110,6 +114,11 @@ test('groupe ouvert : envoi optimiste (boîte d’envoi, puis le fil), échec ga
 
   assert.equal(await s.remove('z1'), true);
   assert.deepEqual(s.getState().thread!.messages.map((m) => m.text), ['Partant', 'Je prends le bateau']);
+
+  const partant = s.getState().thread!.messages[0]!;
+  assert.equal(partant.edited, undefined);
+  assert.equal(await s.edit(partant.id, 'Partante'), true);
+  assert.deepEqual(s.getState().thread!.messages.map((m) => [m.text, m.edited]), [['Partante', true], ['Je prends le bateau', undefined]]);
 });
 
 test('un port pour toute la Messagerie : un groupe Gabian va au fil du projet, une conversation à VPDive', async () => {

@@ -2,8 +2,8 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { createChatSession, type ChatPort, type ChatSessionOptions } from '../lib/chatSession';
 
 /**
- * Une conversation (lib/chatSession) pour la durée de l'écran. Le mode d'envoi
- * est pris au montage ; le port et les rappels suivent le dernier rendu.
+ * Une conversation (lib/chatSession) pour la durée de l'écran : le port et les
+ * rappels suivent le dernier rendu.
  */
 export function useChatSession<S extends { id: string; title: string }, T>(port: ChatPort<T>, opts: ChatSessionOptions<T> = {}) {
   const [{ session, follow }] = useState(() => {
@@ -12,12 +12,12 @@ export function useChatSession<S extends { id: string; title: string }, T>(port:
       {
         read: (id) => live.port.read(id),
         send: (id, text) => live.port.send(id, text),
-        // Un écran a ou n'a pas de suppression, d'un rendu à l'autre : seule la présence est lue au montage.
+        // Un écran a ou n'a pas de suppression ou de modification, d'un rendu à l'autre : seule la présence est lue au montage.
         remove: port.remove && ((id, messageId) => live.port.remove!(id, messageId)),
+        edit: port.edit && ((id, messageId, text) => live.port.edit!(id, messageId, text)),
         isDraft: (id) => !!live.port.isDraft?.(id),
       },
       {
-        delivery: opts.delivery,
         onThread: (id, t) => live.opts.onThread?.(id, t),
         onSent: (id) => live.opts.onSent?.(id),
       },

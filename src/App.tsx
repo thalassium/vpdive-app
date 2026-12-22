@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { BookOpenCheck, ClipboardList, Eye, CalendarDays, CalendarSync, FileWarning, GraduationCap, Handshake, MapPin, MessageCircle, Package, RefreshCw, Settings, UserRound, Users, Waves, Wind, BarChart3 } from 'lucide-react';
 import { Logo } from './components/Brand';
 import { LoginPage } from './components/LoginPage';
@@ -155,20 +155,22 @@ function SignedIn({ session, onLogout }: { session: Session; onLogout: () => voi
   const { tab: address, goTo } = useTab();
   const phone = usePhone();
   const { unread, refreshUnread } = useUnread();
-  // Groupe à ouvrir dans la Messagerie : touché dans une notification (public/sw.js), appli fermée (?group=) ou ouverte (message).
+  // Groupe à ouvrir dans la Messagerie : touché dans une notification (public/sw.js), appli fermée (?group=) ou ouverte (message), ou choisi dans Engagement.
   const [groupToOpen, setGroupToOpen] = useState<string | null>(() => new URLSearchParams(location.search).get('group'));
+  const openInMessages = useCallback((id: string) => {
+    setGroupToOpen(id);
+    // Vers la Messagerie par l'adresse : useTab suit le changement (et Retour le défait).
+    if (location.hash !== '#messages') location.hash = 'messages';
+  }, []);
   useEffect(() => {
     if (location.search) history.replaceState(history.state, '', `${location.pathname}${location.hash}`);
     const onMessage = (e: MessageEvent) => {
       const id = (e.data as { openGroup?: unknown } | null)?.openGroup;
-      if (typeof id !== 'string') return;
-      setGroupToOpen(id);
-      // Vers la Messagerie par l'adresse : useTab suit le changement (et Retour le défait).
-      if (location.hash !== '#messages') location.hash = 'messages';
+      if (typeof id === 'string') openInMessages(id);
     };
     navigator.serviceWorker?.addEventListener('message', onMessage);
     return () => navigator.serviceWorker?.removeEventListener('message', onMessage);
-  }, []);
+  }, [openInMessages]);
   const {
     viewAs,
     start: startViewAs,
@@ -418,6 +420,7 @@ function SignedIn({ session, onLogout }: { session: Session; onLogout: () => voi
                 clubChanges={clubChanges}
                 onRetry={() => void club.reloadGroups()}
                 onOpen={(g) => setGroupOpen(g.id)}
+                onOpenChat={openInMessages}
                 onCreate={(theme) => setGroupForm({ group: null, theme })}
                 superAdmin={role === 'superadmin'}
                 onThemes={club.setThemes}
@@ -599,6 +602,10 @@ function SignedIn({ session, onLogout }: { session: Session; onLogout: () => voi
               onOpenEvent={(e) => {
                 setClubSnapshot(e);
                 setClubOpen(e.id);
+              }}
+              onDiscuss={() => {
+                setGroupOpen(null);
+                openInMessages(openGroup.id);
               }}
             />
           )}

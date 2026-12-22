@@ -969,6 +969,33 @@ test('notifications : chaque message de groupe prévient les autres membres sur 
   assert.deepEqual(sent, []);
 });
 
+test('modifier un message : son auteur seulement, tant qu’il est du groupe ; ni notification ni non-lu, l’aperçu suit', async () => {
+  const store = memStore();
+  const sent: string[] = [];
+  const push = { publicKey: 'BPublic', send: async (sub: { endpoint: string }) => void sent.push(sub.endpoint) };
+  const paul = caller({ uct: PLAIN, name: 'Paul Martin', email: 'paul@club.fr' });
+  const zoe = caller({ uct: 'zoe-uct-'.padEnd(24, 'z'), name: 'Zoé Durand', email: 'zoe@club.fr' });
+  const run = (method: 'GET' | 'POST', query: string, body: unknown, who: Caller) =>
+    handleWith(req(method, query, body === undefined ? undefined : JSON.stringify(body)), { ...deps(store, who), push });
+  const id = (await (await run('POST', 'action=groups', { op: 'create_chat', name: 'Bureau', members: [{ uct: zoe.uct, name: 'Zoé Durand' }] }, paul)).json()).id as string;
+  await run('POST', 'action=push', { op: 'subscribe', subscription: { endpoint: 'https://fcm.googleapis.com/fcm/send/paul', keys: { p256dh: 'BKey_abc-123', auth: 'auth_456' } } }, paul);
+  const posted = await (await run('POST', 'action=thread', { op: 'post', id, text: 'Rdv samdi' }, zoe)).json();
+  const message = posted.messages[0].id as string;
+  await run('GET', `action=thread&id=${id}&read=1`, undefined, paul);
+  sent.length = 0;
+
+  const edited = await (await run('POST', 'action=thread', { op: 'edit', id, message, text: 'Rdv samedi' }, zoe)).json();
+  assert.deepEqual(edited.messages.map((m: { text: string; edited?: true }) => [m.text, m.edited]), [['Rdv samedi', true]]);
+  assert.deepEqual(sent, [], 'personne n’est prévenu');
+  const [mine] = (await (await run('GET', 'action=my_groups', undefined, paul)).json()).groups;
+  assert.equal(mine.unread, 0);
+  assert.equal(mine.last.text, 'Rdv samedi');
+
+  assert.equal((await run('POST', 'action=thread', { op: 'edit', id, message, text: 'Réécrit' }, paul)).status, 403, 'pas par un autre membre');
+  await run('POST', 'action=groups', { op: 'leave', id }, zoe);
+  assert.equal((await run('POST', 'action=thread', { op: 'edit', id, message, text: 'Trop tard' }, zoe)).status, 403, 'plus du groupe');
+});
+
 test('sourdine : un membre qui coupe un groupe n’en reçoit plus les notifications, les autres si ; il reste membre et garde ses non-lus', async () => {
   const store = memStore();
   const sent: string[] = [];

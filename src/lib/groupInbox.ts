@@ -2,9 +2,9 @@ import type { GroupSummary, Person } from '../services/communityApi';
 
 /**
  * La boîte des groupes : la liste des groupes Gabian du membre (projets et groupes
- * libres), une seule fois pour toute l'appli. La Messagerie, la pastille de l'onglet,
- * la tuile Discussions et le fil d'un projet la lisent et la préviennent quand un fil
- * est lu : une lecture faite n'importe où se voit partout.
+ * libres), une seule fois pour toute l'appli. La Messagerie, la pastille de l'onglet
+ * et la tuile Discussions la lisent ; la Messagerie la prévient quand un fil est lu :
+ * la pastille et la tuile suivent aussitôt.
  *
  * Les marques locales (groupe ouvert, fil lu, sourdine en cours d'envoi) survivent à
  * une relecture partie avant elles : le serveur rattrape à la relecture suivante.
@@ -119,7 +119,7 @@ export function createGroupInbox(port: GroupsPort, now: () => number = Date.now)
       if (id) this.markRead(id);
     },
 
-    /** Fil lu (Messagerie ou Engagement) : plus de non-lus pour ce groupe, sans relire le serveur. */
+    /** Fil lu dans la Messagerie : plus de non-lus pour ce groupe, sans relire le serveur. */
     markRead(id: string) {
       readAt.set(id, ++clock);
       const g = state.groups?.find((x) => x.id === id);
