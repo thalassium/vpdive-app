@@ -1,4 +1,4 @@
-import type { Field, Fix, Gap, ItemView, Match, Person, PersonView, VpMember, VpRecord } from '../../../lib/membership';
+import { isElsewhere, type Field, type Fix, type Gap, type ItemView, type Match, type Person, type PersonView, type VpMember, type VpRecord } from '../../../lib/membership';
 import type { WriteJob } from '../../../services/memberWriter';
 
 export interface Row {
@@ -19,7 +19,8 @@ export interface Row {
 
 export { VPDIVE_MEMBER } from '../../../lib/memberSheet';
 
-type Base = keyof ItemView;
+export type Base = keyof ItemView;
+export const BASES: Base[] = ['vpdive', 'helloasso', 'ffessm'];
 export const BASE_LABEL: Record<Base, string> = { vpdive: 'VPDive', helloasso: 'HelloAsso', ffessm: 'FFESSM' };
 
 /** Un groupe de colonnes : une information, les bases qui en parlent, et les écarts de sa fenêtre. */
@@ -28,9 +29,10 @@ export interface Group {
   label: string;
   bases: Base[];
 }
+// Le compte d'abord : sans compte VPDive, il n'y a rien à comparer dans les autres groupes.
 export const GROUPS: Group[] = [
-  { key: 'adhesion', label: 'Adhésion', bases: ['vpdive', 'helloasso'] },
   { key: 'link', label: 'Compte', bases: ['vpdive', 'helloasso', 'ffessm'] },
+  { key: 'adhesion', label: 'Adhésion', bases: ['vpdive', 'helloasso'] },
   { key: 'licence', label: 'Licence', bases: ['vpdive', 'helloasso', 'ffessm'] },
   { key: 'insurance', label: 'Assurance', bases: ['vpdive', 'helloasso', 'ffessm'] },
   { key: 'brevets', label: 'Brevets', bases: ['vpdive', 'ffessm'] },
@@ -38,11 +40,21 @@ export const GROUPS: Group[] = [
 /** L'identité (nom, naissance) se regarde avec le compte. */
 export const inGroup = (g: Gap, group: Group) => g.field === group.key || (group.key === 'link' && g.field === 'identity');
 
-/** Sans compte, et aucun ne lui ressemble : rien à faire tant que la personne ne s'est pas inscrite. */
-export const isWaiting = (r: Row) => !r.pending && !r.match.member && !r.match.parent && !r.match.candidates.length && !r.family.length;
+/** Les écarts à traiter d'un groupe : ni ignorés, ni le compte tant que les fiches se lisent. Son nombre de personnes est le chiffre du titre. */
+export const openGaps = (r: Row, group: Group) => r.gaps.filter((g) => inGroup(g, group) && !r.ignored.includes(g) && !(g.field === 'link' && r.pending));
 
-/** Les écarts à traiter d'un groupe : ni ignorés, ni en attente d'inscription, ni encore en lecture. */
-export const openGaps = (r: Row, group: Group) => r.gaps.filter((g) => inGroup(g, group) && !r.ignored.includes(g) && !(g.field === 'link' && (r.pending || isWaiting(r))));
+/** « Pas dans VPDive », dit du temps où l'on ne pouvait pas ignorer : rangé avec les ignorés. */
+export const setAside = (r: Row) => r.match.status === 'missing' && !!r.match.why && !r.match.parent;
+
+/** Ordre du tableau : à relier ou à rattacher d'abord (cela débloque la ligne), puis les comptes, puis les lignes sans compte. */
+export const rank = (r: Row) => (r.match.member ? 1 : openGaps(r, GROUPS[0]!).some((g) => g.kind === 'homonym' || g.kind === 'family') ? 0 : 2);
+
+/**
+ * La case se montre-t-elle ? Sans compte VPDive, il n'y a rien à comparer : la
+ * ligne est grisée après le compte. Sauf HelloAsso et la FFESSM qui se
+ * contredisent (licence payée jamais créée) : cela se règle sur Mon Club, compte ou pas.
+ */
+export const lit = (r: Row, group: Group, base: Base) => !!r.match.member || group.key === 'link' || (base !== 'vpdive' && r.gaps.some((g) => inGroup(g, group) && isElsewhere(g)));
 
 /** Une correction choisie ; `levels` : les niveaux VPDive retenus pour les brevets. */
 export interface Chosen {
@@ -68,10 +80,5 @@ export function jobsFor(selected: Chosen[]): WriteJob[] {
   return jobs;
 }
 
-/** « Vide → 2026/2027 », la phrase du cas, ou ce que dit chaque base. */
-export function gapText(row: Row, g: Gap): string {
-  if (g.case) return g.case.text;
-  if (g.fix) return `${g.fix.before || 'Vide'} → ${g.fix.after}`;
-  const v = row.view[g.field as Group['key']];
-  return (['vpdive', 'helloasso', 'ffessm'] as const).filter((b) => v[b].mark !== 'na').map((b) => `${BASE_LABEL[b]} : ${v[b].text}`).join(' · ');
-}
+/** Ce qu'il y a à faire : « Vide → 2026/2027 », ou la phrase du cas. Ce que dit chaque base est dans les colonnes. */
+export const todoText = (g: Gap): string => g.case?.text ?? (g.fix ? `${g.fix.before || 'Vide'} → ${g.fix.after}` : 'À vérifier sur la fiche VPDive.');

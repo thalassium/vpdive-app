@@ -2,14 +2,14 @@ import { useState, type ReactNode } from 'react';
 import { GabianLoader } from '../../Gabian';
 import { CheckTable } from './CheckTable';
 import { GroupDialog } from './GroupDialog';
-import { GROUPS, openGaps, type Group, type Row } from './shared';
+import { GROUPS, openGaps, rank, setAside, type Group, type Row } from './shared';
 import type { MembershipData } from './useMembershipData';
 import { WriteBar, WriteResults } from './WriteBar';
 
 const FILTERS: { label: string; keep: (r: Row) => boolean }[] = [
   { label: 'À faire', keep: (r) => GROUPS.some((g) => openGaps(r, g).length > 0) },
   { label: 'Tout', keep: () => true },
-  { label: 'Ignorés', keep: (r) => r.ignored.length > 0 },
+  { label: 'Ignorés', keep: (r) => r.ignored.length > 0 || setAside(r) },
 ];
 
 /** Le rapprochement : le tableau montre, la fenêtre de chaque groupe de colonnes corrige. */
@@ -17,7 +17,7 @@ export function Reconciliation({ data, matches, tools }: { data: MembershipData;
   const { rows, loading, haError, loadError, writing } = data;
   const [filter, setFilter] = useState(FILTERS[0]!);
   const [group, setGroup] = useState<Group | null>(null);
-  const shown = rows.filter((r) => filter.keep(r) && matches(r));
+  const shown = rows.filter((r) => filter.keep(r) && matches(r)).sort((a, b) => rank(a) - rank(b));
 
   if (loading) return !haError && !loadError && <GabianLoader label="Lecture de HelloAsso et des membres VPDive…" />;
   return (

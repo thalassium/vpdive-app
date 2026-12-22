@@ -1,24 +1,27 @@
 import { Check, EqualNot, X } from 'lucide-react';
-import type { Cell } from '../../../lib/membership';
+import type { Cell, Mark } from '../../../lib/membership';
 import { PersonName } from './GapLine';
-import { BASE_LABEL, GROUPS, openGaps, type Group, type Row } from './shared';
+import { BASE_LABEL, GROUPS, lit, openGaps, type Group, type Row } from './shared';
 
 /** Premier filet de chaque groupe. */
 const EDGE = 'border-l border-line';
+/** Les colonnes en toutes lettres sont plus larges que celles d'un signe. */
+const WIDE: Record<string, string> = { linkvpdive: 'w-[9.5rem]', brevetsvpdive: 'w-[7rem]', brevetsffessm: 'w-[6rem]' };
 
 /**
  * Le tableau de contrôle : une ligne par personne, un groupe de colonnes par
- * information, un signe par base. Il ne fait que montrer : le titre d'un groupe
- * ouvre la fenêtre où l'on corrige (GroupDialog).
+ * information, un signe par base. Le compte VPDive vient d'abord, en toutes
+ * lettres : sans lui, le reste de la ligne est grisé. Le tableau ne fait que
+ * montrer : le titre d'un groupe ouvre la fenêtre où l'on corrige (GroupDialog).
  */
 export function CheckTable({ rows, all, onOpen }: { rows: Row[]; /** Toutes les personnes : le compte de chaque titre ne suit pas le filtre. */ all: Row[]; onOpen: (group: Group) => void }) {
   return (
     // Sous 1280 px, le tableau défile de côté ; au-delà, pas de défilement ici, pour que ses titres restent collés en haut de la page.
     <div className="card max-xl:overflow-x-auto">
-      <table className="w-full min-w-[68rem] table-fixed text-sm text-left">
+      <table className="w-full min-w-[72rem] table-fixed text-sm text-left">
         <colgroup>
-          <col className="w-[22%]" />
-          {GROUPS.flatMap((g) => g.bases.map((b) => <col key={g.key + b} />))}
+          <col className="w-[19%]" />
+          {GROUPS.flatMap((g) => g.bases.map((b) => <col key={g.key + b} className={WIDE[g.key + b]} />))}
         </colgroup>
         <thead className="xl:sticky xl:top-16 z-10 bg-bar text-on-bar">
           <tr>
@@ -53,11 +56,16 @@ export function CheckTable({ rows, all, onOpen }: { rows: Row[]; /** Toutes les 
                 <PersonName row={r} />
               </th>
               {GROUPS.flatMap((g) =>
-                g.bases.map((b, i) => (
-                  <td key={g.key + b} className={`px-1 py-2 ${i ? '' : EDGE}`}>
-                    <Sign cell={r.view[g.key][b]} pending={r.pending && b === 'vpdive'} />
-                  </td>
-                )),
+                g.bases.map((b, i) =>
+                  lit(r, g, b) ? (
+                    <td key={g.key + b} className={`px-1 py-2 ${i ? '' : EDGE}`}>
+                      {/* Fiche pas encore lue : on connaît déjà le compte, pas ce qu'elle contient. */}
+                      <Sign cell={r.view[g.key][b]} pending={r.pending && b === 'vpdive' && !(g.key === 'link' && r.match.member)} account={g.key === 'link' && b === 'vpdive'} />
+                    </td>
+                  ) : (
+                    <td key={g.key + b} className={`bg-raised ${i ? '' : EDGE}`} />
+                  ),
+                ),
               )}
             </tr>
           ))}
@@ -68,15 +76,19 @@ export function CheckTable({ rows, all, onOpen }: { rows: Row[]; /** Toutes les 
 }
 
 const SIGNS = { ok: [Check, 'text-ok'], missing: [X, 'text-danger'], diff: [EqualNot, 'text-warn'] } as const;
+const TONE: Record<Mark, string> = { ok: 'text-ok', missing: 'text-danger', diff: 'text-warn', na: 'text-muted', info: 'text-muted' };
 
-function Sign({ cell, pending }: { cell: Cell; pending: boolean }) {
-  if (pending || cell.mark === 'na') {
+function Sign({ cell, pending, account }: { cell: Cell; pending: boolean; /** Le compte VPDive : en toutes lettres. */ account: boolean }) {
+  if (pending) return <span title="lecture de la fiche" className="block text-center text-muted">…</span>;
+  // En toutes lettres : le compte VPDive, et ce qui se montre sans juger (les niveaux de la fiche).
+  if (account || cell.mark === 'info') {
     return (
-      <span title={pending ? 'lecture de la fiche' : cell.text} className="block text-center text-muted">
-        {pending ? '…' : '–'}
+      <span title={cell.text} className={`block truncate ${account ? 'px-2 font-medium' : 'text-center text-xs'} ${TONE[cell.mark]}`}>
+        {account && cell.mark === 'ok' ? 'Oui' : cell.text}
       </span>
     );
   }
+  if (cell.mark === 'na') return <span title={cell.text} className="block text-center text-muted">–</span>;
   const [Icon, tone] = SIGNS[cell.mark];
   return (
     <span title={cell.text} className="flex justify-center">

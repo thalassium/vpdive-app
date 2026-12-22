@@ -181,6 +181,12 @@ test('adhésion : saison absente ❌, statut Invité ⚠️, à jour ✅ ; breve
   assert.equal(brevetsView(lea!, rec({ levels: ['P - Plongeur(se) Niveau 2 (P2-N2)'] }), brevets).vpdive.text, 'manque Plongeur Nitrox');
   assert.equal(brevetsView(lea!, rec({}), brevets).vpdive.mark, 'missing');
   assert.equal(brevetsView(lea!, rec({}), null).ffessm.text, 'export à déposer');
+  // Rien dans l'export pour elle (brevet ancien, autre club, ANMP…) : les niveaux de la fiche, sans juger.
+  const anmp = brevetsView(lea!, rec({ levels: ['P - Plongeur(se) Niveau 4 (P4-N4) A.N.M.P.', 'P - Plongeur Nitrox (base) (PN) F.F.E.S.S.M.'] }), {});
+  assert.deepEqual([anmp.vpdive, anmp.ffessm], [{ mark: 'info', text: 'P4, PN' }, { mark: 'info', text: 'hors export' }]);
+  assert.equal(brevetsView(lea!, rec({}), {}).vpdive.mark, 'na', 'fiche sans niveau');
+  // Case étroite : les codes courts d'abord, les noms longs se coupent en dernier.
+  assert.equal(brevetsView(lea!, rec({ levels: ['EB - Formateur Biologie niveau 1', 'Plongeur Niveau 5 - Directeur de plongée', 'P - Plongeur(se) Niveau 3 (P3-N3)'] }), {}).vpdive.text, 'P5, P3, EB - Formateur Biologie niveau 1');
   const v = viewOf(lea!, rec({ seasons: ['2027'] }), 2027, null);
   assert.equal(v.licence.vpdive.mark, 'missing');
 });
@@ -513,14 +519,16 @@ test('noté sur la saison dans VPDive sans rien payer : dans la liste, saison à
   assert.deepEqual([view.licence.helloasso.mark, view.licence.vpdive.mark], ['na', 'na'], 'rien à dire de sa licence');
 });
 
-test('compte : le sien, celui d’un parent (nommé), à confirmer, ou en attente d’inscription', () => {
+test('compte : le sien, à relier, à rattacher, celui d’un parent (nommé), ou aucun', () => {
   const [lea] = buildPeople([item({})], [], 2027);
   const paul = { id: 'p', name: 'MARTIN Paul', picture: '' };
   const none: Match = { status: 'missing', member: null, why: '', candidates: [] };
   const vp = (m: Match, family: VpMember[] = []) => accountView(lea!, m, family).vpdive;
-  assert.deepEqual(vp({ ...none, parent: paul }), { mark: 'ok', text: 'MARTIN Paul, parent de Léa Martin' });
-  assert.equal(vp(none, [paul]).mark, 'diff');
-  assert.equal(vp(none).mark, 'missing');
+  assert.deepEqual(vp({ ...none, status: 'sure', member: paul }), { mark: 'ok', text: 'MARTIN Paul' });
+  assert.deepEqual(vp({ ...none, status: 'confirm', candidates: [paul] }), { mark: 'diff', text: 'À relier' });
+  assert.deepEqual(vp(none, [paul]), { mark: 'diff', text: 'À rattacher' });
+  assert.deepEqual(vp({ ...none, parent: paul }), { mark: 'na', text: 'Compte de MARTIN Paul' }, 'rattaché : plus rien à faire');
+  assert.deepEqual(vp(none), { mark: 'missing', text: 'Aucun' });
   assert.deepEqual([accountView(lea!, none, []).helloasso.mark, accountView(lea!, none, []).ffessm.mark], ['ok', 'na']);
 });
 

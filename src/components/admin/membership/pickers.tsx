@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Search, UserX } from 'lucide-react';
+import { Search } from 'lucide-react';
 import { Avatar } from '../../Avatar';
 import { MemberSearch } from '../../dp/MemberSearch';
 import { sameName, type VpMember } from '../../../lib/membership';
@@ -8,11 +8,11 @@ import type { Row } from './shared';
 
 /**
  * Relier une personne à son compte VPDive : les comptes proposés, un autre
- * cherché à la main, ou aucun. Un mineur sans fiche se rattache au compte d'un
- * parent (payeur HelloAsso, même nom). `waiting` : personne ne lui ressemble, il
- * n'y a qu'à chercher.
+ * cherché à la main. Un mineur sans fiche se rattache au compte d'un parent
+ * (payeur HelloAsso, même nom). Sans compte qui lui ressemble, il n'y a qu'à
+ * chercher. « Ignorer » est l'action de la ligne (GroupDialog), comme ailleurs.
  */
-export function LinkPicker({ row, waiting, onChoose }: { row: Row; waiting?: boolean; onChoose: (uct: string, relation?: 'parent') => void }) {
+export function LinkPicker({ row, onChoose }: { row: Row; onChoose: (uct: string, relation?: 'parent') => void }) {
   const { p, match, family, pending } = row;
   const [searching, setSearching] = useState<'self' | 'parent' | null>(null);
   if (searching) {
@@ -38,14 +38,9 @@ export function LinkPicker({ row, waiting, onChoose }: { row: Row; waiting?: boo
       <button type="button" onClick={() => setSearching('self')} className="btn btn-quiet sm:h-9 text-sm">
         <Search className="w-4 h-4" /> Chercher
       </button>
-      {(family.length > 0 || waiting) && (
+      {!match.candidates.length && (
         <button type="button" onClick={() => setSearching('parent')} className="btn btn-quiet sm:h-9 text-sm">
           <Search className="w-4 h-4" /> {family.length ? 'Autre parent' : 'Parent'}
-        </button>
-      )}
-      {!waiting && (
-        <button type="button" onClick={() => onChoose('none')} className="btn btn-quiet sm:h-9 text-sm">
-          <UserX className="w-4 h-4" /> Pas dans VPDive
         </button>
       )}
     </div>

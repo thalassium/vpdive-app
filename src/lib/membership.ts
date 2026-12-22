@@ -311,6 +311,28 @@ export function sameLevel(a: string, b: string): boolean {
 
 /** Premier code d'un niveau (« P - Plongeur(se) Niveau 2 (P2-N2) (P2) » → « P2-N2 ») ; « (se) » n'est pas un code. */
 const firstCode = (name: string) => [...name.matchAll(/\(([^()]+)\)/g)].map((m) => m[1]!.trim()).find((c) => /[A-Z0-9]/.test(c))?.toUpperCase() ?? '';
+/** Niveaux d'une fiche en court (« P - Plongeur(se) Niveau 3 (P3-N3) » → « P3 ») ; sans code, le nom. */
+const shortLevels = (levels: string[]): string[] => [
+  ...new Set(
+    levels.map((l) => {
+      if (/r[ée]action et intervention/i.test(l)) return 'RIFA';
+      const taught = /enseignant (\d)/i.exec(l);
+      if (taught) return `E${taught[1]}`;
+      const guided = /encadr\S*\s+(?:à\s+)?(\d+)/i.exec(l);
+      if (guided) return `PE${guided[1]}`;
+      const code = /\((?!CMAS\b)([A-Z]{1,5}\d{0,2})(?=[)\s-])/.exec(l);
+      if (code) return code[1]!;
+      // Sans code entre parenthèses : « Plongeur Niveau 5 - Directeur de plongée… » → « P5 ».
+      const diver = /plongeu\S*\s+niveau\s+(\d)/i.exec(l);
+      return diver ? `P${diver[1]}` : l.replace(/^[A-Z]\s*-\s*/, '').trim();
+    }),
+  ),
+];
+/** Pour une case étroite : les codes courts d'abord (« P3, RIFA, Plongeur biologiste… »), les noms longs se coupent en dernier. */
+const levelsText = (levels: string[]) =>
+  shortLevels(levels)
+    .sort((a, b) => a.length - b.length)
+    .join(', ');
 /** Même premier code (« P4-N4 ») : moins sûr que sameLevel (deux fédérations peuvent le partager), assez pour une relecture. */
 export const sameLevelCode = (a: string, b: string) => !!firstCode(a) && firstCode(a) === firstCode(b);
 
@@ -672,8 +694,9 @@ export function matchPerson(p: Person, directory: VpMember[], records: Record<st
  *   missing  absent alors qu'il devrait y être (❌)
  *   diff     présent mais différent (⚠️)
  *   na       sans objet pour cette source (—)
+ *   info     une valeur montrée sans la juger (niveaux de la fiche que l'export FFESSM ne connaît pas)
  */
-export type Mark = 'ok' | 'missing' | 'diff' | 'na';
+export type Mark = 'ok' | 'missing' | 'diff' | 'na' | 'info';
 export interface Cell {
   mark: Mark;
   text: string;
@@ -799,10 +822,12 @@ export function lackingBrevets(p: Person, r: VpRecord | null, brevets: Record<st
 
 export function brevetsView(p: Person, r: VpRecord | null, brevets: Record<string, string[]> | null, map: BrevetMap = {}): ItemView {
   const helloasso = NA;
-  if (!brevets) return { helloasso, ffessm: { mark: 'na', text: 'export à déposer' }, vpdive: NA };
+  // Sans brevet dans l'export (passé avant sa période, dans un autre club, ou hors FFESSM : ANMP…) : les niveaux de la fiche, sans juger.
+  const held: Cell = !r ? { mark: 'na', text: 'fiche à trouver' } : r.levels.length ? { mark: 'info', text: levelsText(r.levels) } : NA;
+  if (!brevets) return { helloasso, ffessm: { mark: 'na', text: 'export à déposer' }, vpdive: held };
   const fed = p.ffessm ? (brevets[p.ffessm.licence] ?? []) : [];
-  const ffessm: Cell = fed.length ? { mark: 'ok', text: fed.join(', ') } : NA;
-  if (!r || !fed.length) return { helloasso, ffessm, vpdive: r ? NA : { mark: 'na', text: 'fiche à trouver' } };
+  const ffessm: Cell = fed.length ? { mark: 'ok', text: fed.join(', ') } : { mark: 'info', text: 'hors export' };
+  if (!r || !fed.length) return { helloasso, ffessm, vpdive: held };
   const lacking = fed.filter((b) => !hasBrevet(r.levels, b, map));
   const vpdive: Cell = !lacking.length ? { mark: 'ok', text: 'à jour' } : lacking.length === fed.length ? { mark: 'missing', text: `absents : ${lacking.join(', ')}` } : { mark: 'diff', text: `manque ${lacking.join(', ')}` };
   return { helloasso, ffessm, vpdive };
@@ -862,16 +887,22 @@ export const viewOf = (p: Person, r: VpRecord | null, season: number, brevets: R
   insurance: insuranceView(p, r, season),
 });
 
-/** Le compte de la personne dans chaque base ; VPDive : le sien, celui d'un parent, à confirmer, ou aucun. */
+/**
+ * Le compte de la personne dans chaque base. VPDive : le sien (son nom), sinon
+ * à relier (un compte lui ressemble), à rattacher (un parent a un compte), celui
+ * d'un parent (mineur sans fiche, rattaché : rien d'autre à faire), ou aucun.
+ */
 export function accountView(p: Person, match: Match, family: VpMember[]): ItemView {
   const vpdive: Cell = match.member
     ? { mark: 'ok', text: match.member.name }
     : match.parent
-      ? { mark: 'ok', text: `${match.parent.name}, parent de ${p.name}` }
-      : match.candidates.length || family.length
-        ? { mark: 'diff', text: 'à confirmer' }
-        : { mark: 'missing', text: 'en attente d’inscription' };
-  return { vpdive, helloasso: p.ha ? { mark: 'ok', text: p.name } : NA, ffessm: p.ffessm ? { mark: 'ok', text: p.ffessm.licence } : NA };
+      ? { mark: 'na', text: `Compte de ${match.parent.name}` }
+      : match.candidates.length
+        ? { mark: 'diff', text: 'À relier' }
+        : family.length
+          ? { mark: 'diff', text: 'À rattacher' }
+          : { mark: 'missing', text: 'Aucun' };
+  return { vpdive, helloasso: p.ha ? { mark: 'ok', text: 'Oui' } : NA, ffessm: p.ffessm ? { mark: 'ok', text: p.ffessm.licence } : NA };
 }
 
 /**
@@ -969,12 +1000,12 @@ export interface Case {
 
 export function arbitrageCases(p: Person, match: Match, r: VpRecord | null, v: PersonView, season: number, family: VpMember[] = []): Case[] {
   const out: Case[] = [];
-  if (match.status === 'confirm') out.push({ kind: 'homonym', text: 'Plusieurs membres VPDive possibles : choisir le bon.' });
+  if (match.status === 'confirm') out.push({ kind: 'homonym', text: 'Un compte VPDive lui ressemble : à relier.' });
   if (match.status === 'missing' && !match.why) {
-    if (family.length) out.push({ kind: 'family', text: 'Pas de fiche à son nom. Un mineur dont un parent paie l’adhésion ? Rattacher au bon compte.' });
-    else out.push({ kind: 'absent', text: 'Pas de fiche VPDive à ce nom : créer ou inviter la personne, ou la chercher sous un autre nom.' });
+    if (family.length) out.push({ kind: 'family', text: 'Pas de fiche à son nom : à rattacher au compte d’un parent.' });
+    else out.push({ kind: 'absent', text: 'Aucun compte VPDive : en attente d’inscription.' });
   }
-  if (v.licence.ffessm.mark === 'missing' && (r || !match.member)) out.push({ kind: 'not-taken', text: 'Licence payée sur HelloAsso, ni dans l’export FFESSM ni sur la fiche VPDive.' });
+  if (v.licence.ffessm.mark === 'missing' && (r || !match.member)) out.push({ kind: 'not-taken', text: 'Licence payée sur HelloAsso, absente de la FFESSM : à créer sur Mon Club.' });
   if (v.licence.ffessm.mark === 'diff') out.push({ kind: 'unpaid', text: 'Licence prise à la FFESSM sans paiement HelloAsso : vérifier si elle n’a pas été prise dans un autre club.' });
   const paid = p.ha?.insurance;
   const notTaken = p.ffessm?.insurance === 'Aucune';

@@ -14,12 +14,18 @@
 
 **Personne** : quelqu'un vu dans HelloAsso ou dans l'export FFESSM pour la saison, ou noté sur la saison dans VPDive. Une ligne de l'écran de rapprochement.
 
-**Lien** : la Personne reconnue comme tel membre VPDive, par une preuve (même licence, même e-mail, même naissance et nom proche) ou par le choix d'un admin. Un lien choisi est gardé sans fin ; « Pas dans VPDive » ne vaut que pour la saison.
+**Lien** : la Personne reconnue comme tel membre VPDive, par une preuve (même licence, même e-mail, même naissance et nom proche) ou par le choix d'un admin. Un lien choisi est gardé sans fin.
 
 **Écart** : une information (Licence, Adhésion, Assurance, Brevets) qui n'est pas la même dans VPDive que dans la base qui fait foi. Chaque écart porte une seule action : une **correction** (l'appli l'écrit dans VPDive), un **cas** (à faire à la main, dans VPDive ou sur Mon Club), ou rien qu'un signalement.
 
 **Écart ignoré** : un admin a regardé l'écart et ne veut plus qu'il soit proposé (« Ignorer »), pour la saison. Il revient si une des valeurs change.
 
-**En attente d'inscription** : une Personne sans compte VPDive, et à qui aucun compte ne ressemble. Rien à faire tant qu'elle ne s'est pas inscrite.
+**En attente d'inscription** : une Personne sans compte VPDive, et à qui aucun compte ne ressemble. Elle compte dans « À faire » tant qu'un admin ne l'a pas reliée ou ignorée ; l'inscription se fait dans VPDive.
+
+**À relier** : un compte VPDive ressemble à la Personne, sans preuve. Un admin dit si c'est elle.
+
+**En attente de rattachement** : une Personne sans fiche à son nom, dont un parent (même nom de famille, ou payeur HelloAsso) a un compte VPDive. Un admin la rattache à ce compte : elle devient **rattachée** (« Compte de [parent] »), et il n'y a plus rien à faire pour elle.
+
+**Payeur** : qui a payé sur HelloAsso quand ce n'est pas la Personne, souvent un parent sans compte VPDive. Affiché entre parenthèses après le nom.
 
 **À régler ailleurs** : un écart que VPDive ne peut pas corriger, entre HelloAsso et la FFESSM (licence payée mais pas prise, ou l'inverse) : à voir sur Mon Club ou avec la personne.

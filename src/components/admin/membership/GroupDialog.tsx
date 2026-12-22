@@ -1,23 +1,29 @@
 import { useId, useState, type ReactNode } from 'react';
+import { ChevronDown } from 'lucide-react';
 import { useConfirm } from '../../../hooks/useConfirm';
 import { acceptanceOf, INSURANCES, sameName, withInsurance, type Fix, type Gap } from '../../../lib/membership';
 import { Dialog, DialogHeader } from '../../Dialog';
-import { GapLine, PersonName } from './GapLine';
+import { GapLine, Ignore, Line } from './GapLine';
 import { LinkPicker } from './pickers';
-import { BASE_LABEL, inGroup, isWaiting, jobsFor, openGaps, type Chosen, type Group, type Row } from './shared';
+import { BASE_LABEL, BASES, inGroup, jobsFor, openGaps, setAside, type Chosen, type Group, type Row } from './shared';
 import type { MembershipData } from './useMembershipData';
 import { WriteBar, WriteResults } from './WriteBar';
 
-interface Item {
+interface Open {
   id: string;
   r: Row;
+  g: Gap;
+}
+interface Item extends Open {
   g: Gap & { fix: Fix };
 }
 
 /**
- * La fenêtre d'un groupe de colonnes : ce que l'appli peut écrire dans VPDive
- * (avant → après, à cocher), puis les autres différences et les écarts ignorés.
- * Pour le compte : les personnes à relier et celles qui attendent leur inscription.
+ * La fenêtre d'un groupe de colonnes. Un seul tableau, les mêmes colonnes pour
+ * tous les groupes, et les sections toujours dans le même ordre : ce que l'appli
+ * écrit dans VPDive (avant → après, à cocher), ce qui se règle ailleurs, ce qui
+ * attend, puis ce qui est déjà réglé (replié). Le nombre de personnes des
+ * sections ouvertes est le chiffre du titre du groupe.
  */
 export function GroupDialog({ group, data, onClose }: { group: Group; data: MembershipData; onClose: () => void }) {
   const { rows, writable, levelsFor, saveCheck, choose, writing, writeJobs, season } = data;
@@ -27,12 +33,13 @@ export function GroupDialog({ group, data, onClose }: { group: Group; data: Memb
   const [ticks, setTicks] = useState<Record<string, boolean>>({});
   const [values, setValues] = useState<Record<string, string>>({});
 
-  const open = rows.flatMap((r) => openGaps(r, group).map((g) => ({ id: `${r.p.key}|${g.kind}`, r, g })));
+  const open: Open[] = rows.flatMap((r) => openGaps(r, group).map((g) => ({ id: `${r.p.key}|${g.kind}`, r, g })));
   const items = open.filter((x): x is Item => writable(x.g));
-  const toLink = open.filter((x) => x.g.field === 'link');
+  /** Le compte : à relier (un compte lui ressemble), à rattacher (un parent a un compte), ou personne (en attente d'inscription). */
+  const links = (kind: string) => open.filter((x) => x.g.field === 'link' && x.g.kind === kind);
   const others = open.filter((x) => x.g.field !== 'link' && !writable(x.g));
   const ignored = rows.flatMap((r) => r.ignored.filter((g) => inGroup(g, group)).map((g) => ({ id: `${r.p.key}|${g.kind}`, r, g })));
-  const waiting = group.key === 'link' ? rows.filter(isWaiting) : [];
+  const aside = group.key === 'link' ? rows.filter(setAside) : [];
   const linked = group.key === 'link' ? rows.filter((r) => r.match.parent || r.match.why.startsWith('choisi')) : [];
 
   const levelsOf = ({ id, g }: Item) =>
@@ -73,113 +80,123 @@ export function GroupDialog({ group, data, onClose }: { group: Group; data: Memb
     }
   };
 
-  const sources = group.bases.filter((b) => b !== 'vpdive');
+
   const allTicked = items.length > 0 && items.filter(ready).every(ticked);
-  const empty = !items.length && !toLink.length && !others.length && !ignored.length && !waiting.length && !linked.length;
+  const empty = !open.length && !ignored.length && !aside.length && !linked.length;
+
+  const linkLine = (x: Open) => (
+    <Line
+      key={x.id}
+      row={x.r}
+      group={group}
+      // L'e-mail aide à reconnaître le compte ; ce n'est pas un écart.
+      sub={x.r.p.email && <span className="block truncate text-muted">{x.r.p.email}</span>}
+      todo={<LinkPicker row={x.r} onChoose={(id, relation) => void choose(x.r.p, id, relation)} />}
+      action={<Ignore row={x.r} gap={x.g} data={data} />}
+    />
+  );
+  const undo = (r: Row, label: string) => (
+    <Line
+      key={r.p.key}
+      row={r}
+      group={group}
+      todo={<span className="text-muted">{r.match.why}</span>}
+      action={
+        <button type="button" onClick={() => void choose(r.p, null)} className="btn btn-quiet sm:h-9 text-sm">
+          {label}
+        </button>
+      }
+    />
+  );
 
   return (
-    <Dialog label={`adhesions-${group.key}`} onClose={onClose} titleId={titleId} className="sm:max-w-6xl h-dvh sm:h-[90vh]">
+    <Dialog label={`adhesions-${group.key}`} onClose={onClose} titleId={titleId} className="sm:max-w-7xl h-dvh sm:h-[90vh]">
       <DialogHeader titleId={titleId} title={group.label} onClose={onClose} />
-      <div className="flex-1 overflow-y-auto px-5 sm:px-6 py-4 space-y-6 text-sm">
+      <div className="flex-1 overflow-y-auto px-5 sm:px-6 py-4 space-y-4 text-sm">
         {data.loadError && (
           <p role="alert" className="p-3 rounded-2xl bg-danger-soft text-danger">
             {data.loadError}
           </p>
         )}
         <WriteResults data={data} />
-        {empty && <p className="py-10 text-center text-muted">Tout est à jour.</p>}
-        {items.length > 0 && (
-          <Section title="À mettre à jour dans VPDive" count={items.length}>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[52rem] text-left">
-                <thead className="text-muted">
-                  <tr>
-                    <th className="w-10 py-1.5">
+        {empty ? (
+          <p className="py-10 text-center text-muted">Tout est à jour.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[64rem] table-fixed text-left">
+              <colgroup>
+                <col className="w-9" />
+                <col className="w-[16%]" />
+                <col className="w-[12%]" />
+                <col className="w-[8%]" />
+                <col className="w-[10%]" />
+                {/* « À faire » prend le reste : un compte proposé et « Chercher » y tiennent sur une ligne. */}
+                <col />
+                {/* Deux boutons côte à côte (« Fiche VPDive », « Ignorer ») : les lignes restent basses. */}
+                <col className="w-[19%]" />
+              </colgroup>
+              <thead className="text-muted">
+                <tr>
+                  <th className="py-1.5">
+                    {items.length > 0 && (
                       <input type="checkbox" aria-label="Tout cocher" checked={allTicked} disabled={!!writing} onChange={() => setTicks(Object.fromEntries(items.map((x) => [x.id, !allTicked])))} className="w-5 h-5 align-middle accent-[var(--fill)]" />
+                    )}
+                  </th>
+                  {['Personne', ...BASES.map((b) => BASE_LABEL[b]), 'À faire'].map((t) => (
+                    <th key={t} scope="col" className="py-1.5 pr-4 font-normal">
+                      {t}
                     </th>
-                    {['Personne', ...sources.map((b) => BASE_LABEL[b]), 'VPDive'].map((t) => (
-                      <th key={t} scope="col" className="py-1.5 pr-4 font-normal">
-                        {t}
-                      </th>
-                    ))}
-                    <th />
-                  </tr>
-                </thead>
-                <tbody>
-                  {items.map((x) => (
-                    <tr key={x.id} className="border-t border-line">
-                      <td className="py-2">
-                        <input type="checkbox" aria-label={`Cocher ${x.r.p.name}`} checked={ticked(x)} disabled={!!writing || !ready(x)} onChange={(e) => setTicks((t) => ({ ...t, [x.id]: e.target.checked }))} className="w-5 h-5 align-middle accent-[var(--fill)]" />
-                      </td>
-                      <th scope="row" className="py-2 pr-4 max-w-64 font-normal">
-                        <PersonName row={x.r} />
-                        {/* Un lien choisi par erreur se voit avant d'écrire. */}
-                        {!sameName(x.r.p.name, x.r.match.member!.name) && <span className="block text-muted">fiche « {x.r.match.member!.name} »</span>}
-                      </th>
-                      {sources.map((b) => (
-                        <td key={b} className="py-2 pr-4 text-muted">
-                          {x.r.view[group.key][b].text}
-                        </td>
-                      ))}
-                      <td className="py-2 pr-4">
-                        <span className="flex flex-wrap items-center gap-2">
-                          {x.g.fix.before ? <del className="text-muted">{x.g.fix.before}</del> : <span className="text-muted">Vide</span>}
-                          <span aria-hidden>→</span>
-                          <NewValue item={x} data={data} values={values} disabled={!!writing} onChange={(k, v) => setValues((s) => ({ ...s, [k]: v }))} />
-                        </span>
-                      </td>
-                      <td className="py-2 text-right">
-                        <button type="button" onClick={() => void saveCheck(acceptanceOf(x.r.p, x.g, season, data.checks).key, true, '', x.g.sig)} className="btn btn-quiet sm:h-9 text-sm">
-                          Ignorer
-                        </button>
-                      </td>
-                    </tr>
                   ))}
-                </tbody>
-              </table>
-            </div>
-          </Section>
-        )}
-        {toLink.length > 0 && (
-          <Section title="À relier à un compte VPDive" count={toLink.length}>
-            <People rows={toLink.map((x) => x.r)}>{(r) => <LinkPicker row={r} onChoose={(id, relation) => void choose(r.p, id, relation)} />}</People>
-          </Section>
-        )}
-        {others.length > 0 && (
-          <Section title="Autres différences" count={others.length}>
-            <ul className="divide-y divide-line">
-              {others.map((x) => (
-                <GapLine key={x.id} row={x.r} gap={x.g} data={data} />
-              ))}
-            </ul>
-          </Section>
-        )}
-        {waiting.length > 0 && (
-          <Section title="En attente d’inscription" count={waiting.length}>
-            <People rows={waiting}>
-              {(r) =>
-                r.match.why ? (
-                  <Undo why={r.match.why} label="Reproposer" onClick={() => void choose(r.p, null)} />
-                ) : (
-                  <LinkPicker row={r} waiting onChoose={(id, relation) => void choose(r.p, id, relation)} />
-                )
-              }
-            </People>
-          </Section>
-        )}
-        {linked.length > 0 && (
-          <Section title="Reliés à la main" count={linked.length}>
-            <People rows={linked}>{(r) => <Undo why={`${r.view.link.vpdive.text} · ${r.match.why}`} label="Défaire" onClick={() => void choose(r.p, null)} />}</People>
-          </Section>
-        )}
-        {ignored.length > 0 && (
-          <Section title="Ignorés" count={ignored.length}>
-            <ul className="divide-y divide-line">
-              {ignored.map((x) => (
-                <GapLine key={x.id} row={x.r} gap={x.g} data={data} />
-              ))}
-            </ul>
-          </Section>
+                  <th scope="col">
+                    <span className="sr-only">Action</span>
+                  </th>
+                </tr>
+              </thead>
+              <Part title="À mettre à jour dans VPDive" count={items.length}>
+                {items.map((x) => (
+                  <Line
+                    key={x.id}
+                    row={x.r}
+                    group={group}
+                    tick={<input type="checkbox" aria-label={`Cocher ${x.r.p.name}`} checked={ticked(x)} disabled={!!writing || !ready(x)} onChange={(e) => setTicks((t) => ({ ...t, [x.id]: e.target.checked }))} className="w-5 h-5 align-middle accent-[var(--fill)]" />}
+                    // Un lien choisi par erreur se voit avant d'écrire.
+                    sub={!sameName(x.r.p.name, x.r.match.member!.name) && <span className="block text-muted">fiche « {x.r.match.member!.name} »</span>}
+                    todo={
+                      <span className="flex flex-wrap items-center gap-2">
+                        {x.g.fix.before ? <del className="text-muted">{x.g.fix.before}</del> : <span className="text-muted">Vide</span>}
+                        <span aria-hidden>→</span>
+                        <NewValue item={x} data={data} values={values} disabled={!!writing} onChange={(k, v) => setValues((s) => ({ ...s, [k]: v }))} />
+                      </span>
+                    }
+                    action={<Ignore row={x.r} gap={x.g} data={data} />}
+                  />
+                ))}
+              </Part>
+              <Part title="À relier à un compte VPDive" count={links('homonym').length}>
+                {links('homonym').map(linkLine)}
+              </Part>
+              <Part title="En attente de rattachement" count={links('family').length}>
+                {links('family').map(linkLine)}
+              </Part>
+              <Part title="À régler ailleurs" count={others.length}>
+                {others.map((x) => (
+                  <GapLine key={x.id} row={x.r} gap={x.g} group={group} data={data} />
+                ))}
+              </Part>
+              <Part title="En attente d’inscription" count={links('absent').length}>
+                {links('absent').map(linkLine)}
+              </Part>
+              <Part title="Reliés à la main" count={linked.length} folded>
+                {linked.map((r) => undo(r, 'Défaire'))}
+              </Part>
+              <Part title="Ignorés" count={ignored.length + aside.length} folded>
+                {ignored.map((x) => (
+                  <GapLine key={x.id} row={x.r} gap={x.g} group={group} data={data} />
+                ))}
+                {aside.map((r) => undo(r, 'Reproposer'))}
+              </Part>
+            </table>
+          </div>
         )}
       </div>
       {(items.length > 0 || writing) && (
@@ -230,40 +247,29 @@ function NewValue({ item: { id, g }, data, values, disabled, onChange }: { item:
   );
 }
 
-function Section({ title, count, children }: { title: string; count: number; children: ReactNode }) {
-  return (
-    <section>
-      <h3 className="mb-1.5 text-base font-semibold text-brand">
-        {title} <span className="tabular-nums text-muted font-normal">{count}</span>
-      </h3>
-      {children}
-    </section>
+/** Une section du tableau ; `folded` : repliée d'abord (ce qui est déjà réglé). */
+function Part({ title, count, folded, children }: { title: string; count: number; folded?: boolean; children: ReactNode }) {
+  const [open, setOpen] = useState(!folded);
+  if (!count) return null;
+  const label = (
+    <>
+      {title} <span className="tabular-nums text-muted font-normal">{count}</span>
+    </>
   );
-}
-
-function People({ rows, children }: { rows: Row[]; children: (r: Row) => ReactNode }) {
   return (
-    <ul className="divide-y divide-line">
-      {rows.map((r) => (
-        <li key={r.p.key} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-2">
-          <div className="w-64 min-w-0">
-            <PersonName row={r} />
-            <span className="block truncate text-muted">{[r.p.ha && 'HelloAsso', r.p.ffessm && 'FFESSM', r.p.email].filter(Boolean).join(' · ')}</span>
-          </div>
-          <div className="flex-1 min-w-64">{children(r)}</div>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function Undo({ why, label, onClick }: { why: string; label: string; onClick: () => void }) {
-  return (
-    <span className="flex flex-wrap items-center gap-3">
-      <span className="text-muted">{why}</span>
-      <button type="button" onClick={onClick} className="btn btn-quiet sm:h-9 text-sm">
-        {label}
-      </button>
-    </span>
+    <tbody>
+      <tr>
+        <th colSpan={7} scope="rowgroup" className="pt-5 pb-1.5 text-base font-semibold text-brand">
+          {folded ? (
+            <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="inline-flex items-center gap-1.5 hover:underline">
+              {label} <ChevronDown className={`w-4 h-4 transition-transform ${open ? 'rotate-180' : ''}`} />
+            </button>
+          ) : (
+            label
+          )}
+        </th>
+      </tr>
+      {open && children}
+    </tbody>
   );
 }
