@@ -21847,6 +21847,17 @@
     "summary": "Corbeille du code client : séquence de FedeController::deltaDeleteCodeAction (code client du club courant seulement)."
    }
   },
+  "/api/club/ffessm/billing/dolibarr/check": {
+   "get": {
+    "operationId": "get_api_club_ffessm_organ_billing_dolibarr_check",
+    "responses": {
+     "default": {
+      "description": ""
+     }
+    },
+    "summary": "Contrôle Dolibarr de la facturation, en lecture seule : structures à plusieurs tiers, ou dont le tiers ne\nporte pas le code client VPDive (FedeModel::getDolibarrCheck). Appelé à part : la page reste rapide et\ns'affiche même quand Dolibarr ne répond pas."
+   }
+  },
   "/api/club/ffessm/billing/products": {
    "post": {
     "operationId": "post_api_club_ffessm_organ_billing_product_update",
