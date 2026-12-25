@@ -10358,7 +10358,7 @@
   },
   "/api/admin/vipi": {
    "get": {
-    "description": "Réservé aux administrateurs VPDive sur vpdive.com (ROLE_ALLOWED_TO_SWITCH, is_webmaster, club courant = club maître), 403 sinon. reglages : valeur et source de chaque réglage (base = enregistré depuis l'écran, env = valeur du .env tant que rien n'est enregistré, ferme = base illisible ou valeur invalide, tout fermé). actions : liste fermée des actions et libellés. journal : 50 derniers changements des réglages. journal_actions : actions des 30 derniers jours par action et statut (lue, proposee, faite, retablie, echec, annulee…), et actions faites ou rétablies par club. recherches : par jour, recherches par le sens (vipi_sens), par les mots (vipi_mots) et pannes de Mistral (vipi_sens_panne), sans les questions. ia_actions : modèle appelé et adresse d'OpenRouter (region : mondiale ou europe), clé OpenRouter posée ou non (jamais la clé), plafond d'appels par jour, issues des messages sur 30 jours (filtre, plafond, panne, sortie_invalide, aucune, preciser, codes compris) et coût des appels gardés au journal, par jour et par hébergeur ; choix : boutons cliqués sur la carte du choix entre actions voisines, « action comprise>action choisie » (cahier § 8.10) ; demandes : 200 dernières demandes gardées 90 jours sans compte ni club, en texte brut à afficher échappé : celles à suivre (aucune, preciser, choix) par défaut, ou les réussies avec `demandes=reussies` (issue `action`, cahier § 8.243 : `devinee` = action proposée ou lue, date ramenée au jour), ou les recherches de fiches avec `demandes=fiches` (cahier § 8.244 : issue `fiches`, date ramenée au jour, et les demandes à suivre qui ont aussi montré des fiches) ; `demandes_liste` rappelle la liste donnée ; chaque demande porte `fiches` (§ 8.244 : fiches montrées, objet nombre, montrees : chemin et titre des 3 premières, moteur : sens ou mots ; null sans détail ou avant la migration Version20261220100000), `resultat` (issue de la carte : proposee tant qu'elle attend, lue, deja, faite, annulee, echec, retablie, expiree ; null avant la migration Version20261219100000), son numéro (`id`), le verdict du skill mettre-a-jour-vipi (`traitement` : verdict, le, pr, note ; null s'il n'a pas tourné), le statut posé dans l'écran (`statut` : null, insister ou ecartee ; `statut_le`) et les gestes permis (`gestes` : insister, ecarter, retablir ; aucun pour une réussie ni pour une recherche de fiches) ; recherches_fiches (§ 8.244) : total des recherches de fiches encore gardées, sans_fiche (aucune fiche trouvée ; null avant la migration Version20261220100000), apres_action (passées d'abord par les actions, aussi dans les demandes à suivre), sans_detail, fiches (les 10 plus montrées parmi les 3 premières : chemin, titre, nombre) et detail_disponible ; demandes_reussies (§ 8.243) : total des demandes réussies encore gardées, par_action (action, libelle, total, resultats : nombre par issue) et resultat_disponible ; demandes_suivi (§ 8.238) : sur les seules demandes à suivre (sans les réussies ni les recherches de fiches), total des demandes gardées, traitees (avec un verdict), pourcentage (arrondi vers le bas, null sans demande), par_verdict, insister, ecartees, a_traiter (sans verdict ni écartées) et statut_disponible (false tant que la migration Version20261218100000 n'est pas passée). Période (§ 8.236) : `jours` en paramètre (7, 30, 90 ou 365 ; 30 sinon), suivie par tout l'écran ; `periode` la rappelle avec les choix. actions : chaque action porte aussi `fonctionnalite` et `fonctionnalite_libelle`. bilan : questions posées à Vipi sur la période (un bilan par question envoyé par la V5, sans texte, ni compte, ni club), `depuis` (premier jour compté), `total` et `par_jour` (questions, succes, abandon, echec), `resultats` (nombre par résultat envoyé) et `par_fonctionnalite` (cle, libelle, mêmes nombres, et `actions` : code, libelle, mêmes nombres, resultats ; « aide » = fiches, « autre » = non classé).",
+    "description": "Réservé aux administrateurs VPDive sur vpdive.com (ROLE_ALLOWED_TO_SWITCH, is_webmaster, club courant = club maître), 403 sinon. reglages : valeur et source de chaque réglage (base = enregistré depuis l'écran, env = valeur du .env tant que rien n'est enregistré, ferme = base illisible ou valeur invalide, tout fermé). reglages_avertissements : textes à montrer (§ 8.248), par exemple les codes d'actions ouvertes en base qui ne sont plus au catalogue, écartés à la lecture sans fermer les autres ; vide sinon. actions : liste fermée des actions et libellés. journal : 50 derniers changements des réglages. journal_actions : actions des 30 derniers jours par action et statut (lue, proposee, faite, retablie, echec, annulee…), et actions faites ou rétablies par club. recherches : par jour, recherches par le sens (vipi_sens), par les mots (vipi_mots) et pannes de Mistral (vipi_sens_panne), sans les questions. ia_actions : modèle appelé et adresse d'OpenRouter (region : mondiale ou europe), clé OpenRouter posée ou non (jamais la clé), plafond d'appels par jour, issues des messages sur 30 jours (filtre, plafond, panne, sortie_invalide, aucune, preciser, codes compris) et coût des appels gardés au journal, par jour et par hébergeur ; choix : boutons cliqués sur la carte du choix entre actions voisines, « action comprise>action choisie » (cahier § 8.10) ; demandes : 200 dernières demandes gardées 90 jours sans compte ni club, en texte brut à afficher échappé : celles à suivre (aucune, preciser, choix) par défaut, ou les réussies avec `demandes=reussies` (issue `action`, cahier § 8.243 : `devinee` = action proposée ou lue, date ramenée au jour), ou les recherches de fiches avec `demandes=fiches` (cahier § 8.244 : issue `fiches`, date ramenée au jour, et les demandes à suivre qui ont aussi montré des fiches) ; `demandes_liste` rappelle la liste donnée ; chaque demande porte `fiches` (§ 8.244 : fiches montrées, objet nombre, montrees : chemin et titre des 3 premières, moteur : sens ou mots ; null sans détail ou avant la migration Version20261220100000), `resultat` (issue de la carte : proposee tant qu'elle attend, lue, deja, faite, annulee, echec, retablie, expiree ; null avant la migration Version20261219100000), son numéro (`id`), le verdict du skill mettre-a-jour-vipi (`traitement` : verdict, le, pr, note ; null s'il n'a pas tourné), le statut posé dans l'écran (`statut` : null, insister ou ecartee ; `statut_le`) et les gestes permis (`gestes` : insister, ecarter, retablir ; aucun pour une réussie ni pour une recherche de fiches) ; recherches_fiches (§ 8.244) : total des recherches de fiches encore gardées, sans_fiche (aucune fiche trouvée ; null avant la migration Version20261220100000), apres_action (passées d'abord par les actions, aussi dans les demandes à suivre), sans_detail, fiches (les 10 plus montrées parmi les 3 premières : chemin, titre, nombre) et detail_disponible ; demandes_reussies (§ 8.243) : total des demandes réussies encore gardées, par_action (action, libelle, total, resultats : nombre par issue) et resultat_disponible ; demandes_suivi (§ 8.238) : sur les seules demandes à suivre (sans les réussies ni les recherches de fiches), total des demandes gardées, traitees (avec un verdict), pourcentage (arrondi vers le bas, null sans demande), par_verdict, insister, ecartees, a_traiter (sans verdict ni écartées) et statut_disponible (false tant que la migration Version20261218100000 n'est pas passée). Période (§ 8.236) : `jours` en paramètre (7, 30, 90 ou 365 ; 30 sinon), suivie par tout l'écran ; `periode` la rappelle avec les choix. actions : chaque action porte aussi `fonctionnalite` et `fonctionnalite_libelle`. bilan : questions posées à Vipi sur la période (un bilan par question envoyé par la V5, sans texte, ni compte, ni club), `depuis` (premier jour compté), `total` et `par_jour` (questions, succes, abandon, echec), `resultats` (nombre par résultat envoyé) et `par_fonctionnalite` (cle, libelle, mêmes nombres, et `actions` : code, libelle, mêmes nombres, resultats ; « aide » = fiches, « autre » = non classé).",
     "operationId": "get_api_admin_vipi_show",
     "parameters": [
      {
@@ -36689,6 +36689,68 @@
     ]
    }
   },
+  "/api/planning/tariffs/plan-sheets": {
+   "get": {
+    "operationId": "get_api_planning_tariff_plan_sheets_list",
+    "responses": {
+     "200": {
+      "description": "Plans avec comptages (activités, catégories de créneaux, équipes, échéanciers), tarifs prestation et matériel avec leur prix par plan"
+     },
+     "403": {
+      "description": "Droit accounting_view absent"
+     }
+    },
+    "summary": "Plans tarifaires du club, leur utilisation et leurs tarifs prestation et matériel",
+    "tags": [
+     "Planning"
+    ]
+   }
+  },
+  "/api/planning/tariffs/plan-sheets/{token}/duplicate": {
+   "post": {
+    "operationId": "post_api_planning_tariff_plan_sheets_duplicate",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "token",
+      "required": true,
+      "schema": {
+       "pattern": "[A-Za-z0-9_\\-]+",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "name": {
+          "type": "string"
+         }
+        },
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Copie créée"
+     },
+     "402": {
+      "description": "Quota de plans atteint (tariff_plan_subscribed)"
+     },
+     "404": {
+      "description": "Plan inconnu ou d'un autre club"
+     }
+    },
+    "summary": "Dupliquer un plan tarifaire (prix, produit, échéanciers et colonne des tarifs prestation et matériel)",
+    "tags": [
+     "Planning"
+    ]
+   }
+  },
   "/api/planning/tariffs/plans": {
    "get": {
     "operationId": "get_api_planning_tariffs_plans",
@@ -38825,6 +38887,34 @@
     "summary": "Devis du panier de la boutique publique, sans écriture (décisions §31)",
     "tags": [
      "Achat sans compte"
+    ]
+   }
+  },
+  "/api/public/treasury/grid/{token}": {
+   "get": {
+    "operationId": "get_api_public_treasury_grid_show",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "token",
+      "required": true,
+      "schema": {
+       "pattern": "[A-Za-z0-9_\\-]{20,64}",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Grille publique"
+     },
+     "404": {
+      "description": "Lien inconnu, retiré ou club sans VPDive+"
+     }
+    },
+    "summary": "Grille tarifaire publiée (HTML par défaut, ?format=json ou ?format=pdf)",
+    "tags": [
+     "Trésorerie"
     ]
    }
   },
@@ -47913,6 +48003,1397 @@
     }
    }
   },
+  "/api/treasury/checks": {
+   "get": {
+    "operationId": "get_api_treasury_aids_checks",
+    "responses": {
+     "200": {
+      "description": "Constats (code, gravité, objet concerné)"
+     },
+     "403": {
+      "description": "Droit accounting_view absent"
+     }
+    },
+    "summary": "Vérifications de cohérence du paramétrage des tarifs",
+    "tags": [
+     "Trésorerie"
+    ]
+   }
+  },
+  "/api/treasury/currency-switch": {
+   "get": {
+    "operationId": "get_api_treasury_encaissement_currency_switch",
+    "responses": {
+     "200": {
+      "description": "currency, freeChange, switch, blocking, hints, samples, pegs, warnings, undoDays"
+     },
+     "403": {
+      "description": "Droit accounting_edit absent"
+     }
+    },
+    "summary": "Diagnostic de l'assistant de changement de devise (club ayant déjà des paiements)",
+    "tags": [
+     "Trésorerie"
+    ]
+   },
+   "post": {
+    "operationId": "post_api_treasury_encaissement_currency_switch_apply",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "amountsAlreadyInNewCurrency": {
+          "description": "Doit valoir true : la conversion n'est pas proposée",
+          "type": "boolean"
+         },
+         "contradictionAck": {
+          "description": "Exigé si des paiements en ligne (en euros) existent",
+          "type": "boolean"
+         },
+         "currency": {
+          "description": "ISO 4217",
+          "type": "string"
+         },
+         "typedCode": {
+          "description": "Code de la devise retapé",
+          "type": "string"
+         },
+         "warnings": {
+          "description": "online, members, accounting, commission, undo : true",
+          "type": "object"
+         }
+        },
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Réglages à jour, dont currencySwitch"
+     },
+     "422": {
+      "description": "invalid_currency, same_currency, free_change, already_switched, pending_online, upcoming_instalments, conversion_not_supported, contradiction_not_confirmed, warnings_not_confirmed, typed_code_mismatch"
+     }
+    },
+    "summary": "Changer la devise d'un club ayant des paiements : réétiquetage, aucun montant converti",
+    "tags": [
+     "Trésorerie"
+    ]
+   }
+  },
+  "/api/treasury/currency-switch/undo": {
+   "post": {
+    "operationId": "post_api_treasury_encaissement_currency_switch_undo",
+    "responses": {
+     "200": {
+      "description": "Réglages à jour"
+     },
+     "422": {
+      "description": "no_switch, already_undone, expired, payments_since"
+     }
+    },
+    "summary": "Annuler le dernier changement de devise (7 jours, aucun paiement depuis)",
+    "tags": [
+     "Trésorerie"
+    ]
+   }
+  },
+  "/api/treasury/grid": {
+   "get": {
+    "operationId": "get_api_treasury_aids_grid",
+    "responses": {
+     "200": {
+      "description": "Grille et lien public éventuel"
+     },
+     "403": {
+      "description": "Droit accounting_view absent"
+     }
+    },
+    "summary": "Grille tarifaire du club (plans en colonnes) et état du lien de partage",
+    "tags": [
+     "Trésorerie"
+    ]
+   }
+  },
+  "/api/treasury/grid/pdf": {
+   "get": {
+    "operationId": "get_api_treasury_aids_grid_pdf",
+    "responses": {
+     "200": {
+      "description": "PDF A4 paysage"
+     },
+     "403": {
+      "description": "Droit accounting_view absent"
+     }
+    },
+    "summary": "Grille tarifaire publique en PDF",
+    "tags": [
+     "Trésorerie"
+    ]
+   }
+  },
+  "/api/treasury/grid/share": {
+   "delete": {
+    "operationId": "delete_api_treasury_aids_grid_unshare",
+    "responses": {
+     "200": {
+      "description": "Lien retiré"
+     },
+     "403": {
+      "description": "Droit accounting_edit absent"
+     }
+    },
+    "summary": "Retirer le lien public de la grille",
+    "tags": [
+     "Trésorerie"
+    ]
+   },
+   "post": {
+    "operationId": "post_api_treasury_aids_grid_share",
+    "responses": {
+     "200": {
+      "description": "Lien public"
+     },
+     "402": {
+      "description": "Réservé à l'offre VPDive+ (code premium_required)"
+     },
+     "403": {
+      "description": "Droit accounting_edit absent"
+     }
+    },
+    "summary": "Créer (ou retrouver) le lien public de la grille",
+    "tags": [
+     "Trésorerie"
+    ]
+   }
+  },
+  "/api/treasury/import": {
+   "post": {
+    "operationId": "post_api_treasury_aids_import",
+    "responses": {
+     "200": {
+      "description": "Brouillon, fournisseur, jetons et coût estimé"
+     },
+     "402": {
+      "description": "Réservé à l'offre VPDive+ (code premium_required)"
+     },
+     "403": {
+      "description": "Droit accounting_create absent"
+     },
+     "422": {
+      "description": "Fichier absent, trop lourd ou d'un type non pris en charge"
+     },
+     "502": {
+      "description": "Le fournisseur n'a pas pu lire la grille"
+     }
+    },
+    "summary": "Lire une grille (PDF, Excel, CSV) et proposer un brouillon, sans rien créer",
+    "tags": [
+     "Trésorerie"
+    ]
+   }
+  },
+  "/api/treasury/payment-methods": {
+   "get": {
+    "operationId": "get_api_treasury_encaissement_payment_methods",
+    "responses": {
+     "200": {
+      "description": "methods, helloasso, vpaydive, isPremium, currency"
+     },
+     "403": {
+      "description": "Droit accounting_view absent"
+     }
+    },
+    "summary": "Moyens de paiement du club (manuels, HelloAsso, VPayDive)",
+    "tags": [
+     "Trésorerie"
+    ]
+   }
+  },
+  "/api/treasury/payment-methods/{id}": {
+   "put": {
+    "operationId": "put_api_treasury_encaissement_payment_method_update",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "pattern": "\\d{1,5}",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "active": {
+          "type": "boolean"
+         },
+         "adminOnly": {
+          "description": "Réservé à l'encaissement par les administrateurs, absent du panier ; omis : inchangé",
+          "type": "boolean"
+         },
+         "comment": {
+          "type": "string"
+         },
+         "label": {
+          "description": "VPDive+",
+          "type": "string"
+         },
+         "removeImage": {
+          "description": "Autre, VPDive+",
+          "type": "boolean"
+         }
+        },
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Liste à jour"
+     },
+     "422": {
+      "description": "not_editable, not_available, helloasso_oauth_required, invalid_image"
+     }
+    },
+    "summary": "Activer, désactiver ou décrire un moyen de paiement",
+    "tags": [
+     "Trésorerie"
+    ]
+   }
+  },
+  "/api/treasury/payment-methods/{id}/image": {
+   "post": {
+    "operationId": "post_api_treasury_encaissement_payment_method_image",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "pattern": "\\d{1,5}",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Liste à jour"
+     },
+     "402": {
+      "description": "Club non VPDive+"
+     }
+    },
+    "summary": "Image du moyen « Autre » (VPDive+, multipart : image)",
+    "tags": [
+     "Trésorerie"
+    ]
+   }
+  },
+  "/api/treasury/payments": {
+   "get": {
+    "operationId": "get_api_treasury_payments_list",
+    "responses": {
+     "default": {
+      "description": ""
+     }
+    },
+    "summary": "Suivi des paiements : lignes filtrées, regroupées (membre, activité, produit), paginées, avec les totaux",
+    "tags": [
+     "Trésorerie"
+    ]
+   }
+  },
+  "/api/treasury/payments/billing-targets": {
+   "get": {
+    "operationId": "get_api_treasury_payments_billing_targets",
+    "responses": {
+     "default": {
+      "description": ""
+     }
+    },
+    "summary": "Clubs ou structures à facturer pour un membre (clubs à planning, une ligne ajoutée à un seul membre)",
+    "tags": [
+     "Trésorerie"
+    ]
+   }
+  },
+  "/api/treasury/payments/calendars": {
+   "get": {
+    "operationId": "get_api_treasury_payments_calendars",
+    "responses": {
+     "default": {
+      "description": ""
+     }
+    },
+    "summary": "Activités du club à rattacher à une ligne : recherche par lieu (30 au plus) ou période from/to (calendrier, 500 au plus) ; date et activité payante (prix ou lignes de panier)",
+    "tags": [
+     "Trésorerie"
+    ]
+   }
+  },
+  "/api/treasury/payments/collect": {
+   "post": {
+    "operationId": "post_api_treasury_payments_collect",
+    "responses": {
+     "default": {
+      "description": ""
+     }
+    },
+    "summary": "Encaisser : lignes d'un ou plusieurs membres (montant partiel possible), ventilées sur un ou plusieurs moyens manuels ; une part = un règlement partiel",
+    "tags": [
+     "Trésorerie"
+    ]
+   }
+  },
+  "/api/treasury/payments/export": {
+   "get": {
+    "operationId": "get_api_treasury_payments_export",
+    "responses": {
+     "default": {
+      "description": ""
+     }
+    },
+    "summary": "Export xlsx ou csv (format), niveau lines|settlements|instalments, colonnes, base de date, filtres du suivi",
+    "tags": [
+     "Trésorerie"
+    ]
+   }
+  },
+  "/api/treasury/payments/export/preview": {
+   "get": {
+    "operationId": "get_api_treasury_payments_export_preview",
+    "responses": {
+     "default": {
+      "description": ""
+     }
+    },
+    "summary": "Aperçu d'un export (20 lignes et nombre total), mêmes paramètres que l'export",
+    "tags": [
+     "Trésorerie"
+    ]
+   }
+  },
+  "/api/treasury/payments/invoices": {
+   "get": {
+    "operationId": "get_api_treasury_payments_invoices",
+    "responses": {
+     "default": {
+      "description": ""
+     }
+    },
+    "summary": "Factures Dolibarr d'un lot de lignes (tokens séparés par des virgules, 500 au plus), en un seul appel",
+    "tags": [
+     "Trésorerie"
+    ]
+   }
+  },
+  "/api/treasury/payments/lines": {
+   "post": {
+    "operationId": "post_api_treasury_payments_add",
+    "responses": {
+     "default": {
+      "description": ""
+     }
+    },
+    "summary": "Ajouter une ligne à payer : un ou plusieurs membres, produit, montant, quantité, activité, déjà payée (moyen), club à facturer",
+    "tags": [
+     "Trésorerie"
+    ]
+   }
+  },
+  "/api/treasury/payments/lines/{token}": {
+   "delete": {
+    "operationId": "delete_api_treasury_payments_remove",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "token",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "default": {
+      "description": ""
+     }
+    },
+    "summary": "Supprimer définitivement la ligne ; refusé si VPayDive a encaissé",
+    "tags": [
+     "Trésorerie"
+    ]
+   },
+   "get": {
+    "operationId": "get_api_treasury_payments_line",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "token",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "default": {
+      "description": ""
+     }
+    },
+    "summary": "Détail d'une ligne dépliée : journal (traçabilité, règlements, remises, commentaires), échéances, alerte de prix et actions possibles (règles V4)",
+    "tags": [
+     "Trésorerie"
+    ]
+   },
+   "patch": {
+    "operationId": "patch_api_treasury_payments_edit",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "token",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "default": {
+      "description": ""
+     }
+    },
+    "summary": "Modifier le montant, le produit ou l'activité d'une ligne (commentaire facultatif)",
+    "tags": [
+     "Trésorerie"
+    ]
+   }
+  },
+  "/api/treasury/payments/lines/{token}/cancel": {
+   "post": {
+    "operationId": "post_api_treasury_payments_cancel",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "token",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "default": {
+      "description": ""
+     }
+    },
+    "summary": "Annuler la ligne (elle reste visible dans « Annulé ») ; refusé si VPayDive a encaissé",
+    "tags": [
+     "Trésorerie"
+    ]
+   }
+  },
+  "/api/treasury/payments/lines/{token}/cancel-payment": {
+   "post": {
+    "operationId": "post_api_treasury_payments_cancel_payment",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "token",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "default": {
+      "description": ""
+     }
+    },
+    "summary": "Annuler le paiement de la ligne (refusé si VPayDive a encaissé)",
+    "tags": [
+     "Trésorerie"
+    ]
+   }
+  },
+  "/api/treasury/payments/lines/{token}/cancel-prepayed": {
+   "post": {
+    "operationId": "post_api_treasury_payments_cancel_prepayed",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "token",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "default": {
+      "description": ""
+     }
+    },
+    "summary": "Annuler un prépaiement (rendre le montant à la carte, retirer le prépaiement de l'inscription)",
+    "tags": [
+     "Trésorerie"
+    ]
+   }
+  },
+  "/api/treasury/payments/lines/{token}/comments": {
+   "post": {
+    "operationId": "post_api_treasury_payments_comment",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "token",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "default": {
+      "description": ""
+     }
+    },
+    "summary": "Ajouter un commentaire (message visible du membre, qui en est notifié)",
+    "tags": [
+     "Trésorerie"
+    ]
+   }
+  },
+  "/api/treasury/payments/lines/{token}/discount": {
+   "post": {
+    "operationId": "post_api_treasury_payments_discount",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "token",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "default": {
+      "description": ""
+     }
+    },
+    "summary": "Ajouter une remise sur la ligne, rangée sur un produit",
+    "tags": [
+     "Trésorerie"
+    ]
+   }
+  },
+  "/api/treasury/payments/lines/{token}/refresh-price": {
+   "post": {
+    "operationId": "post_api_treasury_payments_refresh_price",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "token",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "default": {
+      "description": ""
+     }
+    },
+    "summary": "Mettre à jour le prix d'une ligne de réservation du planning",
+    "tags": [
+     "Trésorerie"
+    ]
+   }
+  },
+  "/api/treasury/payments/lines/{token}/settle-credit": {
+   "post": {
+    "operationId": "post_api_treasury_payments_settle_credit",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "token",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "default": {
+      "description": ""
+     }
+    },
+    "summary": "Solder un avoir (ligne négative) après remboursement du membre : règlement négatif du reste, par un moyen manuel",
+    "tags": [
+     "Trésorerie"
+    ]
+   }
+  },
+  "/api/treasury/payments/lines/{token}/split": {
+   "post": {
+    "operationId": "post_api_treasury_payments_split",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "token",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "default": {
+      "description": ""
+     }
+    },
+    "summary": "Échelonner : découper la ligne en plusieurs lignes (montants)",
+    "tags": [
+     "Trésorerie"
+    ]
+   }
+  },
+  "/api/treasury/payments/members/{token}": {
+   "get": {
+    "operationId": "get_api_treasury_payments_member",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "token",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "default": {
+      "description": ""
+     }
+    },
+    "summary": "Détail d'un membre (identifiant utilisateur ou jeton de fiche club) : lignes de la période en frises par mécanisme de paiement en plusieurs fois",
+    "tags": [
+     "Trésorerie"
+    ]
+   }
+  },
+  "/api/treasury/payments/notify": {
+   "post": {
+    "operationId": "post_api_treasury_payments_notify",
+    "responses": {
+     "default": {
+      "description": ""
+     }
+    },
+    "summary": "Relancer : envoie le même message sur chaque ligne choisie (le membre est notifié)",
+    "tags": [
+     "Trésorerie"
+    ]
+   }
+  },
+  "/api/treasury/payments/options": {
+   "get": {
+    "operationId": "get_api_treasury_payments_options",
+    "responses": {
+     "default": {
+      "description": ""
+     }
+    },
+    "summary": "Options des filtres et formulaires (produits, catégories, moyens, sections, domaines, types, activités, colonnes d'export)",
+    "tags": [
+     "Trésorerie"
+    ]
+   }
+  },
+  "/api/treasury/payments/settlements/{token}": {
+   "delete": {
+    "operationId": "delete_api_treasury_payments_remove_settlement",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "token",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "default": {
+      "description": ""
+     }
+    },
+    "summary": "Supprimer un règlement ; refusé si VPayDive l'a encaissé",
+    "tags": [
+     "Trésorerie"
+    ]
+   }
+  },
+  "/api/treasury/payments/views": {
+   "get": {
+    "operationId": "get_api_treasury_payments_views",
+    "responses": {
+     "default": {
+      "description": ""
+     }
+    },
+    "summary": "Vues enregistrées (scope=views) ou modèles d'export (scope=exports) de l'utilisateur pour ce club",
+    "tags": [
+     "Trésorerie"
+    ]
+   },
+   "post": {
+    "operationId": "post_api_treasury_payments_views_save",
+    "responses": {
+     "default": {
+      "description": ""
+     }
+    },
+    "summary": "Enregistrer une vue (même nom = remplacement)",
+    "tags": [
+     "Trésorerie"
+    ]
+   }
+  },
+  "/api/treasury/payments/views/{id}": {
+   "delete": {
+    "operationId": "delete_api_treasury_payments_views_delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "default": {
+      "description": ""
+     }
+    },
+    "summary": "Supprimer une vue enregistrée",
+    "tags": [
+     "Trésorerie"
+    ]
+   }
+  },
+  "/api/treasury/products": {
+   "get": {
+    "operationId": "get_api_treasury_products_list",
+    "responses": {
+     "200": {
+      "description": "Produits, catégories, droits et options du club"
+     },
+     "403": {
+      "description": "Droit accounting_view absent"
+     }
+    },
+    "security": [
+     {
+      "Bearer": []
+     }
+    ],
+    "summary": "Produits du club et produits système (lecture seule)",
+    "tags": [
+     "Trésorerie"
+    ]
+   },
+   "post": {
+    "operationId": "post_api_treasury_products_create",
+    "responses": {
+     "201": {
+      "description": "Produit créé"
+     },
+     "422": {
+      "description": "Champs invalides : errors par champ"
+     }
+    },
+    "security": [
+     {
+      "Bearer": []
+     }
+    ],
+    "summary": "Créer un produit (champs camelCase, voir le contrat)",
+    "tags": [
+     "Trésorerie"
+    ]
+   }
+  },
+  "/api/treasury/products/categories/assign": {
+   "put": {
+    "operationId": "put_api_treasury_products_category_assign",
+    "responses": {
+     "200": {
+      "description": "Nombre de produits modifiés"
+     },
+     "422": {
+      "description": "Champs invalides"
+     }
+    },
+    "security": [
+     {
+      "Bearer": []
+     }
+    ],
+    "summary": "Ranger des produits dans une catégorie : {\"ids\": [3, 4], \"category\": \"Textile\"} (vide = sans catégorie)",
+    "tags": [
+     "Trésorerie"
+    ]
+   }
+  },
+  "/api/treasury/products/categories/rename": {
+   "put": {
+    "operationId": "put_api_treasury_products_category_rename",
+    "responses": {
+     "200": {
+      "description": "Nombre de produits modifiés"
+     },
+     "422": {
+      "description": "Champs invalides"
+     }
+    },
+    "security": [
+     {
+      "Bearer": []
+     }
+    ],
+    "summary": "Renommer une catégorie sur tous ses produits : {\"from\": \"Boutique\", \"to\": \"Textile\"} (nom existant = regroupement, vide = retirer)",
+    "tags": [
+     "Trésorerie"
+    ]
+   }
+  },
+  "/api/treasury/products/dolibarr": {
+   "get": {
+    "operationId": "get_api_treasury_products_dolibarr",
+    "responses": {
+     "200": {
+      "description": "États par identifiant de produit"
+     },
+     "404": {
+      "description": "Club sans Dolibarr"
+     },
+     "502": {
+      "description": "Dolibarr n'a pas répondu"
+     }
+    },
+    "security": [
+     {
+      "Bearer": []
+     }
+    ],
+    "summary": "État Dolibarr de chaque produit, lu par lot (clubs équipés de Dolibarr)",
+    "tags": [
+     "Trésorerie"
+    ]
+   }
+  },
+  "/api/treasury/products/form": {
+   "get": {
+    "operationId": "get_api_treasury_products_form",
+    "responses": {
+     "200": {
+      "description": "Choix"
+     }
+    },
+    "security": [
+     {
+      "Bearer": []
+     }
+    ],
+    "summary": "Listes du formulaire (responsables, produits, calendrier, modes de prix)",
+    "tags": [
+     "Trésorerie"
+    ]
+   }
+  },
+  "/api/treasury/products/order": {
+   "put": {
+    "operationId": "put_api_treasury_products_order",
+    "responses": {
+     "200": {
+      "description": "Nombre de produits rangés"
+     }
+    },
+    "security": [
+     {
+      "Bearer": []
+     }
+    ],
+    "summary": "Ordre d'affichage : {\"ids\": [3, 1, 2]}",
+    "tags": [
+     "Trésorerie"
+    ]
+   }
+  },
+  "/api/treasury/products/{id}": {
+   "delete": {
+    "operationId": "delete_api_treasury_products_delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "pattern": "\\d+",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Produit supprimé"
+     },
+     "409": {
+      "description": "Produit encore utilisé (product_in_use) ou paniers non payés à confirmer (open_carts)"
+     }
+    },
+    "security": [
+     {
+      "Bearer": []
+     }
+    ],
+    "summary": "Supprimer (refusé s'il sert encore ; ?confirm=1 si des paniers non payés l'utilisent)",
+    "tags": [
+     "Trésorerie"
+    ]
+   },
+   "get": {
+    "operationId": "get_api_treasury_products_show",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "pattern": "\\d+",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Produit"
+     },
+     "404": {
+      "description": "Produit inconnu, supprimé ou d'un autre club"
+     }
+    },
+    "security": [
+     {
+      "Bearer": []
+     }
+    ],
+    "summary": "Un produit, avec « Utilisé par »",
+    "tags": [
+     "Trésorerie"
+    ]
+   },
+   "patch": {
+    "operationId": "patch_api_treasury_products_update",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "pattern": "\\d+",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Produit modifié"
+     },
+     "404": {
+      "description": "Produit inconnu, système ou d'un autre club"
+     },
+     "422": {
+      "description": "Champs invalides"
+     }
+    },
+    "security": [
+     {
+      "Bearer": []
+     }
+    ],
+    "summary": "Modifier les champs envoyés (dont active : activer / désactiver)",
+    "tags": [
+     "Trésorerie"
+    ]
+   }
+  },
+  "/api/treasury/products/{id}/duplicate": {
+   "post": {
+    "operationId": "post_api_treasury_products_duplicate",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "pattern": "\\d+",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "201": {
+      "description": "Copie créée"
+     }
+    },
+    "security": [
+     {
+      "Bearer": []
+     }
+    ],
+    "summary": "Dupliquer un produit (copie désactivée, ticket 3514)",
+    "tags": [
+     "Trésorerie"
+    ]
+   }
+  },
+  "/api/treasury/products/{id}/image": {
+   "delete": {
+    "operationId": "delete_api_treasury_products_image_delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "pattern": "\\d+",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Image retirée"
+     }
+    },
+    "security": [
+     {
+      "Bearer": []
+     }
+    ],
+    "summary": "Retirer l'image du produit",
+    "tags": [
+     "Trésorerie"
+    ]
+   },
+   "post": {
+    "operationId": "post_api_treasury_products_image",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "pattern": "\\d+",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Image enregistrée"
+     },
+     "422": {
+      "description": "Fichier refusé"
+     }
+    },
+    "security": [
+     {
+      "Bearer": []
+     }
+    ],
+    "summary": "Déposer l'image du produit (multipart, champ image ; JPEG, PNG, GIF, WebP, 5 Mo)",
+    "tags": [
+     "Trésorerie"
+    ]
+   }
+  },
+  "/api/treasury/settings": {
+   "get": {
+    "operationId": "get_api_treasury_encaissement_settings",
+    "responses": {
+     "200": {
+      "description": "negativeCart, notifiedPaymentMethodDefined, currency, currencyLocked, currencies"
+     }
+    },
+    "summary": "Réglages d'encaissement : paniers négatifs, notification, devise",
+    "tags": [
+     "Trésorerie"
+    ]
+   },
+   "patch": {
+    "operationId": "patch_api_treasury_encaissement_settings_update",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "currency": {
+          "description": "ISO 4217, seulement tant que le club n'a aucun paiement",
+          "type": "string"
+         },
+         "negativeCart": {
+          "type": "boolean"
+         },
+         "notifiedPaymentMethodDefined": {
+          "type": "boolean"
+         }
+        },
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Réglages à jour"
+     },
+     "422": {
+      "description": "invalid_currency, currency_locked"
+     }
+    },
+    "summary": "Modifier les réglages (champs facultatifs)",
+    "tags": [
+     "Trésorerie"
+    ]
+   }
+  },
+  "/api/treasury/simulate": {
+   "post": {
+    "operationId": "post_api_treasury_aids_simulate",
+    "responses": {
+     "200": {
+      "description": "Prix de base, conditions retenues et écartées avec leur raison, lignes de panier"
+     },
+     "403": {
+      "description": "Droit accounting_view absent"
+     },
+     "422": {
+      "description": "Ni plan ni produit valide"
+     }
+    },
+    "summary": "Simuler le prix d'une inscription ou d'un achat sans rien enregistrer",
+    "tags": [
+     "Trésorerie"
+    ]
+   }
+  },
+  "/api/treasury/simulate/options": {
+   "get": {
+    "operationId": "get_api_treasury_aids_simulate_options",
+    "responses": {
+     "200": {
+      "description": "Options du club courant"
+     },
+     "403": {
+      "description": "Droit accounting_view absent"
+     }
+    },
+    "summary": "Listes du simulateur : membres (recherche), activités, plans, tarifs, produits",
+    "tags": [
+     "Trésorerie"
+    ]
+   }
+  },
+  "/api/treasury/terms": {
+   "get": {
+    "operationId": "get_api_treasury_encaissement_terms",
+    "responses": {
+     "200": {
+      "description": "terms, options, droits"
+     },
+     "402": {
+      "description": "Club non VPDive+"
+     }
+    },
+    "summary": "Échéanciers du club, plans et produits proposables",
+    "tags": [
+     "Trésorerie"
+    ]
+   },
+   "post": {
+    "operationId": "post_api_treasury_encaissement_terms_create",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "lines": {
+          "items": {
+           "properties": {
+            "days": {
+             "type": "integer"
+            },
+            "percent": {
+             "type": "number"
+            }
+           },
+           "type": "object"
+          },
+          "type": "array"
+         },
+         "minAmount": {
+          "nullable": true,
+          "type": "number"
+         },
+         "name": {
+          "type": "string"
+         },
+         "plans": {
+          "items": {
+           "type": "integer"
+          },
+          "type": "array"
+         },
+         "products": {
+          "items": {
+           "type": "integer"
+          },
+          "type": "array"
+         },
+         "wholeCart": {
+          "type": "boolean"
+         }
+        },
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Échéancier créé"
+     },
+     "422": {
+      "description": "name_required, invalid_line, lines_required, delay_not_respected, percent_less_than_100, percent_more_than_100, targets_required, invalid_min_amount"
+     }
+    },
+    "summary": "Créer un échéancier",
+    "tags": [
+     "Trésorerie"
+    ]
+   }
+  },
+  "/api/treasury/terms/{id}": {
+   "delete": {
+    "operationId": "delete_api_treasury_encaissement_terms_delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "pattern": "\\d{1,10}",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Supprimé"
+     }
+    },
+    "summary": "Supprimer un échéancier (suppression logique, comme en V4)",
+    "tags": [
+     "Trésorerie"
+    ]
+   },
+   "patch": {
+    "operationId": "patch_api_treasury_encaissement_terms_update",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "pattern": "\\d{1,10}",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Échéancier modifié"
+     },
+     "404": {
+      "description": "Échéancier inconnu ou d'un autre club"
+     }
+    },
+    "summary": "Modifier un échéancier (même corps que la création)",
+    "tags": [
+     "Trésorerie"
+    ]
+   },
+   "put": {
+    "operationId": "put_api_treasury_encaissement_terms_update",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "pattern": "\\d{1,10}",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "default": {
+      "description": ""
+     }
+    }
+   }
+  },
+  "/api/treasury/terms/{id}/duplicate": {
+   "post": {
+    "operationId": "post_api_treasury_encaissement_terms_duplicate",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "pattern": "\\d{1,10}",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "201": {
+      "description": "Copie créée"
+     }
+    },
+    "summary": "Dupliquer un échéancier",
+    "tags": [
+     "Trésorerie"
+    ]
+   }
+  },
   "/api/user": {
    "post": {
     "operationId": "post_api_profileapi_user_profile_update",
@@ -48782,6 +50263,117 @@
     "summary": "Confirmer la lecture de la popup d'une alerte plateforme",
     "tags": [
      "Alertes plateforme"
+    ]
+   }
+  },
+  "/api/user/preferences": {
+   "get": {
+    "operationId": "get_api_user_preferences_list",
+    "responses": {
+     "200": {
+      "description": "Préférences par clé"
+     }
+    },
+    "security": [
+     {
+      "Bearer": []
+     }
+    ],
+    "summary": "Préférences de l'utilisateur connecté (préfixe facultatif ?prefix=treasury.)",
+    "tags": [
+     "Préférences"
+    ]
+   }
+  },
+  "/api/user/preferences/{key}": {
+   "delete": {
+    "operationId": "delete_api_user_preferences_delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "key",
+      "required": true,
+      "schema": {
+       "pattern": "[a-z0-9][a-z0-9._-]{0,99}",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Effacée (ou déjà absente)"
+     }
+    },
+    "security": [
+     {
+      "Bearer": []
+     }
+    ],
+    "summary": "Effacer une préférence (retour à l'affichage par défaut)",
+    "tags": [
+     "Préférences"
+    ]
+   },
+   "get": {
+    "operationId": "get_api_user_preferences_show",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "key",
+      "required": true,
+      "schema": {
+       "pattern": "[a-z0-9][a-z0-9._-]{0,99}",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Valeur, ou null"
+     }
+    },
+    "security": [
+     {
+      "Bearer": []
+     }
+    ],
+    "summary": "Une préférence (null si absente)",
+    "tags": [
+     "Préférences"
+    ]
+   },
+   "put": {
+    "operationId": "put_api_user_preferences_save",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "key",
+      "required": true,
+      "schema": {
+       "pattern": "[a-z0-9][a-z0-9._-]{0,99}",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Enregistrée"
+     },
+     "413": {
+      "description": "Valeur trop longue"
+     },
+     "422": {
+      "description": "Corps invalide ou trop de préférences"
+     }
+    },
+    "security": [
+     {
+      "Bearer": []
+     }
+    ],
+    "summary": "Enregistrer une préférence : {\"value\": …}",
+    "tags": [
+     "Préférences"
     ]
    }
   },
@@ -51860,6 +53452,10 @@
   {
    "description": "Two-Factor Authentication",
    "name": "Two-Factor Authentication"
+  },
+  {
+   "description": "Préférences",
+   "name": "Préférences"
   },
   {
    "description": "VPayDive",
