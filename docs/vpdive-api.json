@@ -2644,6 +2644,128 @@
     ]
    }
   },
+  "/api/admin/stats/metrics": {
+   "get": {
+    "operationId": "get_api_admin_stats_metrics",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "type",
+      "required": true,
+      "schema": {
+       "enum": [
+        "provenances",
+        "pays",
+        "appareils",
+        "navigateurs"
+       ],
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "jours",
+      "required": false,
+      "schema": {
+       "default": 30,
+       "enum": [
+        7,
+        30,
+        90,
+        365
+       ],
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "default": {
+      "description": ""
+     }
+    },
+    "security": [
+     {
+      "Bearer": []
+     }
+    ],
+    "summary": "Palmarès cumulé de tous les sites : provenances, pays, appareils ou navigateurs",
+    "tags": [
+     "Admin stats"
+    ]
+   }
+  },
+  "/api/admin/stats/series": {
+   "get": {
+    "operationId": "get_api_admin_stats_series",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "jours",
+      "required": false,
+      "schema": {
+       "default": 30,
+       "enum": [
+        7,
+        30,
+        90,
+        365
+       ],
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "default": {
+      "description": ""
+     }
+    },
+    "security": [
+     {
+      "Bearer": []
+     }
+    ],
+    "summary": "Courbe des vues et des visiteurs, tous sites confondus",
+    "tags": [
+     "Admin stats"
+    ]
+   }
+  },
+  "/api/admin/stats/summary": {
+   "get": {
+    "operationId": "get_api_admin_stats_summary",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "jours",
+      "required": false,
+      "schema": {
+       "default": 30,
+       "enum": [
+        7,
+        30,
+        90,
+        365
+       ],
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "default": {
+      "description": ""
+     }
+    },
+    "security": [
+     {
+      "Bearer": []
+     }
+    ],
+    "summary": "Fréquentation cumulée de tous les sites : totaux, période précédente et classement des sites",
+    "tags": [
+     "Admin stats"
+    ]
+   }
+  },
   "/api/admin/textile/brands": {
    "get": {
     "operationId": "adminListBrands",
@@ -11368,7 +11490,7 @@
   },
   "/api/aide/vipi/actions/proposer": {
    "post": {
-    "description": "Actions fermées par défaut : ouvertes par l'écran de suivi de Vipi à l'équipe VPDive, administrateur du club courant (en « en tant que », l'administrateur d'origine doit être de l'équipe). Corps JSON obligatoire, 415 sinon. Refus : 403 (action fermée ou droit manquant), 404, 409 (autre compte, autre club, déjà traitée, élément changé), toujours sans effet. Chaque réponse porte `droits` : « avec vos droits dans le club X ». Les libellés sont du texte brut, à afficher échappé. Deux entrées : `message` (texte tapé, 500 caractères au plus), compris par l'IA après un filtre anti-injection ; ou `action` et `champs` déjà structurés (renvoi d'un choix avec `choix`). Avec `message`, statuts en plus, sans effet : `aucune` (chercher des fiches), `preciser` (question fixe dans `message`), `fermee` (action pas ouverte : chercher des fiches) ; `comprise` ({action, champs}) sert à renvoyer un choix sans nouvel appel à l'IA, ou, envoyé seul en entrée avec le champ de `options` rempli, à relancer la proposition sans appel à l'IA. Le message n'est jamais journalisé avec le compte ; sont gardées 90 jours sans compte ni club (décisions Q14 et Q16, revue le 16/12 au § 8.243) les demandes non comprises, celles choisies autrement, et celles où une action est proposée ou lue (issue `action`, date ramenée au jour, avec l'issue de la carte : faite, annulée, rétablie, échec, expirée). Relance d'une carte (`comprise` seul, ou `action`, `champs` et `choix`) : `demande` facultatif, le texte tapé d'origine, seulement gardé (jamais relu par l'IA) si l'action est alors proposée ou lue. Lecture (MAT-L, PRE-L) : statut `lu`, `phrase` et `lignes`. Modification : statut `proposee` avec `jeton`, `avant`, `apres`, `effets` et `expire_a` (15 minutes), sans aucun effet avant la confirmation. Création (MAT-C, PRE-C) : `avant` vide, `apres` décrit l'élément à créer. Autres statuts : `choisir` (liste `choix` : renvoyer avec `choix` = id), `introuvable`, `deja`. `choisir_rayon` (cahier § 8.38) : la demande peut viser plusieurs rayons (matériel, prestations…), `rayons` ({cle, libelle}, deux ou trois) ; renvoyer le même `message` avec `rayon` (une clé de la liste) : un nouvel appel à l'IA, pour ce seul rayon ; rien n'est proposé avant. `choisir_action` (cahier § 8.10) : l'action comprise a des voisines, ou un homonyme d'un autre rayon dont le club a aussi l'élément (§ 8.223 : site de la base ou autre adresse du club, prestation ou profession), `actions` ({code, libelle}) ; renvoyer `choix_action` (un code de la liste, ou `autre`) avec `comprise`, et `message` (le texte tapé, gardé 90 jours sans compte ni club si la personne choisit une autre action), sans nouvel appel à l'IA. `page` (cahier § 8.60, facultatif, avec `message`, `comprise` ou `choix_action`) : chemin de la page de la V5 où se trouve la personne, un indice et jamais une autorisation : son rayon départage une demande en doute entre rayons, et la fiche ouverte (activité, prestation, parc) devient la cible quand le message n'en nomme aucune, relue dans le club courant avec les droits habituels ; une page invalide est ignorée, et seul le motif reconnu peut être journalisé. `preciser`, `introuvable` et `choisir` portent souvent `options` ({champ, valeurs}) : le champ à remplir, avec ses valeurs possibles (boutons) ou sans (texte libre). Question de suite (cahier § 8.232) : `suite` ({action, champs}, la `comprise` de la réponse précédente, jamais son texte), avec `message` seul ; seuls les chiffres (rayons `chiffres*`) l'acceptent, ailleurs elle est ignorée. Le message est compris seul ; s'il n'est pas une nouvelle demande, ce qu'il change remplace les champs de `suite` et le chiffre est relancé comme une `comprise` (mêmes contrôles). La réponse porte alors `suite` (vrai : suite ; faux : nouvelle question) et `suite_libelle` (« Suite de votre question : période → saison précédente », « Nouvelle question »). Rien n'est gardé. Une lecture d'un chiffre (`lu`) porte `suites` ({rappel, boutons}) : le rappel de la question et deux ou trois suites toutes prêtes, chacune une `comprise` à renvoyer seule. 429 au-delà de la limite de Vipi par compte.",
+    "description": "Actions fermées par défaut : ouvertes par l'écran de suivi de Vipi à l'équipe VPDive, administrateur du club courant (en « en tant que », l'administrateur d'origine doit être de l'équipe). Corps JSON obligatoire, 415 sinon. Refus : 403 (action fermée ou droit manquant), 404, 409 (autre compte, autre club, déjà traitée, élément changé), toujours sans effet. Chaque réponse porte `droits` : « avec vos droits dans le club X ». Les libellés sont du texte brut, à afficher échappé. Deux entrées : `message` (texte tapé, 500 caractères au plus), compris par l'IA après un filtre anti-injection ; ou `action` et `champs` déjà structurés (renvoi d'un choix avec `choix`). Avec `message`, statuts en plus, sans effet : `aucune` (chercher des fiches), `preciser` (question fixe dans `message`), `fermee` (action pas ouverte : chercher des fiches) ; `comprise` ({action, champs}) sert à renvoyer un choix sans nouvel appel à l'IA, ou, envoyé seul en entrée avec le champ de `options` rempli, à relancer la proposition sans appel à l'IA. Le message n'est jamais journalisé avec le compte ; sont gardées 90 jours sans compte ni club (décisions Q14 et Q16, revue le 16/12 au § 8.243) les demandes non comprises, celles choisies autrement, et celles où une action est proposée ou lue (issue `action`, date ramenée au jour, avec l'issue de la carte : faite, annulée, rétablie, échec, expirée). Relance d'une carte (`comprise` seul, ou `action`, `champs` et `choix`) : `demande` facultatif, le texte tapé d'origine, seulement gardé (jamais relu par l'IA) si l'action est alors proposée ou lue. Lecture (MAT-L, PRE-L) : statut `lu`, `phrase` et `lignes`. Modification : statut `proposee` avec `jeton`, `avant`, `apres`, `effets` et `expire_a` (15 minutes), sans aucun effet avant la confirmation. Création (MAT-C, PRE-C) : `avant` vide, `apres` décrit l'élément à créer. Autres statuts : `choisir` (liste `choix` : renvoyer avec `choix` = id), `introuvable`, `deja`. `choisir_rayon` (cahier § 8.38) : la demande peut viser plusieurs rayons (matériel, prestations…), `rayons` ({cle, libelle}, deux ou trois) ; renvoyer le même `message` avec `rayon` (une clé de la liste) : un nouvel appel à l'IA, pour ce seul rayon ; rien n'est proposé avant. `choisir_action` (cahier § 8.10) : l'action comprise a des voisines, ou un homonyme d'un autre rayon dont le club a aussi l'élément (§ 8.223 : site de la base ou autre adresse du club, prestation ou profession), ou un message privé réclame un paiement à un membre qui a une ligne à relancer (§ 8.249 : MSG-E ou PAN-V, avec le droit Trésorerie ; `message` porte alors la question), `actions` ({code, libelle}) ; renvoyer `choix_action` (un code de la liste, ou `autre`) avec `comprise`, et `message` (le texte tapé, gardé 90 jours sans compte ni club si la personne choisit une autre action), sans nouvel appel à l'IA. `page` (cahier § 8.60, facultatif, avec `message`, `comprise` ou `choix_action`) : chemin de la page de la V5 où se trouve la personne, un indice et jamais une autorisation : son rayon départage une demande en doute entre rayons, et la fiche ouverte (activité, prestation, parc) devient la cible quand le message n'en nomme aucune, relue dans le club courant avec les droits habituels ; une page invalide est ignorée, et seul le motif reconnu peut être journalisé. `preciser`, `introuvable` et `choisir` portent souvent `options` ({champ, valeurs}) : le champ à remplir, avec ses valeurs possibles (boutons) ou sans (texte libre). Question de suite (cahier § 8.232) : `suite` ({action, champs}, la `comprise` de la réponse précédente, jamais son texte), avec `message` seul ; seuls les chiffres (rayons `chiffres*`) l'acceptent, ailleurs elle est ignorée. Le message est compris seul ; s'il n'est pas une nouvelle demande, ce qu'il change remplace les champs de `suite` et le chiffre est relancé comme une `comprise` (mêmes contrôles). La réponse porte alors `suite` (vrai : suite ; faux : nouvelle question) et `suite_libelle` (« Suite de votre question : période → saison précédente », « Nouvelle question »). Rien n'est gardé. Une lecture d'un chiffre (`lu`) porte `suites` ({rappel, boutons}) : le rappel de la question et deux ou trois suites toutes prêtes, chacune une `comprise` à renvoyer seule. 429 au-delà de la limite de Vipi par compte.",
     "operationId": "post_api_help_vipi_action_propose",
     "requestBody": {
      "content": {
@@ -53344,6 +53466,10 @@
   {
    "description": "Admin sites",
    "name": "Admin sites"
+  },
+  {
+   "description": "Admin stats",
+   "name": "Admin stats"
   },
   {
    "description": "Admin usage",
